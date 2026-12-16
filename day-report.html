@@ -5,140 +5,73 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Novelty The Sparrow | End of day</title>
     <script src="auth-guard.js"></script>
+    <script src="currency.js"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <link rel="stylesheet" href="sidebar.css">
     <link rel="stylesheet" href="fonts.css">
     <link rel="stylesheet" href="brand.css">
-    <style>
-        body { margin: 0; display: flex; min-height: 100vh; background: #f2f3f5; color: #14161b; }
-        .main-content { flex: 1; min-width: 0; margin-left: var(--sidebar-width, 260px); padding: 24px 32px 48px; }
-        h1 { font-size: 28px; font-weight: 800; letter-spacing: -.03em; margin: 0 0 4px; }
-        h2 { font-size: 18px; margin: 0 0 12px; }
-        .sub { color: #5f6470; margin: 0 0 20px; }
-        .tabs { display: flex; gap: 4px; border-bottom: 1px solid #d9dce2; margin-bottom: 20px; overflow-x: auto; }
-        .tabs button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 14px; font: inherit; font-weight: 700; color: #5f6470; cursor: pointer; white-space: nowrap; min-height: 44px; }
-        .tabs button[aria-selected="true"] { color: #7a0a14; border-bottom-color: #7a0a14; }
-        .panel { background: #fff; border: 1px solid #e2e4e9; border-radius: 16px; padding: 20px; margin-bottom: 16px; }
-        .facts { display: flex; flex-wrap: wrap; gap: 32px; margin-bottom: 20px; }
-        .facts strong { display: block; font-size: 30px; font-weight: 800; letter-spacing: -.03em; }
-        .facts span { color: #5f6470; font-size: 13px; }
-        .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 14px; }
-        label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
-        input, select { font: inherit; padding: 9px 11px; border: 1px solid #c9ccd4; border-radius: 10px; min-height: 42px; box-sizing: border-box; background: #fff; width: 100%; }
-        .btn { font: inherit; font-weight: 700; min-height: 42px; padding: 0 16px; border-radius: 10px; border: 1px solid #c9ccd4; background: #fff; color: #14161b; cursor: pointer; }
-        .btn.main { background: #7a0a14; border-color: #7a0a14; color: #fff; }
-        .btn.small { min-height: 36px; padding: 0 12px; font-size: 13px; }
-        .btn:disabled { opacity: .5; cursor: default; }
-        .scroll { overflow-x: auto; }
-        table { width: 100%; border-collapse: collapse; font-size: 14px; }
-        th { text-align: left; color: #5f6470; font-size: 13px; padding: 8px 10px; border-bottom: 1px solid #d9dce2; }
-        td { padding: 10px; border-bottom: 1px solid #eceef1; vertical-align: middle; }
-        td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-        .tag { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #eceef1; color: #3f434d; }
-        .tag.bad { background: #fde8e8; color: #9b1c1c; }
-        .tag.warn { background: #fdf0d5; color: #8a5200; }
-        .tag.good { background: #e3f4ea; color: #0d6b3b; }
-        dialog { border: 0; border-radius: 16px; padding: 24px; width: min(440px, 92vw); }
-        dialog::backdrop { background: rgba(20,22,27,.5); }
-        dialog .field { margin-bottom: 12px; }
-        .actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
-        #msg { position: fixed; right: 20px; bottom: 20px; max-width: 360px; padding: 12px 16px; border-radius: 10px; background: #14161b; color: #fff; z-index: 2000; }
-        #msg.bad { background: #9b1c1c; }
-        [hidden] { display: none !important; }
-        .menu-btn { display: none; margin-bottom: 12px; }
-        @media (max-width: 768px) { body { display: block; } .menu-btn { display: inline-block; } .main-content { margin: 0 !important; padding: 16px; } }
-    </style>
+    <link rel="stylesheet" href="suite.css">
 </head>
 <body>
-    <div class="sidebar">
-        <div class="brand"><img src="logo-mark.png" alt="Novelty" style="width:140px;height:auto"></div>
-        <div class="nav-links">
-            <a href="day-report" class="nav-item active"><i class="fas fa-chart-line"></i> End of day</a>
-            <a href="dashboard" class="nav-item" id="backLink"><i class="fas fa-arrow-left"></i> Back to dashboard</a>
-        </div>
-        <div class="user-profile">
-            <div class="user-profile-row">
-                <div class="user-avatar"><i class="fas fa-user"></i></div>
-                <div class="user-info"><div style="font-weight:bold" id="userName">Staff</div><div style="font-size:12px;opacity:.8" id="userRole"></div></div>
+    <main class="sv">
+        <div class="sv-head">
+            <div><h1>End of day</h1><p class="sv-sub" id="period"></p></div>
+            <div class="sv-tools">
+                <div><label for="from">From</label><input id="from" type="date"></div>
+                <div><label for="to">To</label><input id="to" type="date"></div>
+                <button type="button" class="btn main" id="go">Show</button>
+                <button type="button" class="btn" onclick="window.print()">Print</button>
             </div>
-            <button class="sidebar-logout-btn" onclick="window.authGuard.logout()" title="Log out" aria-label="Log out"><i class="fas fa-sign-out-alt"></i></button>
         </div>
-    </div>
-
-    <main class="main-content">
-        <button type="button" class="btn menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('active')" aria-label="Open menu"><i class="fas fa-bars"></i></button>
-        <h1>End of day</h1>
-        <p class="sub" id="period"></p>
-        <div class="bar no-print">
-            <div><label for="from">From</label><input id="from" type="date"></div>
-            <div><label for="to">To</label><input id="to" type="date"></div>
-            <button class="btn main" id="show">Show</button>
-            <button class="btn" onclick="window.print()">Print</button>
-            <button class="btn" id="csv">Download CSV</button>
+        <div id="kpis"></div>
+        <div class="grid2">
+            <div class="card"><h2>How customers paid</h2><div id="methods"></div></div>
+            <div class="card"><h2>Sales through the day</h2><div id="hours"></div></div>
         </div>
-        <div class="facts" id="facts"></div>
-        <div id="sections"></div>
+        <div class="card"><h2>Cash in the drawer</h2><div id="shifts"></div></div>
+        <div class="card"><h2>By cashier</h2><div id="cashiers"></div></div>
+        <div class="grid2">
+            <div class="card"><h2>Best sellers</h2><div id="items"></div></div>
+            <div class="card"><h2>Returns</h2><div id="returns"></div></div>
+        </div>
+        <div class="grid2">
+            <div class="card"><h2>Company invoices</h2><div id="company"></div></div>
+            <div class="card"><h2>Warehouse movements</h2><div id="stock"></div></div>
+        </div>
+        <div class="card"><h2>Running low in the shop</h2><div id="low"></div></div>
     </main>
-    <div id="msg" role="status" hidden></div>
-    <style>@media print { .sidebar, .no-print, .menu-btn { display: none !important; } .main-content { margin: 0 !important; padding: 0; } body { display: block; background: #fff; } .panel { break-inside: avoid; border: 0; padding: 0 0 12px; } }</style>
+    <script src="ui.js"></script>
+    <script src="shell.js"></script>
     <script>
-        const $ = id => document.getElementById(id);
-        const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-        const me = (() => { try { return JSON.parse(atob(localStorage.getItem('authToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch { return {}; } })();
-        function say(text, bad) {
-            $('msg').textContent = text; $('msg').className = bad ? 'bad' : ''; $('msg').hidden = false;
-            clearTimeout(say.timer); say.timer = setTimeout(() => { $('msg').hidden = true; }, 5000);
-        }
-        async function request(url, method = 'GET', body) {
-            const res = await fetch(url, { method,
-                headers: { 'Authorization': `Bearer ${localStorage.getItem('authToken')}`, 'Content-Type': 'application/json' },
-                body: body && JSON.stringify(body) });
-            const out = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(out.message || 'The request failed');
-            return out;
-        }
-        $('userName').textContent = me.name || me.email || 'Staff';
-        $('userRole').textContent = me.role || '';
-        $('backLink').href = me.role === 'ceo' ? 'ceo-portal' : 'dashboard';
-        const cedi = v => 'GH₵' + Number(v || 0).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        let report = null;
-        // [title, rows, [[heading, key, format]], message when empty]
-        const tables = r => [
-            ['How customers paid', r.methods, [['Method', 'method'], ['Sales', 'count'], ['Amount', 'amount', cedi]], 'No sales in this period.'],
-            ['By cashier', r.cashiers, [['Cashier', 'name'], ['Sales', 'count'], ['Returns', 'returns'], ['Cash', 'cash', cedi], ['MoMo', 'momo', cedi], ['Card', 'card', cedi], ['Credit', 'credit', cedi], ['Net', 'net', cedi]], 'No sales in this period.'],
-            ['Shifts and cash in the drawer', r.shifts, [['Cashier', 'name'], ['Opened', 'start_time', v => new Date(v).toLocaleString()], ['Float', 'start_cash', cedi], ['Cash sales', 'cash_sales', cedi], ['Expected', 'expected', cedi], ['Counted', 'end_cash', v => v === null ? 'Still open' : cedi(v)], ['Difference', 'difference', v => v === null ? '' : cedi(v)]], 'No shifts opened in this period.'],
-            ['Best sellers', r.items, [['Item', 'name'], ['Sold', 'qty'], ['Amount', 'amount', cedi]], 'Nothing sold in this period.'],
-            ['Sales by hour', r.hours, [['Hour', 'hour', v => String(v).padStart(2, '0') + ':00'], ['Sales', 'count'], ['Amount', 'amount', cedi]], 'No sales in this period.'],
-            ['Returns', r.returns, [['Receipt', 'receipt_number'], ['By', 'name'], ['When', 'created_at', v => new Date(v).toLocaleString()], ['Amount', 'amount', cedi]], 'No returns.'],
-            ['Company invoices', r.company, [['Company', 'name'], ['Invoices', 'count'], ['Invoiced', 'total', cedi], ['Still owed', 'owed', cedi]], 'No company invoices.'],
-            ['Warehouse movements', r.stock, [['Movement', 'action'], ['Entries', 'count'], ['Units', 'units']], 'No stock moved.'],
-            ['Shop items at or below reorder level (now)', r.low, [['Item', 'name'], ['Shop', 'shop'], ['Warehouse', 'warehouse'], ['Reorder at', 'reorder_level']], 'Nothing is low.']
-        ];
-        function draw() {
-            const t = report.totals;
-            $('period').textContent = report.from === report.to ? `${report.from}, all shops` : `${report.from} to ${report.to}`;
-            $('facts').innerHTML = [['Net sales', cedi(t.net)], ['Sales', t.count], ['Average sale', cedi(t.average)], ['Returns', cedi(t.returned)], ['Discounts', cedi(t.discounts)], ['Gross profit', cedi(t.profit)]]
-                .map(([k, v]) => `<div><strong>${esc(v)}</strong><span>${k}</span></div>`).join('');
-            $('sections').innerHTML = tables(report).map(([title, rows, cols, empty]) => `<div class="panel"><h2>${title}</h2><div class="scroll"><table><thead><tr>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${
-                rows.map(row => `<tr>${cols.map(c => `<td>${esc(c[2] ? c[2](row[c[1]]) : row[c[1]])}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length}">${empty}</td></tr>`}</tbody></table></div></div>`).join('');
-        }
+        frame();
+        const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        $('from').value = $('to').value = today;
+        const c = (key, label, type, filter) => ({ key, label, type, filter });
+        const table = (id, columns, rows, empty) => dataTable($(id), columns, rows, { name: `${id}-${$('from').value}`, empty });
+
         async function load() {
-            try { report = await request(`/api/insights/day?from=${$('from').value}&to=${$('to').value}`); draw(); }
-            catch (err) { say(err.message, true); }
+            try {
+                const d = await api(`/api/insights/day?from=${$('from').value}&to=${$('to').value}`);
+                const t = d.totals;
+                $('period').textContent = d.from === d.to ? day(d.from).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : `${show(d.from, 'date')} to ${show(d.to, 'date')}`;
+                const short = d.shifts.reduce((s, x) => s + (x.difference || 0), 0);
+                $('kpis').innerHTML = kpiCards([
+                    { label: 'Net sales', value: t.net, type: 'money' }, { label: 'Gross profit', value: t.profit, type: 'money' },
+                    { label: 'Sales made', value: t.count, type: 'number' }, { label: 'Average sale', value: t.count ? t.net / t.count : 0, type: 'money' },
+                    { label: 'Returns', value: t.returned, type: 'money' }, { label: 'Discounts', value: t.discounts, type: 'money' },
+                    { label: 'Cash over or short', value: short, type: 'money' }]);
+                $('methods').innerHTML = bars(d.methods, 'method', 'amount');
+                $('hours').innerHTML = bars(d.hours.map(h => ({ ...h, hour: String(h.hour).padStart(2, '0') + ':00' })), 'hour', 'amount', 'money', true);
+                table('shifts', [c('name', 'Cashier', 'text', true), c('start_time', 'Opened', 'datetime'), c('end_time', 'Closed', 'datetime'), c('start_cash', 'Float', 'money'), c('cash_sales', 'Cash sales', 'money'), c('expected', 'Expected', 'money'), c('end_cash', 'Counted', 'money'), c('difference', 'Difference', 'money')], d.shifts, 'No shifts in this period.');
+                table('cashiers', [c('name', 'Cashier'), c('count', 'Sales', 'number'), c('returns', 'Returns', 'number'), c('cash', 'Cash', 'money'), c('momo', 'MoMo', 'money'), c('card', 'Card', 'money'), c('credit', 'Credit', 'money'), c('net', 'Net', 'money')], d.cashiers, 'No sales in this period.');
+                table('items', [c('name', 'Item'), c('qty', 'Units', 'number'), c('amount', 'Sales', 'money')], d.items, 'Nothing sold.');
+                table('returns', [c('receipt_number', 'Receipt'), c('name', 'Cashier'), c('created_at', 'When', 'datetime'), c('amount', 'Refunded', 'money')], d.returns, 'No returns.');
+                table('company', [c('name', 'Company'), c('count', 'Invoices', 'number'), c('total', 'Total', 'money'), c('owed', 'Unpaid', 'money')], d.company, 'No company invoices.');
+                table('stock', [c('action', 'Movement'), c('count', 'Times', 'number'), c('units', 'Units', 'number')], d.stock, 'No warehouse movements.');
+                table('low', [c('name', 'Item'), c('shop', 'Shop', 'number'), c('warehouse', 'Warehouse', 'number'), c('reorder_level', 'Reorder at', 'number')], d.low, 'Nothing is running low.');
+            } catch (err) { say(err.message, true); }
         }
-        // A spreadsheet treats a cell starting with = + - @ as a formula
-        const cell = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s) && Number.isNaN(Number(s))) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-        $('csv').addEventListener('click', () => {
-            if (!report) return;
-            const lines = [['Report', report.from, report.to], [], ...Object.entries(report.totals)];
-            for (const [title, rows, cols] of tables(report)) lines.push([], [title], cols.map(c => c[0]), ...rows.map(row => cols.map(c => row[c[1]])));
-            const link = document.createElement('a');
-            link.href = URL.createObjectURL(new Blob(['\ufeff' + lines.map(l => l.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }));
-            link.download = `report-${report.from}-to-${report.to}.csv`;
-            link.click();
-        });
-        $('show').addEventListener('click', load);
-        $('from').value = $('to').value = new Date().toISOString().slice(0, 10);
+        $('go').addEventListener('click', load);
         load();
     </script>
 </body>

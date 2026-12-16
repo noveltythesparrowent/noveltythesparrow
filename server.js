@@ -40,6 +40,7 @@ const sales = require('./sales');
 const warehouse = require('./warehouse');
 const company = require('./company');
 const insights = require('./insights');
+const reports = require('./reports');
 const { isAllowed, stampActor, ADMINS } = require('./permissions');
 const { createTenantIsolation } = require('./tenant-isolation');
 const { createUserAccess, canAssign, canManage, isSelf, validPassword, MIN_PASSWORD } = require('./user-access');
@@ -1292,6 +1293,7 @@ app.get('/locations', guardPageRoute(PAGE_ROLES.CEO_ONLY, 'locations.html'));
 app.get('/dashboard', guardPageRoute(PAGE_ROLES.MANAGERS, 'dashboard.html'));
 app.get('/company-pricing', guardPageRoute([...PAGE_ROLES.MANAGERS_AND_CEO, ...PAGE_ROLES.COMPANY], 'company-pricing.html'));
 app.get('/day-report', guardPageRoute(PAGE_ROLES.MANAGERS_AND_CEO, 'day-report.html'));
+app.get('/analytics', guardPageRoute(PAGE_ROLES.MANAGERS_AND_CEO, 'analytics.html'));
 app.get('/warehouse', guardPageRoute(PAGE_ROLES.WAREHOUSE, 'warehouse.html'));
 app.get('/inventory', guardPageRoute(PAGE_ROLES.MANAGERS, 'inventory.html'));
 app.get('/reports', guardPageRoute(PAGE_ROLES.MANAGERS, 'reports.html'));
@@ -4712,9 +4714,14 @@ app.get('/api/ceo/financials', authenticateToken, async (req, res) => {
             WHERE ${txnWhere}
         `, txnParams);
 
-        // Cost of Goods Sold (Estimate: 70% of revenue for V1 until historical cost tracking is robust)
+        // Cost of goods sold, from the cost recorded on each line at the time of sale
         const revenue = parseFloat(revenueRes.rows[0].revenue || 0);
-        const cogs = revenue * 0.7;
+        const costRes = await pool.query(`
+            SELECT COALESCE(SUM((CASE WHEN is_return THEN -1 ELSE 1 END) * (i->>'qty')::numeric * COALESCE((i->>'cost_price')::numeric, 0)), 0) AS cost
+            FROM (SELECT items, is_return FROM transactions WHERE ${txnWhere}) x
+            CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(x.items::jsonb) = 'array' THEN x.items::jsonb ELSE '[]'::jsonb END) i
+        `, txnParams);
+        const cogs = parseFloat(costRes.rows[0].cost);
 
         // Operational Expenses (Monthly)
         const expensesRes = await pool.query(`
@@ -5269,6 +5276,7 @@ const saleFailure = (res, err, what) => {
 warehouse.register(app, { pool, authenticateToken, inTransaction, logActivity });
 company.register(app, { pool, authenticateToken, inTransaction, logActivity });
 insights.register(app, { pool, authenticateToken });
+reports.register(app, { pool, authenticateToken, logActivity });
 
 app.post('/api/transactions', authenticateToken, async (req, res) => {
     if (!req.body) return res.status(400).json({ message: 'Invalid request: No body provided' });

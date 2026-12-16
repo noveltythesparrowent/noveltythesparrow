@@ -80,6 +80,7 @@
         '/warehouse': ROLES.WAREHOUSE,
         '/company-pricing': ['ceo', 'admin', 'manager', 'store_manager', 'company', 'business_client'],
         '/day-report': ['ceo', 'admin', 'manager', 'store_manager'],
+        '/analytics': ['ceo', 'admin', 'manager', 'store_manager'],
         '/inventory': ROLES.MANAGERS,
         '/reports': ROLES.MANAGERS,
         '/sales-dashboard': ROLES.MANAGERS,

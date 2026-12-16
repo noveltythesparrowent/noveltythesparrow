@@ -54,6 +54,9 @@ allow(MANAGERS,
     'POST /api/customers/:id/payment', 'POST /api/customers/:id/email-statement',
     'POST /api/settings', 'POST /api/settings/auth-code');
 
+// Running costs, for the profit and loss report
+allow(MANAGERS, 'POST /api/expenses');
+
 allow(MANAGERS,
     'PUT /api/company-admin/:id/customers/:customerId', 'POST /api/company-admin/:id/invoices/:invoiceId/payment');
 
@@ -86,7 +89,7 @@ const isAllowed = (role, method, route) => {
     if (route.startsWith('/api/company/')) return COMPANY.includes(role);
     if (verb === 'GET') {
         if (route.startsWith('/api/warehouse/')) return WAREHOUSE.includes(role);
-        if (route.startsWith('/api/company-admin/') || route.startsWith('/api/insights/')) return MANAGERS.includes(role);
+        if (route.startsWith('/api/company-admin/') || route.startsWith('/api/insights/') || route.startsWith('/api/reports-centre')) return MANAGERS.includes(role);
         if (role === 'warehouse') return route === '/api/session';
         if (COMPANY.includes(role)) return COMPANY_READS.includes(route);
         return (MANAGER_READS.includes(route) ? MANAGERS : STAFF).includes(role);

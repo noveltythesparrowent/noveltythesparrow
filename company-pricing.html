@@ -54,7 +54,7 @@
         <div class="brand"><img src="logo-mark.png" alt="Novelty" style="width:140px;height:auto"></div>
         <div class="nav-links">
             <a href="company-pricing" class="nav-item active"><i class="fas fa-building"></i> Company prices</a>
-            <a href="dashboard" class="nav-item" id="backLink"><i class="fas fa-arrow-left"></i> Back</a>
+            <a href="company-portal" class="nav-item"><i class="fas fa-arrow-left"></i> Back</a>
         </div>
         <div class="user-profile">
             <div class="user-profile-row">
@@ -110,7 +110,6 @@
         }
         $('userName').textContent = me.name || me.email || 'Staff';
         $('userRole').textContent = me.role || '';
-        $('backLink').href = me.role === 'ceo' ? 'ceo-portal' : me.role === 'company' || me.role === 'business_client' ? 'company-portal' : 'dashboard';
         // The person in charge of an account sees only that account's prices
         const own = me.role === 'company' || me.role === 'business_client';
         const token = () => localStorage.getItem(own ? 'companyToken' : 'authToken');
@@ -172,5 +171,6 @@
         });
         start.catch(err => say(err.message, true));
     </script>
+<script src="shell.js"></script>
 </body>
 </html>

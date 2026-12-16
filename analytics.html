@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Novelty The Sparrow | Reports</title>
+    <script src="auth-guard.js"></script>
+    <script src="currency.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="sidebar.css">
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="brand.css">
+    <link rel="stylesheet" href="suite.css">
+</head>
+<body>
+    <main class="sv">
+        <div class="sv-head">
+            <div><h1 id="title">Reports</h1><p class="sv-sub" id="period"></p></div>
+            <div class="sv-tools" id="tools">
+                <div id="presetBox"><label for="preset">Period</label><select id="preset"><option value="month">This month</option><option value="today">Today</option><option value="week">Last 7 days</option><option value="30">Last 30 days</option><option value="last">Last month</option><option value="year">This year</option><option value="custom">Custom</option></select></div>
+                <div id="fromBox"><label for="from">From</label><input type="date" id="from"></div>
+                <div id="toBox"><label for="to">To</label><input type="date" id="to"></div>
+                <button type="button" class="btn" id="print">Print</button>
+            </div>
+        </div>
+        <nav class="report-groups" id="groups" aria-label="Reports"></nav>
+        <div id="kpis"></div>
+        <form class="card" id="expenseForm" hidden>
+            <h2>Record an expense</h2>
+            <div class="table-tools">
+                <div><label for="eDate">Date</label><input type="date" id="eDate" required></div>
+                <div><label for="eCategory">Category</label><input id="eCategory" list="categories" required><datalist id="categories"><option>Rent</option><option>Electricity</option><option>Water</option><option>Salaries</option><option>Transport</option><option>Repairs</option></datalist></div>
+                <div><label for="eAmount">Amount</label><input type="number" id="eAmount" min="0.01" step="0.01" required></div>
+                <div style="flex:1;min-width:200px"><label for="eNote">Note</label><input id="eNote" style="width:100%"></div>
+                <button class="btn main" style="align-self:flex-end">Save expense</button>
+            </div>
+        </form>
+        <div class="card" id="chartCard" hidden><h2 id="chartTitle"></h2><div id="chart"></div></div>
+        <div class="card"><p class="sv-sub" id="note" style="margin:0 0 10px" hidden></p><div id="table">Loading…</div></div>
+    </main>
+    <script src="ui.js"></script>
+    <script src="shell.js"></script>
+    <script>
+        frame();
+        const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        let current = new URLSearchParams(location.search).get('r');
+
+        function preset(name) {
+            const now = new Date(), from = new Date(now), to = new Date(now);
+            if (name === 'month') from.setDate(1);
+            if (name === 'week') from.setDate(now.getDate() - 6);
+            if (name === '30') from.setDate(now.getDate() - 29);
+            if (name === 'year') from.setMonth(0, 1);
+            if (name === 'last') { from.setMonth(now.getMonth() - 1, 1); to.setDate(0); }
+            $('from').value = iso(from); $('to').value = iso(to);
+        }
+
+        async function load() {
+            document.querySelectorAll('.chip').forEach(a => a.setAttribute('aria-current', a.dataset.key === current ? 'page' : 'false'));
+            $('table').textContent = 'Loading…';
+            try {
+                const r = await api(`/api/reports-centre/${encodeURIComponent(current)}?from=${$('from').value}&to=${$('to').value}`);
+                $('title').textContent = r.title;
+                document.title = `Novelty The Sparrow | ${r.title}`;
+                $('period').textContent = r.anyDate ? 'As things stand now' : `${show(r.from, 'date')} to ${show(r.to, 'date')}`;
+                for (const id of ['presetBox', 'fromBox', 'toBox']) $(id).hidden = r.anyDate;
+                $('kpis').innerHTML = kpiCards(r.kpis);
+                $('expenseForm').hidden = r.form !== 'expense';
+                $('note').hidden = !r.note; $('note').textContent = r.note || '';
+                $('chartCard').hidden = !r.chart || !r.rows.length;
+                if (r.chart) {
+                    const column = r.columns.find(c => c.key === r.chart.value);
+                    $('chartTitle').textContent = `${column.label} by ${r.columns.find(c => c.key === r.chart.label).label.toLowerCase()}`;
+                    $('chart').innerHTML = bars(r.rows, r.chart.label, r.chart.value, column.type, r.chart.keepOrder);
+                }
+                dataTable($('table'), r.columns, r.rows, { name: `${current}-${r.from}-to-${r.to}` });
+            } catch (err) { $('table').textContent = err.message; $('kpis').innerHTML = ''; $('chartCard').hidden = true; }
+        }
+
+        function open(key, push) {
+            current = key;
+            if (push) history.pushState(null, '', `/analytics?r=${key}`);
+            load();
+        }
+        $('preset').addEventListener('change', e => { if (e.target.value !== 'custom') { preset(e.target.value); load(); } });
+        for (const id of ['from', 'to']) $(id).addEventListener('change', () => { $('preset').value = 'custom'; load(); });
+        $('print').addEventListener('click', () => window.print());
+        $('groups').addEventListener('click', e => { const a = e.target.closest('a'); if (a) { e.preventDefault(); open(a.dataset.key, true); } });
+        window.addEventListener('popstate', () => open(new URLSearchParams(location.search).get('r') || 'daily-summary'));
+        $('expenseForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            try {
+                await api('/api/expenses', 'POST', { date: $('eDate').value, category: $('eCategory').value, amount: $('eAmount').value, note: $('eNote').value });
+                say('Expense saved'); $('eAmount').value = ''; $('eNote').value = ''; load();
+            } catch (err) { say(err.message, true); }
+        });
+
+        preset('month');
+        $('eDate').value = iso(new Date());
+        api('/api/reports-centre').then(list => {
+            $('groups').innerHTML = ['Money', 'Sales', 'Stock'].map(group => `<div><strong>${group}</strong><span class="chips">${list.filter(r => r.group === group).map(r => `<a class="chip" href="/analytics?r=${r.key}" data-key="${r.key}">${esc(r.title)}</a>`).join('')}</span></div>`).join('');
+            if (!list.some(r => r.key === current)) current = list.some(r => r.key === 'profit-loss') ? 'profit-loss' : 'daily-summary';
+            load();
+        }).catch(err => say(err.message, true));
+    </script>
+</body>
+</html>

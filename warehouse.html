@@ -54,7 +54,6 @@
         <div class="brand"><img src="logo-mark.png" alt="Novelty" style="width:140px;height:auto"></div>
         <div class="nav-links">
             <a href="warehouse" class="nav-item active"><i class="fas fa-boxes"></i> Warehouse</a>
-            <a href="dashboard" class="nav-item" id="backLink" hidden><i class="fas fa-arrow-left"></i> Back to dashboard</a>
         </div>
         <div class="user-profile">
             <div class="user-profile-row">
@@ -498,11 +497,10 @@
 
         $('userName').textContent = me.name || me.email || 'Staff';
         $('userRole').textContent = me.role === 'warehouse' ? 'Warehouse staff' : me.role || '';
-        if (isManager) $('backLink').hidden = false; else $('backLink').remove();
-        if (me.role === 'ceo') $('backLink').href = 'ceo-portal';
         drawLines('receive');
         document.querySelector('main').addEventListener('click', e => { if (!e.target.closest('.menu-btn')) document.querySelector('.sidebar').classList.remove('active'); });
         load().catch(err => say(err.message, true));
     </script>
+<script src="shell.js"></script>
 </body>
 </html>

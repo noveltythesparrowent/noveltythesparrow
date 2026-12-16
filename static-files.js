@@ -12,13 +12,13 @@ const PAGES = [
     'help', 'inventory', 'locations', 'login', 'negative-stock', 'open-shift', 'payment',
     'pos-register', 'pos', 'privacy', 'profile', 'profitability', 'promotions',
     'purchase-orders', 'receipt', 'reports', 'reset-password', 'sales-dashboard',
-    'settings', 'suppliers', 'tax-management', 'terms', 'transactions', 'warehouse', 'company-pricing', 'day-report'
+    'settings', 'suppliers', 'tax-management', 'terms', 'transactions', 'warehouse', 'company-pricing', 'day-report', 'analytics'
 ];
 
 const ASSETS = [
     'auth-guard.js', 'currency.js', 'instant-nav.js', 'offline-queue.js',
     'sw.js', 'telemetry-guard.js', 'user-session.js', 'sidebar.css', 'logo.png', 'logo-mark.png',
-    'theme.css', 'fonts.css', 'brand.css', 'auth.css', 'auth-motion.js', 'pages.css', 'portals.css', 'sidebar-theme.css', 'pos.css', 'fonts/jakarta-latin.woff2', 'fonts/jakarta-latin-ext.woff2'
+    'theme.css', 'fonts.css', 'brand.css', 'auth.css', 'auth-motion.js', 'pages.css', 'portals.css', 'sidebar-theme.css', 'pos.css', 'shell.js', 'ui.js', 'suite.css', 'fonts/jakarta-latin.woff2', 'fonts/jakarta-latin-ext.woff2'
 ];
 
 const PUBLIC_FILES = new Map([
