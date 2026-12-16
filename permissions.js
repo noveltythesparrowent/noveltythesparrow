@@ -49,6 +49,10 @@ allow(MANAGERS,
     'POST /api/customers/:id/payment', 'POST /api/customers/:id/email-statement',
     'POST /api/settings', 'POST /api/settings/auth-code');
 
+allow(MANAGERS,
+    'PUT /api/company-admin/:id/prices/:productId', 'POST /api/company-admin/:id/adjust',
+    'PUT /api/company-admin/:id/customers/:customerId');
+
 // Business configuration and approvals
 allow(ADMINS,
     'DELETE /api/settings/vat',
@@ -59,7 +63,16 @@ allow(ADMINS,
     'POST /api/ceo/approvals/credit-customers/:id/reject');
 
 // What the company portal reads outside /api/company/
-const COMPANY_READS = ['/api/session', '/api/customers', '/api/products/full', '/api/settings'];
+const COMPANY_READS = ['/api/session', '/api/products/full'];
+
+// Buying, costing and analysis screens: the till never reads these
+const MANAGER_READS = [
+    '/api/purchase-orders', '/api/purchase-orders/:id', '/api/goods-received', '/api/suppliers', '/api/transfers',
+    '/api/inventory/reorder', '/api/inventory/negative-analysis', '/api/analytics/ytd/all', '/api/analytics/ytd/:barcode',
+    '/api/sales-summary', '/api/stock-adjustments', '/api/stock-takes', '/api/reorder/alerts/:branch_id',
+    '/api/reports/low-stock/:branch_id', '/api/reports/expiry/:branch_id', '/api/reports/stock-summary/:branch_id',
+    '/api/transactions/returns'
+];
 
 // Fields that record who did something: always the signed-in user, never the browser's claim
 const ACTOR_FIELDS = ['user_id', 'approver_id', 'approved_by', 'created_by'];
@@ -69,9 +82,10 @@ const isAllowed = (role, method, route) => {
     if (route.startsWith('/api/company/')) return COMPANY.includes(role);
     if (verb === 'GET') {
         if (route.startsWith('/api/warehouse/')) return WAREHOUSE.includes(role);
+        if (route.startsWith('/api/company-admin/') || route.startsWith('/api/insights/')) return MANAGERS.includes(role);
         if (role === 'warehouse') return route === '/api/session';
         if (COMPANY.includes(role)) return COMPANY_READS.includes(route);
-        return STAFF.includes(role);
+        return (MANAGER_READS.includes(route) ? MANAGERS : STAFF).includes(role);
     }
     return (WRITES[`${verb} ${route}`] || []).includes(role);
 };

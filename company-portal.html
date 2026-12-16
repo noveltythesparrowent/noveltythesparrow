@@ -1938,6 +1938,8 @@ footer {
     <link rel="stylesheet" href="brand.css">
     <style>.table-scroll-wrapper, .table-container { padding: 8px; }</style>
     <style>.btn-proforma:hover, .btn-proforma:hover * { color: #fff !important; }</style>
+    <style>.cart-labels span:nth-child(5), .cart-item > div:nth-child(5), #promoCode, #promoCode + button { display: none !important; }
+    .cart-labels, .cart-item { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 90px 110px 0 32px !important; }</style>
 </head>
 
 <body class="pg-co">
@@ -3205,7 +3207,7 @@ async function openQuickCreditModal() {
     // Load Customers if not already loaded
     try {
         const token = localStorage.getItem('companyToken');
-        const res = await fetch('/api/customers', { 
+        const res = await fetch('/api/company/customers', { 
             headers: { 'Authorization': `Bearer ${token}` } 
         });
         if (res.ok) {
@@ -3622,7 +3624,7 @@ async function printDocument(data, type, terms = '..............................
     // Always fetch latest settings to ensure PDF reflects recent changes
     const token = localStorage.getItem('companyToken');
     try {
-        const settingsRes = await fetch('/api/settings', {
+        const settingsRes = await fetch('/api/company/settings', {
             headers: { 'Authorization': `Bearer ${token}` }
         });
         if (settingsRes.ok) systemSettings = await settingsRes.json();
@@ -4666,7 +4668,7 @@ async function generateCompanyTaxReport() {
 async function loadCompanySettings() {
     const token = localStorage.getItem('companyToken');
     try {
-        const response = await fetch('/api/settings', {
+        const response = await fetch('/api/company/settings', {
             headers: { 'Authorization': `Bearer ${token}` }
         });
         if (response.ok) {
@@ -4708,7 +4710,7 @@ async function handleSaveCompanySettings(e) {
     };
     
     try {
-        const response = await fetch('/api/settings', {
+        const response = await fetch('/api/company/settings', {
             method: 'POST',
             headers: { 
                 'Content-Type': 'application/json',

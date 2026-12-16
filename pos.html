@@ -1284,7 +1284,14 @@
                 return;
             }
 
+            let overrideCode;
+            const role = (() => { try { return JSON.parse(atob(localStorage.getItem('authToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role; } catch { return ''; } })();
+            if (role === 'cashier' || role === 'teller') {
+                overrideCode = prompt('Ask a manager for the approval code to complete this return:');
+                if (!overrideCode) return;
+            }
             const payload = {
+                overrideCode,
                 isReturn: true,
                 originalTransactionId: chosen[0].originalTransactionId,
                 originalReceiptNumber: chosen[0].originalReceiptNumber,

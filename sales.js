@@ -3,6 +3,8 @@
  * stock; the browser only says which products, how many, and which promo codes.
  * All functions take a client that is already inside a database transaction.
  */
+// The clock alone repeats when two tills sell in the same millisecond
+const unique = () => require('crypto').randomBytes(3).toString('hex').toUpperCase();
 const IMMEDIATE = ['cash', 'momo', 'card']; // methods a quick sale can complete with
 const METHODS = [...IMMEDIATE, 'credit'];
 const MANAGERS = ['admin', 'ceo', 'manager', 'store_manager'];
@@ -177,7 +179,7 @@ async function createSale(db, user, body, idempotencyKey) {
     const customer = customerId && (await db.query('SELECT name FROM customers WHERE id = $1 AND deleted_at IS NULL', [customerId])).rows[0];
     if (customerId && !customer) throw new SaleError('Customer not found');
 
-    const receiptNumber = 'RCP' + Date.now();
+    const receiptNumber = 'RCP' + Date.now() + unique();
     const sale = (await db.query(
         `INSERT INTO transactions
             (user_id, store_location, total_amount, original_total, current_total, payment_method, receipt_number, items, created_at,
@@ -211,6 +213,10 @@ async function returnable(db, sale) {
 }
 
 async function createReturn(db, user, body, idempotencyKey) {
+    // Money leaves the till, so a cashier needs a manager's approval code
+    if (!MANAGERS.includes(user.role) && await checkOverrideCode(db, user, body.overrideCode) !== 'valid') {
+        throw new SaleError('A manager approval code is needed for a return', 403);
+    }
     const sale = (await db.query('SELECT * FROM transactions WHERE id = $1 FOR UPDATE', [parseInt(body.originalTransactionId) || 0])).rows[0];
     if (!sale || sale.is_return || sale.status !== 'completed') throw new SaleError('Only a completed sale can be returned', 409);
     if (body.originalReceiptNumber && body.originalReceiptNumber !== sale.receipt_number) throw new SaleError('Receipt does not match this sale', 409);
@@ -241,7 +247,7 @@ async function createReturn(db, user, body, idempotencyKey) {
     const share = paid ? refund / paid : 0;
     const tax = parseJson(sale.tax_breakdown).map(t => ({ ...t, amount: -money(num(t.amount) * share) }));
     const method = sale.payment_method; // money goes back the way it came
-    const receiptNumber = 'REF' + Date.now();
+    const receiptNumber = 'REF' + Date.now() + unique();
 
     const row = (await db.query(
         `INSERT INTO transactions

@@ -38,6 +38,8 @@ const security = require('./security');
 const serveBrowserFiles = require('./static-files');
 const sales = require('./sales');
 const warehouse = require('./warehouse');
+const company = require('./company');
+const insights = require('./insights');
 const { isAllowed, stampActor, ADMINS } = require('./permissions');
 const { createTenantIsolation } = require('./tenant-isolation');
 const { createUserAccess, canAssign, canManage, isSelf, validPassword, MIN_PASSWORD } = require('./user-access');
@@ -1077,7 +1079,7 @@ async function initDb() {
         console.error('DB Init Error:', err);
     }
 }
-initDb().then(() => tenantIsolation.setup(pool));
+initDb().then(() => company.setup(pool)).then(() => tenantIsolation.setup(pool));
 console.log('initDb() called');
 
 // Security middleware
@@ -1144,6 +1146,14 @@ setInterval(() => {
 }, 6 * 60 * 60 * 1000);
 
 // Middleware to verify JWT token or Session (Hybrid approach)
+// Cashiers sell; what the shop paid for an item is not theirs to see
+const hideCosts = (req, res, next) => {
+    if (!['cashier', 'teller'].includes(req.user.role)) return next();
+    const send = res.json.bind(res);
+    res.json = body => send(JSON.parse(JSON.stringify(body ?? null, (key, value) => key === 'cost_price' || key === 'cost' ? undefined : value)));
+    next();
+};
+
 const authenticateToken = (req, res, next) => {
     const authHeader = req.headers['authorization'];
     let token = authHeader && authHeader.split(' ')[1]; // Bearer <token>
@@ -1232,6 +1242,7 @@ const PAGE_ROLES = {
     MANAGERS: ['admin', 'manager', 'store_manager'],
     STAFF_ALL: ['admin', 'manager', 'store_manager', 'cashier', 'teller'],
     COMPANY: ['company', 'business_client'],
+    MANAGERS_AND_CEO: ['ceo', 'admin', 'manager', 'store_manager'],
     WAREHOUSE: ['admin', 'ceo', 'manager', 'store_manager', 'warehouse'],
     ALL_USERS: ['ceo', 'admin', 'manager', 'store_manager', 'cashier', 'teller', 'company', 'business_client']
 };
@@ -1279,6 +1290,8 @@ app.get('/locations', guardPageRoute(PAGE_ROLES.CEO_ONLY, 'locations.html'));
 
 // Management & Executive Portals
 app.get('/dashboard', guardPageRoute(PAGE_ROLES.MANAGERS, 'dashboard.html'));
+app.get('/company-pricing', guardPageRoute(PAGE_ROLES.MANAGERS_AND_CEO, 'company-pricing.html'));
+app.get('/day-report', guardPageRoute(PAGE_ROLES.MANAGERS_AND_CEO, 'day-report.html'));
 app.get('/warehouse', guardPageRoute(PAGE_ROLES.WAREHOUSE, 'warehouse.html'));
 app.get('/inventory', guardPageRoute(PAGE_ROLES.MANAGERS, 'inventory.html'));
 app.get('/reports', guardPageRoute(PAGE_ROLES.MANAGERS, 'reports.html'));
@@ -2390,7 +2403,7 @@ app.get('/products', authenticateToken, async (req, res) => {
 });
 
 // API-prefixed routes for front-end compatibility
-app.get('/api/products', authenticateToken, async (req, res) => {
+app.get('/api/products', authenticateToken, hideCosts, async (req, res) => {
     try {
         const userBranch = req.user.store_location;
         const isRestricted = req.user.role !== 'admin' && req.user.role !== 'ceo';
@@ -2479,7 +2492,7 @@ app.get('/api/products', authenticateToken, async (req, res) => {
 });
 
 // Get product by barcode (for returns)
-app.get('/api/products/barcode/:barcode', authenticateToken, async (req, res) => {
+app.get('/api/products/barcode/:barcode', authenticateToken, hideCosts, async (req, res) => {
     try {
         const { barcode } = req.params;
 
@@ -2508,7 +2521,7 @@ app.get('/api/products/barcode/:barcode', authenticateToken, async (req, res) =>
 });
 
 // Full product endpoint with branch-specific stock_for_branch field
-app.get('/api/products/full', authenticateToken, async (req, res) => {
+app.get('/api/products/full', authenticateToken, hideCosts, async (req, res) => {
     try {
         // Refresh user store info from DB to ensure accuracy
         const userRes = await pool.query('SELECT store_id, store_location FROM users WHERE id = $1', [req.user.id]);
@@ -2666,7 +2679,7 @@ app.get('/api/products/full', authenticateToken, async (req, res) => {
         res.setHeader('X-Current-Page', page);
 
         await logActivity(req, 'VIEW_INVENTORY_LIST');
-        res.json(finalRows);
+        res.json(PAGE_ROLES.COMPANY.includes(req.user.role) ? await company.catalogueFor(pool, req.user, finalRows) : finalRows);
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Server error' });
@@ -4065,7 +4078,7 @@ app.post('/api/stock-take', authenticateToken, async (req, res) => {
 });
 
 // Reorder Suggestions
-app.get('/api/inventory/reorder', authenticateToken, async (req, res) => {
+app.get('/api/inventory/reorder', authenticateToken, hideCosts, async (req, res) => {
     try {
         let query;
         let params = [];
@@ -4260,7 +4273,7 @@ app.get('/api/analytics/ytd/:barcode', authenticateToken, async (req, res) => {
 });
 
 // User Transactions Endpoint
-app.get('/transactions/me', authenticateToken, async (req, res) => {
+app.get('/transactions/me', authenticateToken, hideCosts, async (req, res) => {
     if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
 
     try {
@@ -4380,7 +4393,7 @@ app.put('/transactions/:id/finalize', authenticateToken, overrideLimiter, async 
 });
 
 // Get Transaction by Receipt Number (for returns)
-app.get('/transactions/receipt/:receiptNumber', authenticateToken, async (req, res) => {
+app.get('/transactions/receipt/:receiptNumber', authenticateToken, hideCosts, async (req, res) => {
     if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
 
     const { receiptNumber } = req.params;
@@ -5254,6 +5267,8 @@ const saleFailure = (res, err, what) => {
 
 // Create a sale or a return (prices and refunds are worked out in sales.js)
 warehouse.register(app, { pool, authenticateToken, inTransaction, logActivity });
+company.register(app, { pool, authenticateToken, inTransaction, logActivity });
+insights.register(app, { pool, authenticateToken });
 
 app.post('/api/transactions', authenticateToken, async (req, res) => {
     if (!req.body) return res.status(400).json({ message: 'Invalid request: No body provided' });
@@ -5285,7 +5300,7 @@ app.post('/api/transactions', authenticateToken, async (req, res) => {
 });
 
 // Get batches for a specific product (for dropdowns)
-app.get('/api/batches/product/:barcode', authenticateToken, async (req, res) => {
+app.get('/api/batches/product/:barcode', authenticateToken, hideCosts, async (req, res) => {
     const { barcode } = req.params;
     try {
         const result = await pool.query(`
@@ -5332,7 +5347,7 @@ app.get('/api/batches/expiring/:days', authenticateToken, async (req, res) => {
 });
 
 // 9. Get next available batch (FIFO/FEFO)
-app.get('/api/batches/next/:product_barcode', authenticateToken, async (req, res) => {
+app.get('/api/batches/next/:product_barcode', authenticateToken, hideCosts, async (req, res) => {
     const { product_barcode } = req.params;
     try {
         const result = await pool.query(`
@@ -5348,7 +5363,7 @@ app.get('/api/batches/next/:product_barcode', authenticateToken, async (req, res
 });
 
 // Get all batches for a user// Get shelf/batch inventory for a specific branch
-app.get('/api/shelf/inventory/:branch_id', authenticateToken, async (req, res) => {
+app.get('/api/shelf/inventory/:branch_id', authenticateToken, hideCosts, async (req, res) => {
     try {
         const { branch_id } = req.params;
         const result = await pool.query(`
@@ -5388,7 +5403,7 @@ app.get('/api/shelf/inventory/:branch_id', authenticateToken, async (req, res) =
     }
 });
 
-app.get('/api/batches', authenticateToken, async (req, res) => {
+app.get('/api/batches', authenticateToken, hideCosts, async (req, res) => {
     try {
         const result = await pool.query(`
             SELECT b.*, p.name 
@@ -7188,527 +7203,17 @@ app.get('/api/ceo/tax-report', authenticateToken, async (req, res) => {
 
 // ============ COMPANY PORTAL ENDPOINTS ============
 
-// Company Dashboard Data
-app.get('/api/company/dashboard', authenticateToken, async (req, res) => {
-    try {
-        const companyId = req.user.id;
 
-        // Get dashboard statistics including credit metrics
-        const [proformaResult, salesResult, revenueResult, balanceResult, draftProformaResult, creditResult] = await Promise.all([
-            pool.query('SELECT COUNT(*) as count FROM proforma_invoices WHERE created_by = $1', [companyId]),
-            pool.query('SELECT COUNT(*) as count FROM sales_invoices WHERE created_by = $1', [companyId]),
-            pool.query('SELECT COALESCE(SUM(total_amount), 0) as total FROM sales_invoices WHERE created_by = $1', [companyId]),
-            pool.query('SELECT COALESCE(SUM(total_amount - paid_amount), 0) as total FROM sales_invoices WHERE created_by = $1 AND status != $2', [companyId, 'Paid']),
-            pool.query("SELECT COUNT(*) as count FROM proforma_invoices WHERE created_by = $1 AND status ILIKE 'Draft'", [companyId]),
-            pool.query(`
-                SELECT 
-                    COALESCE(SUM(current_balance), 0) as total_owed,
-                    COALESCE(SUM(credit_limit), 0) as total_limit,
-                    COUNT(*) FILTER (WHERE current_balance > 0) as active_debtors
-                FROM customers
-            `)
-        ]);
 
-        // Get recent activity
-        const recentQuery = `
-            SELECT 'Proforma' as type, invoice_number, issue_date as date, total_amount as amount, status
-            FROM proforma_invoices 
-            WHERE created_by = $1
-            UNION ALL
-            SELECT 'Sales' as type, invoice_number, issue_date as date, total_amount as amount, status
-            FROM sales_invoices 
-            WHERE created_by = $1
-            ORDER BY date DESC 
-            LIMIT 10
-        `;
-        const recentResult = await pool.query(recentQuery, [companyId]);
 
-        const totalOwed = parseFloat(creditResult.rows[0].total_owed);
-        const totalLimit = parseFloat(creditResult.rows[0].total_limit);
-        const usageRate = totalLimit > 0 ? (totalOwed / totalLimit) * 100 : 0;
 
-        res.json({
-            totalProforma: parseInt(proformaResult.rows[0].count),
-            totalSales: parseInt(salesResult.rows[0].count),
-            totalRevenue: parseFloat(revenueResult.rows[0].total),
-            outstandingBalance: parseFloat(balanceResult.rows[0].total),
-            pendingPayments: parseInt(draftProformaResult.rows[0].count),
-            totalCreditOwed: totalOwed,
-            creditUsageRate: usageRate.toFixed(1),
-            activeDebtors: parseInt(creditResult.rows[0].active_debtors),
-            recentActivity: recentResult.rows
-        });
 
-    } catch (error) {
-        console.error('Company dashboard error:', error);
-        res.status(500).json({ message: 'Error loading dashboard data' });
-    }
-});
 
-// Get Proforma Invoices
-app.get('/api/company/proforma-invoices', authenticateToken, async (req, res) => {
-    try {
-        const result = await pool.query(
-            'SELECT * FROM proforma_invoices WHERE created_by = $1 ORDER BY issue_date DESC',
-            [req.user.id]
-        );
 
-        res.json(result.rows);
 
-    } catch (error) {
-        console.error('Proforma invoices error:', error);
-        res.status(500).json({ message: 'Error loading proforma invoices' });
-    }
-});
 
-// Create Proforma Invoice
-app.post('/api/company/proforma-invoices', authenticateToken, async (req, res) => {
-    try {
-        const {
-            invoice_number, expiry_date, items, subtotal,
-            markup_type, markup_value, markup_amount,
-            discount_type, discount_value, discount_amount,
-            total_amount, notes
-        } = req.body;
 
-        const client = await pool.connect();
 
-        try {
-            await client.query('BEGIN');
-
-            // Get company ID
-            const companyResult = await client.query('SELECT id FROM companies ORDER BY id LIMIT 1');
-            const companyId = companyResult.rows[0].id;
-
-            // Create proforma invoice
-            const proformaResult = await client.query(`
-                INSERT INTO proforma_invoices (
-                    company_id, invoice_number, issue_date, expiry_date,
-                    subtotal, markup_type, markup_value, markup_amount,
-                    discount_type, discount_value, discount_amount,
-                    total_amount, notes, created_by
-                ) VALUES ($1, $2, NOW(), $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-                RETURNING *
-            `, [
-                companyId, invoice_number, expiry_date, subtotal,
-                markup_type, markup_value, markup_amount,
-                discount_type, discount_value, discount_amount,
-                total_amount, notes, req.user.id
-            ]);
-
-            const proformaId = proformaResult.rows[0].id;
-
-            // Insert items
-            for (const item of items) {
-                await client.query(`
-                    INSERT INTO proforma_invoice_items (
-                        proforma_id, product_name, quantity, unit_price, line_total, product_id, barcode
-                    ) VALUES ($1, $2, $3, $4, $5, $6, $7)
-                `, [proformaId, item.product_name, item.quantity, item.unit_price, item.line_total, item.product_id, item.barcode]);
-            }
-
-            await client.query('COMMIT');
-            res.json({ success: true, id: proformaId });
-
-        } catch (error) {
-            await client.query('ROLLBACK');
-            throw error;
-        } finally {
-            client.release();
-        }
-
-    } catch (error) {
-        console.error('Create proforma invoice error:', error);
-        res.status(500).json({ message: 'Error creating proforma invoice' });
-    }
-});
-
-// Get Sales Invoices
-app.get('/api/company/sales-invoices', authenticateToken, async (req, res) => {
-    try {
-        const result = await pool.query(
-            'SELECT * FROM sales_invoices WHERE created_by = $1 ORDER BY issue_date DESC',
-            [req.user.id]
-        );
-
-        res.json(result.rows);
-
-    } catch (error) {
-        console.error('Sales invoices error:', error);
-        res.status(500).json({ message: 'Error loading sales invoices' });
-    }
-});
-
-// Create Sales Invoice
-app.post('/api/company/sales-invoices', authenticateToken, async (req, res) => {
-    try {
-        const {
-            invoice_number, due_date, items, subtotal,
-            markup_type, markup_value, markup_amount,
-            discount_type, discount_value, discount_amount,
-            total_amount, notes
-        } = req.body;
-
-        const client = await pool.connect();
-
-        try {
-            await client.query('BEGIN');
-
-            // Get company ID
-            const companyResult = await client.query('SELECT id FROM companies ORDER BY id LIMIT 1');
-            const companyId = companyResult.rows[0].id;
-
-            // Create sales invoice
-            const salesResult = await client.query(`
-                INSERT INTO sales_invoices (
-                    company_id, invoice_number, issue_date, due_date,
-                    subtotal, markup_type, markup_value, markup_amount,
-                    discount_type, discount_value, discount_amount,
-                    total_amount, notes, created_by
-                ) VALUES ($1, $2, NOW(), $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-                RETURNING *
-            `, [
-                companyId, invoice_number, due_date, subtotal,
-                markup_type, markup_value, markup_amount,
-                discount_type, discount_value, discount_amount,
-                total_amount, notes, req.user.id
-            ]);
-
-            const salesId = salesResult.rows[0].id;
-
-            // Insert items
-            for (const item of items) {
-                await client.query(`
-                    INSERT INTO sales_invoice_items (
-                        invoice_id, product_name, quantity, unit_price, line_total, product_id, barcode
-                    ) VALUES ($1, $2, $3, $4, $5, $6, $7)
-                `, [salesId, item.product_name, item.quantity, item.unit_price, item.line_total, item.product_id, item.barcode]);
-            }
-
-            await client.query('COMMIT');
-            res.json({ success: true, id: salesId });
-
-        } catch (error) {
-            await client.query('ROLLBACK');
-            throw error;
-        } finally {
-            client.release();
-        }
-
-    } catch (error) {
-        console.error('Create sales invoice error:', error);
-        res.status(500).json({ message: 'Error creating sales invoice' });
-    }
-});
-
-// Get Transactions
-app.get('/api/company/transactions', authenticateToken, async (req, res) => {
-    try {
-        const query = `
-            SELECT ct.*, si.invoice_number
-            FROM company_transactions ct
-            LEFT JOIN sales_invoices si ON ct.invoice_id = si.id
-            WHERE ct.company_id = (SELECT id FROM companies ORDER BY id LIMIT 1)
-            ORDER BY ct.created_at DESC
-        `;
-
-        const result = await pool.query(query);
-        res.json(result.rows);
-
-    } catch (error) {
-        console.error('Transactions error:', error);
-        res.status(500).json({ message: 'Error loading transactions' });
-    }
-});
-
-// Quick Sale Processing
-app.post('/api/company/quick-sale', authenticateToken, async (req, res) => {
-    const client = await pool.connect();
-    try {
-        const { items, total, subtotal, discount, tax, tax_details, payment_method, customer_name, skip_stock, type, proforma_id, customer_id } = req.body;
-        let newId;
-
-        await client.query('BEGIN');
-
-        // Resolve company_id (matching pattern from existing invoice routes)
-        const companyResult = await client.query('SELECT id FROM companies ORDER BY id LIMIT 1');
-        if (companyResult.rows.length === 0) throw new Error('Company record not found');
-        const companyId = companyResult.rows[0].id;
-
-        const invoiceNumber = (type === 'proforma' ? 'PRO-Q-' : 'INV-Q-') + Date.now();
-
-        if (type === 'proforma') {
-            const proformaResult = await client.query(`
-                INSERT INTO proforma_invoices (
-                    company_id, invoice_number, issue_date, expiry_date,
-                    subtotal, discount_amount, tax_amount, tax_details, total_amount, notes, created_by, client_name, payment_method, customer_id
-                ) VALUES ($1, $2, NOW(), NOW() + INTERVAL '30 days', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-                RETURNING id
-            `, [companyId, invoiceNumber, subtotal, discount, tax || 0, JSON.stringify(tax_details || []), total, `Quick Document for ${customer_name}`, req.user.id, customer_name, payment_method, customer_id]);
-
-            newId = proformaResult.rows[0].id;
-
-            for (const item of items) {
-                await client.query(`
-                    INSERT INTO proforma_invoice_items (
-                        proforma_id, product_name, quantity, unit_price, line_total, product_id, barcode
-                    ) VALUES ($1, $2, $3, $4, $5, $6, $7)
-                `, [newId, item.product_name, item.quantity, item.final_price || item.unit_price, item.total, item.product_id, item.barcode]);
-            }
-        } else {
-            // Create sales invoice
-            const status = payment_method === 'credit' ? 'Unpaid' : 'Paid';
-            const salesResult = await client.query(`
-                INSERT INTO sales_invoices (
-                    company_id, invoice_number, issue_date, due_date,
-                    subtotal, discount_amount, tax_amount, tax_details, total_amount, notes, created_by, client_name, payment_method, status, customer_id
-                ) VALUES ($1, $2, NOW(), NOW() + INTERVAL '30 days', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-                RETURNING id
-            `, [companyId, invoiceNumber, subtotal, discount, tax || 0, JSON.stringify(tax_details || []), total, `Quick Document for ${customer_name}`, req.user.id, customer_name, payment_method, status, customer_id]);
-
-            newId = salesResult.rows[0].id;
-
-            // If credit payment, update customer balance
-            if (payment_method === 'credit' && customer_id) {
-                // Verify limit again on server side for safety
-                const custRes = await client.query('SELECT credit_limit, current_balance FROM customers WHERE id = $1 AND deleted_at IS NULL', [customer_id]);
-                if (custRes.rows.length > 0) {
-                    const cust = custRes.rows[0];
-                    const newBalance = parseFloat(cust.current_balance) + parseFloat(total);
-                    if (newBalance > parseFloat(cust.credit_limit)) {
-                        throw new Error('Credit limit exceeded');
-                    }
-                    await client.query('UPDATE customers SET current_balance = current_balance + $1 WHERE id = $2', [total, customer_id]);
-                }
-            }
-
-            for (const item of items) {
-                await client.query(`
-                    INSERT INTO sales_invoice_items (
-                        invoice_id, product_name, quantity, unit_price, line_total, product_id, barcode
-                    ) VALUES ($1, $2, $3, $4, $5, $6, $7)
-                `, [newId, item.product_name, item.quantity, item.final_price || item.unit_price, item.total, item.product_id, item.barcode]);
-            }
-
-            // Record in transaction history for Sales Invoices/Quick Sales
-            await client.query(`
-                INSERT INTO company_transactions (company_id, invoice_id, transaction_type, amount, created_by)
-                VALUES ($1, $2, 'Sale', $3, $4)
-            `, [companyId, newId, total, req.user.id]);
-
-            // If this sale came from a proforma, mark it as completed
-            if (proforma_id) {
-                await client.query(`UPDATE proforma_invoices SET status = 'Completed' WHERE id = $1`, [proforma_id]);
-            }
-
-            // --- INVENTORY DEDUCTION LOGIC (Company Portal Sales) ---
-            if (!skip_stock) {
-                // Dynamically resolve the target branch from the authenticated user's store_location.
-                // Falls back to branch id=1 (the primary branch) if not set.
-                // No hardcoded branch names — works for any branch added in the future.
-                const userStoreLocation = req.user.store_location || null;
-                const branchLookupRes = await client.query(`
-                    SELECT name FROM branches 
-                    WHERE ($1::text IS NOT NULL AND (name ILIKE $1 OR location ILIKE $1))
-                    UNION ALL
-                    SELECT name FROM branches WHERE id = 1
-                    LIMIT 1
-                `, [userStoreLocation]);
-
-                let targetBranch = branchLookupRes.rows.length > 0 ? branchLookupRes.rows[0].name : (userStoreLocation || 'Main Warehouse');
-
-                for (const item of items) {
-                    const pid = item.id || item.product_id;
-                    const barcode = item.barcode;
-
-                    if (pid || (barcode && barcode !== 'N/A')) {
-                        // Resolve which key actually exists in stock_levels (handle casing issues)
-                        const prodRes = await client.query(`
-                            SELECT stock_levels FROM products WHERE ${pid ? 'id = $1' : 'barcode = $1'}
-                        `, [pid || barcode]);
-
-                        let actualKey = null; // null = key not found in this product's stock_levels
-                        if (prodRes.rows.length > 0) {
-                            const levels = prodRes.rows[0].stock_levels || {};
-                            const keys = Object.keys(levels);
-                            const match = keys.find(k => k.toUpperCase() === targetBranch.toUpperCase());
-                            if (match) actualKey = match;
-                        }
-
-                        // 1. Update stock_levels JSONB and total stock column
-                        const productIdentifier = pid ? 'id = $3' : 'barcode = $3';
-                        const identifierValue = pid || barcode;
-
-                        if (actualKey) {
-                            // Key exists in stock_levels — decrement it safely
-                            await client.query(`
-                                UPDATE products 
-                                SET 
-                                    stock_levels = jsonb_set(
-                                        COALESCE(stock_levels, '{}'::jsonb), 
-                                        ARRAY[$1], 
-                                        (COALESCE((stock_levels->>$1)::int, 0) - $2)::text::jsonb
-                                    ),
-                                    stock = COALESCE(stock, 0) - $2
-                                WHERE ${productIdentifier}
-                            `, [actualKey, item.quantity, identifierValue]);
-                        } else {
-                            // Key does NOT exist for this branch — only decrement the total stock column.
-                            // Do NOT create a new negative key in stock_levels (that was the bug).
-                            console.warn(`[COMPANY SALE] Branch key "${targetBranch}" not found in stock_levels for product ${pid || barcode}. Skipping jsonb_set to prevent phantom negatives. Decrementing total stock only.`);
-                            await client.query(`
-                                UPDATE products 
-                                SET stock = COALESCE(stock, 0) - $1
-                                WHERE ${pid ? 'id = $2' : 'barcode = $2'}
-                            `, [item.quantity, identifierValue]);
-                        }
-
-                        // 2. Log inventory movement for audit
-                        // Note: Using $6 for the product identification in the WHERE clause to avoid indexing conflicts
-                        await client.query(`
-                            INSERT INTO inventory_audit_log (
-                                action_type, product_barcode, quantity_before, quantity_after, 
-                                reference_id, reference_type, user_id, branch_id, notes
-                            )
-                            SELECT 
-                                'Stock Out', $1::text, (COALESCE((stock_levels->>$2::text)::int, 0) + $3::int), 
-                                (COALESCE((stock_levels->>$2::text)::int, 0)), $4::int, 'Quick Sale', $5::int, 
-                                (SELECT id FROM branches WHERE name = $2::text LIMIT 1), 'Company Portal Quick Sale (' || $2 || ')'
-                            FROM products WHERE ${pid ? 'id = $6' : 'barcode = $6'}
-                        `, [barcode || '', actualKey || targetBranch, item.quantity, newId, req.user.id, identifierValue]);
-                    }
-                }
-            }
-        }
-
-        const activityType = skip_stock ? `COMPANY_${payment_method.toUpperCase()}_GENERATED` : 'COMPANY_QUICK_SALE';
-        await logActivity(req, activityType, { invoiceNumber, total, customer_name, items_count: items.length });
-
-        await client.query('COMMIT');
-        res.json({ success: true, invoice_number: invoiceNumber, id: newId });
-    } catch (error) {
-        await client.query('ROLLBACK');
-        console.error('Quick sale error:', error);
-        res.status(500).json({ message: 'Error processing sale' });
-    } finally {
-        client.release();
-    }
-});
-
-// Convert Proforma to Sales Invoice
-app.post('/api/company/proforma-invoices/:id/convert', authenticateToken, async (req, res) => {
-    const { id } = req.params;
-    const client = await pool.connect();
-    try {
-        await client.query('BEGIN');
-
-        const proRes = await client.query('SELECT * FROM proforma_invoices WHERE id = $1', [id]);
-        if (proRes.rows.length === 0) throw new Error('Proforma not found');
-        const pro = proRes.rows[0];
-
-        const itemsRes = await client.query('SELECT * FROM proforma_invoice_items WHERE proforma_id = $1', [id]);
-
-        const invNum = 'INV-C-' + Date.now();
-        const salesRes = await client.query(`
-            INSERT INTO sales_invoices (
-                company_id, invoice_number, proforma_id, issue_date, due_date,
-                subtotal, discount_amount, tax_amount, tax_details, total_amount, notes, created_by, status, client_name
-            ) VALUES ($1, $2, $3, NOW(), NOW() + INTERVAL '30 days', $4, $5, $6, $7, $8, $9, $10, 'Unpaid', $11)
-            RETURNING id
-        `, [pro.company_id, invNum, id, pro.subtotal, pro.discount_amount, pro.tax_amount, pro.tax_details, pro.total_amount, pro.notes, req.user.id, pro.client_name]);
-
-        const salesId = salesRes.rows[0].id;
-
-        for (const item of itemsRes.rows) {
-            await client.query(`
-                INSERT INTO sales_invoice_items (
-                    invoice_id, product_name, quantity, unit_price, line_total, product_id, barcode
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7)
-            `, [salesId, item.product_name, item.quantity, item.unit_price, item.line_total, item.product_id, item.barcode]);
-        }
-
-        await client.query("UPDATE proforma_invoices SET status = 'Converted' WHERE id = $1", [id]);
-
-        await logActivity(req, 'COMPANY_PROFORMA_CONVERTED', { proforma_id: id, invoice_number: invNum, total: pro.total_amount });
-
-        await client.query('COMMIT');
-        res.json({ success: true, invoice_number: invNum });
-    } catch (error) {
-        await client.query('ROLLBACK');
-        res.status(500).json({ message: error.message });
-    } finally { client.release(); }
-});
-
-// Update Proforma Status to Sent
-app.post('/api/company/proforma-invoices/:id/send', authenticateToken, async (req, res) => {
-    try {
-        await pool.query("UPDATE proforma_invoices SET status = 'Sent' WHERE id = $1", [req.params.id]);
-        await logActivity(req, 'COMPANY_PROFORMA_SENT', { proforma_id: req.params.id });
-        res.json({ success: true });
-    } catch (error) {
-        res.status(500).json({ message: 'Error sending proforma' });
-    }
-});
-
-// Record Payment for Sales Invoice
-app.post('/api/company/sales-invoices/:id/payment', authenticateToken, async (req, res) => {
-    const { id } = req.params;
-    const { amount } = req.body;
-    const client = await pool.connect();
-    try {
-        await client.query('BEGIN');
-        const invRes = await client.query('SELECT total_amount, paid_amount FROM sales_invoices WHERE id = $1', [id]);
-        if (invRes.rows.length === 0) throw new Error('Invoice not found');
-        const inv = invRes.rows[0];
-
-        const newPaid = parseFloat(inv.paid_amount || 0) + parseFloat(amount);
-        const status = newPaid >= parseFloat(inv.total_amount) ? 'Paid' : 'Partially Paid';
-
-        await client.query(`
-            UPDATE sales_invoices SET paid_amount = $1, status = $2 WHERE id = $3
-        `, [newPaid, status, id]);
-
-        await logActivity(req, 'COMPANY_PAYMENT_RECORDED', { invoice_id: id, amount: amount, new_paid_total: newPaid, status: status });
-
-        await client.query('COMMIT');
-        res.json({ success: true });
-    } catch (error) {
-        await client.query('ROLLBACK');
-        res.status(500).json({ message: error.message });
-    } finally { client.release(); }
-});
-
-// Get Single Proforma Detail
-app.get('/api/company/proforma-invoices/:id', authenticateToken, async (req, res) => {
-    try {
-        const id = req.params.id;
-        const mainRes = await pool.query('SELECT * FROM proforma_invoices WHERE id = $1', [id]);
-        if (mainRes.rows.length === 0) return res.status(404).json({ message: 'Proforma not found' });
-
-        const itemsRes = await pool.query('SELECT * FROM proforma_invoice_items WHERE proforma_id = $1', [id]);
-        const data = mainRes.rows[0];
-        data.items = itemsRes.rows;
-        res.json(data);
-    } catch (e) {
-        res.status(500).json({ message: 'Error fetching proforma detail' });
-    }
-});
-
-// Get Single Sales Invoice Detail
-app.get('/api/company/sales-invoices/:id', authenticateToken, async (req, res) => {
-    try {
-        const id = req.params.id;
-        const mainRes = await pool.query('SELECT * FROM sales_invoices WHERE id = $1', [id]);
-        if (mainRes.rows.length === 0) return res.status(404).json({ message: 'Invoice not found' });
-
-        const itemsRes = await pool.query('SELECT * FROM sales_invoice_items WHERE invoice_id = $1', [id]);
-        const data = mainRes.rows[0];
-        data.items = itemsRes.rows;
-        res.json(data);
-    } catch (e) {
-        res.status(500).json({ message: 'Error fetching invoice detail' });
-    }
-});
 
 // Company Tax Management Endpoints
 app.get('/api/company/taxes', authenticateToken, async (req, res) => {
