@@ -4592,49 +4592,6 @@ app.get('/api/branch-mapping', authenticateToken, async (req, res) => {
     }
 });
 
-// --- DEBUG: Role Emulator / Switcher ---
-app.post('/api/debug/switch-role', authenticateToken, async (req, res) => {
-    const { role } = req.body;
-    try {
-        let targetRole = role.toLowerCase();
-        if (targetRole === 'teller') targetRole = 'cashier';
-
-        // Find a user with this role
-        let result = await pool.query("SELECT * FROM users WHERE role = $1 LIMIT 1", [targetRole]);
-
-        // Fallback for Manager -> Admin if no manager exists
-        if (result.rows.length === 0 && targetRole === 'manager') {
-            result = await pool.query("SELECT * FROM users WHERE role = 'admin' LIMIT 1");
-        }
-
-        if (result.rows.length === 0) {
-            return res.status(404).json({ message: `No user found for role: ${targetRole}` });
-        }
-
-        const user = result.rows[0];
-        req.session.user = {
-            id: user.id,
-            email: user.email,
-            name: user.name,
-            role: user.role,
-            store_id: user.store_id,
-            store_location: user.store_location
-        };
-
-        let redirectTo = '/open-shift';
-        if (user.role === 'admin' || user.role === 'manager') redirectTo = '/dashboard';
-        if (user.role === 'ceo') redirectTo = '/ceo-portal';
-
-        const token = jwt.sign(req.session.user, JWT_SECRET, { expiresIn: '8h' });
-        await logActivity(req, 'DEBUG_SWITCH_ROLE', { targetRole });
-
-        res.json({ success: true, token, redirectTo: redirectTo.replace(/^\//, ''), user: req.session.user });
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: 'Error switching role' });
-    }
-});
-
 // ============ CEO PORTAL INTELLIGENCE ============
 
 // 1. Executive Financial Pulse (Global View)
