@@ -78,7 +78,9 @@ async function priceCart(db, user, items, proformaId) {
              WHERE p.id = $1 AND COALESCE(p.tenant_id, 1) = $3 AND p.deleted_at IS NULL`,
             [id(item.product_id), user.id, tenant(user)])).rows[0];
         if (!product) throw new CompanyError(`Product not found: ${clean(item.product_name)}`);
-        const price = quoted.has(product.id) ? quoted.get(product.id) : Number(product.price);
+        // The person in charge may raise or lower a line; otherwise the quoted or company price applies
+        const asked = money(Number(item.unit_price));
+        const price = asked > 0 && asked <= 10000000 ? asked : quoted.has(product.id) ? quoted.get(product.id) : Number(product.price);
         lines.push({ ...product, qty, price, total: money(price * qty) });
     }
     return { lines, total: money(lines.reduce((s, l) => s + l.total, 0)) };
@@ -323,24 +325,15 @@ function register(app, { pool, authenticateToken, inTransaction, logActivity }) 
         await recordPayment(db, account.id, req.params.invoiceId, req.body.amount);
     });
 
-    // ---- managers: what each company pays ----
+    // ---- managers: which credit accounts each company holds ----
     get('/api/company-admin/accounts', async (db, user) => (await db.query(
         'SELECT id, company_name, contact_person, email, status FROM company_users WHERE COALESCE(tenant_id, 1) = $1 ORDER BY company_name', [tenant(user)])).rows);
-    get('/api/company-admin/:id/prices', async (db, user, req) => {
+    get('/api/company-admin/:id/customers', async (db, user, req) => {
         const account = await companyAccount(db, user, req.params.id);
-        const { products } = await priceList(db, user, account.id);
-        const customers = (await db.query(
-            `SELECT id, name, phone, company_user_id FROM customers WHERE deleted_at IS NULL
-             AND (company_user_id IS NULL OR company_user_id = $1) ORDER BY name`, [account.id])).rows;
-        return { account, products, customers };
-    });
-    change('put', '/api/company-admin/:id/prices/:productId', 'COMPANY_PRICE_SET', async (db, user, req) => {
-        const account = await companyAccount(db, user, req.params.id);
-        await setPrice(db, user, account.id, req.params.productId, req.body.price);
-    });
-    change('post', '/api/company-admin/:id/adjust', 'COMPANY_PRICES_ADJUSTED', async (db, user, req) => {
-        const account = await companyAccount(db, user, req.params.id);
-        await adjustPrices(db, user, account.id, req.body.percent);
+        return (await db.query(
+            `SELECT id, name, phone, company_user_id FROM customers
+             WHERE deleted_at IS NULL AND COALESCE(tenant_id, 1) = $1 AND (company_user_id IS NULL OR company_user_id = $2)
+             ORDER BY name`, [tenant(user), account.id])).rows;
     });
     change('put', '/api/company-admin/:id/customers/:customerId', 'COMPANY_CUSTOMER_LINK', async (db, user, req) => {
         const account = await companyAccount(db, user, req.params.id);

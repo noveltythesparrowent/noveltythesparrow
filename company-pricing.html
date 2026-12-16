@@ -69,9 +69,11 @@
         <button type="button" class="btn menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('active')" aria-label="Open menu"><i class="fas fa-bars"></i></button>
         <h1>Company prices</h1>
         <p class="sub">What a business account pays. Shop prices stay as they are.</p>
-        <div class="panel">
+        <div class="panel" data-staff>
+                <div style="flex:1;min-width:220px"><label for="account">Company account</label><select id="account"></select></div>
+        </div>
+        <div class="panel" data-own>
             <div class="bar">
-                <div style="flex:1;min-width:220px" data-staff><label for="account">Company account</label><select id="account"></select></div>
                 <div style="width:160px"><label for="percent">Percent off (-) or on</label><input id="percent" type="number" step="0.5" placeholder="-10"></div>
                 <button class="btn main" id="apply">Apply to every item</button>
                 <button class="btn" id="reset">Back to shop prices</button>
@@ -115,14 +117,13 @@
         let data = { products: [], customers: [] };
         const api = (path, method, body) => request('/api/company-admin/' + path, method, body);
         const account = () => $('account').value;
-        const pricePath = productId => own ? `/api/company/prices/${productId}` : `/api/company-admin/${account()}/prices/${productId}`;
-        const adjustPath = () => own ? '/api/company/prices-adjust' : `/api/company-admin/${account()}/adjust`;
+        const pricePath = productId => `/api/company/prices/${productId}`;
+        const adjustPath = () => '/api/company/prices-adjust';
         async function load() {
-            if (!own && !account()) return;
-            data = own ? await request('/api/company/prices') : await api(account() + '/prices');
-            draw();
-            if (own) return;
-            $('customers').innerHTML = data.customers.map(c => `<label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" style="width:auto;min-height:0" data-customer="${c.id}" ${c.company_user_id ? 'checked' : ''}> ${esc(c.name)} ${c.phone ? '(' + esc(c.phone) + ')' : ''}</label>`).join('') || 'No customer accounts yet.';
+            if (own) { data = await request('/api/company/prices'); return draw(); }
+            if (!account()) return;
+            const customers = await api(account() + '/customers');
+            $('customers').innerHTML = customers.map(c => `<label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" style="width:auto;min-height:0" data-customer="${c.id}" ${c.company_user_id ? 'checked' : ''}> ${esc(c.name)} ${c.phone ? '(' + esc(c.phone) + ')' : ''}</label>`).join('') || 'No customer accounts yet.';
             const invoices = await api(account() + '/invoices');
             $('invoices').innerHTML = invoices.map(i => `<tr><td>${esc(i.invoice_number)}</td><td>${new Date(i.issue_date).toLocaleDateString()}</td><td>${esc(i.client_name)}</td>
                 <td class="num">${Number(i.total_amount).toFixed(2)}</td><td class="num">${Number(i.paid_amount || 0).toFixed(2)}</td><td><span class="tag ${i.status === 'Paid' ? 'good' : 'warn'}">${esc(i.status)}</span></td>
@@ -140,12 +141,12 @@
             await load();
         }
         $('account')?.addEventListener('change', load);
-        $('search').addEventListener('input', draw);
-        $('apply').addEventListener('click', () => {
+        $('search')?.addEventListener('input', draw);
+        $('apply')?.addEventListener('click', () => {
             if (!$('percent').value) return say('Enter a percentage first', true);
             if (confirm('This replaces every price set for this company. Continue?')) run(adjustPath(), 'POST', { percent: $('percent').value }, 'Prices applied');
         });
-        $('reset').addEventListener('click', () => { if (confirm("Remove all of this company's own prices?")) run(adjustPath(), 'POST', { percent: null }, 'Back to shop prices'); });
+        $('reset')?.addEventListener('click', () => { if (confirm("Remove all of this company's own prices?")) run(adjustPath(), 'POST', { percent: null }, 'Back to shop prices'); });
         document.addEventListener('change', e => {
             const t = e.target;
             if (t.dataset.price) run(pricePath(t.dataset.price), 'PUT', { price: t.value }, 'Price saved');
@@ -157,13 +158,18 @@
             const amount = prompt('Amount received', b.dataset.due);
             if (amount) run(`/api/company-admin/${account()}/invoices/${b.dataset.pay}/payment`, 'POST', { amount }, 'Payment recorded');
         });
-        const start = own
-            ? (document.querySelectorAll('[data-staff]').forEach(el => el.remove()), $('account') || document.body, load())
-            : api('accounts').then(list => {
-                $('account').innerHTML = list.map(a => `<option value="${a.id}">${esc(a.company_name)} (${esc(a.email)})</option>`).join('');
-                if (!list.length) $('rows').innerHTML = '<tr><td colspan="4">No company accounts yet.</td></tr>';
-                return load();
-            });
+        // Business portal keeps the price list; managers keep payments and credit accounts
+        document.querySelectorAll(own ? '[data-staff]' : '[data-own]').forEach(el => el.remove());
+        if (!own) {
+            document.title = 'Novelty The Sparrow | Company accounts';
+            document.querySelector('h1').textContent = 'Company accounts';
+            document.querySelector('h1').nextElementSibling.textContent = 'Payments received and credit accounts for each business.';
+            document.querySelector('.nav-item.active').lastChild.textContent = ' Company accounts';
+        }
+        const start = own ? load() : api('accounts').then(list => {
+            $('account').innerHTML = list.map(a => `<option value="${a.id}">${esc(a.company_name)} (${esc(a.email)})</option>`).join('');
+            return load();
+        });
         start.catch(err => say(err.message, true));
     </script>
 </body>

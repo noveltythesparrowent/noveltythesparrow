@@ -4058,7 +4058,7 @@ function updateQuickCart() {
                 </div>
                 <div class="cart-item-details">${item.barcode || 'N/A'}</div>
                 <div class="cart-item-price">
-                    ${formatCurrency(item.price)}
+                    <input type="number" value="${Number(item.price).toFixed(2)}" min="0.01" step="0.01" aria-label="Price of ${item.name}" style="width:76px; text-align:right; padding:2px 4px; border:1px solid #ddd; border-radius:4px; font-size:12px;" onchange="setQuickPrice(${index}, this.value)" onclick="this.select()">
                     ${item.discount ? `<div class="item-discount-badge">-${formatCurrency(item.discount)}</div>` : ''}
                 </div>
                 <div style="display:flex; align-items:center; justify-content: center; gap:3px;">
@@ -4080,6 +4080,18 @@ function updateQuickCart() {
     }
     
     updateQuickTotals();
+}
+
+// A price changed here applies to this quote or sale only
+function setQuickPrice(index, value) {
+    const price = Math.round(parseFloat(value) * 100) / 100;
+    if (price > 0) {
+        quickCart[index].price = price;
+        quickCart[index].finalPrice = price;
+    } else {
+        showToast('Enter a price above 0', 'error');
+    }
+    updateQuickCart();
 }
 
 // Set quantity directly
