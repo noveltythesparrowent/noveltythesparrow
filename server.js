@@ -1290,7 +1290,7 @@ app.get('/locations', guardPageRoute(PAGE_ROLES.CEO_ONLY, 'locations.html'));
 
 // Management & Executive Portals
 app.get('/dashboard', guardPageRoute(PAGE_ROLES.MANAGERS, 'dashboard.html'));
-app.get('/company-pricing', guardPageRoute(PAGE_ROLES.MANAGERS_AND_CEO, 'company-pricing.html'));
+app.get('/company-pricing', guardPageRoute([...PAGE_ROLES.MANAGERS_AND_CEO, ...PAGE_ROLES.COMPANY], 'company-pricing.html'));
 app.get('/day-report', guardPageRoute(PAGE_ROLES.MANAGERS_AND_CEO, 'day-report.html'));
 app.get('/warehouse', guardPageRoute(PAGE_ROLES.WAREHOUSE, 'warehouse.html'));
 app.get('/inventory', guardPageRoute(PAGE_ROLES.MANAGERS, 'inventory.html'));

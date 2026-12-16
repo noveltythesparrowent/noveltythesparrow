@@ -3,8 +3,11 @@
  * stock; the browser only says which products, how many, and which promo codes.
  * All functions take a client that is already inside a database transaction.
  */
-// The clock alone repeats when two tills sell in the same millisecond
-const unique = () => require('crypto').randomBytes(3).toString('hex').toUpperCase();
+// Date plus a database counter: never repeats, and short enough for the barcode to fit
+const receiptNo = async (db, prefix) => {
+    const { rows } = await db.query("SELECT to_char(NOW(), 'YYMMDD') AS day, nextval('receipt_number_seq') AS n");
+    return prefix + rows[0].day + rows[0].n;
+};
 const IMMEDIATE = ['cash', 'momo', 'card']; // methods a quick sale can complete with
 const METHODS = [...IMMEDIATE, 'credit'];
 const MANAGERS = ['admin', 'ceo', 'manager', 'store_manager'];
@@ -179,7 +182,7 @@ async function createSale(db, user, body, idempotencyKey) {
     const customer = customerId && (await db.query('SELECT name FROM customers WHERE id = $1 AND deleted_at IS NULL', [customerId])).rows[0];
     if (customerId && !customer) throw new SaleError('Customer not found');
 
-    const receiptNumber = 'RCP' + Date.now() + unique();
+    const receiptNumber = await receiptNo(db, 'RCP');
     const sale = (await db.query(
         `INSERT INTO transactions
             (user_id, store_location, total_amount, original_total, current_total, payment_method, receipt_number, items, created_at,
@@ -247,7 +250,7 @@ async function createReturn(db, user, body, idempotencyKey) {
     const share = paid ? refund / paid : 0;
     const tax = parseJson(sale.tax_breakdown).map(t => ({ ...t, amount: -money(num(t.amount) * share) }));
     const method = sale.payment_method; // money goes back the way it came
-    const receiptNumber = 'REF' + Date.now() + unique();
+    const receiptNumber = await receiptNo(db, 'REF');
 
     const row = (await db.query(
         `INSERT INTO transactions

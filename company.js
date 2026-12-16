@@ -1,6 +1,6 @@
 /**
- * Business (B2B) accounts. Managers set each company's prices; the company
- * quotes and buys at those prices, and only ever sees its own records.
+ * Business accounts, each run by a staff member in charge of it. They, the
+ * manager or the CEO set its prices; it quotes and sells at those prices, and only ever sees its own records.
  * Shop prices are never changed from here. The server does all the pricing.
  */
 class CompanyError extends Error {
@@ -16,6 +16,7 @@ const SETTINGS_KEYS = ['storeName', 'taxId', 'phone', 'monthlyTarget', 'bankName
 const SETTINGS_COLUMNS = ['store_name', 'tax_id', 'phone', 'monthly_target', 'bank_name', 'bank_account_name', 'bank_account_number', 'bank_branch', 'momo_number', 'momo_name'];
 
 async function setup(pool) {
+    await pool.query('CREATE SEQUENCE IF NOT EXISTS receipt_number_seq START 100001');
     await pool.query(`CREATE TABLE IF NOT EXISTS company_prices (
         company_user_id INTEGER NOT NULL, product_id INTEGER NOT NULL, price DECIMAL(12,2) NOT NULL CHECK (price > 0),
         set_by INTEGER, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (company_user_id, product_id))`);
@@ -202,6 +203,55 @@ async function companyAccount(db, user, companyId) {
     return row;
 }
 
+async function priceList(db, user, accountId) {
+    return { products: (await db.query(
+        `SELECT p.id, p.barcode, p.name, p.category, p.price AS shop_price, cp.price AS company_price
+         FROM products p LEFT JOIN company_prices cp ON cp.product_id = p.id AND cp.company_user_id = $1
+         WHERE COALESCE(p.tenant_id, 1) = $2 AND p.deleted_at IS NULL ORDER BY p.name`, [accountId, tenant(user)])).rows };
+}
+
+// set_by is the staff member, or the account itself when its own person in charge sets a price
+async function setPrice(db, user, accountId, productParam, value) {
+    const productId = id(productParam);
+    if (value === null || value === '') {
+        await db.query('DELETE FROM company_prices WHERE company_user_id = $1 AND product_id = $2', [accountId, productId]);
+        return;
+    }
+    const price = money(Number(value));
+    if (!(price > 0 && price <= 10000000)) throw new CompanyError('Price must be more than 0');
+    const found = await db.query('SELECT id FROM products WHERE id = $1 AND COALESCE(tenant_id, 1) = $2 AND deleted_at IS NULL', [productId, tenant(user)]);
+    if (!found.rows.length) throw new CompanyError('Product not found', 404);
+    await db.query(
+        `INSERT INTO company_prices (company_user_id, product_id, price, set_by) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (company_user_id, product_id) DO UPDATE SET price = $3, set_by = $4, updated_at = NOW()`,
+        [accountId, productId, price, user.id]);
+}
+
+/** Every item at once: shop price plus or minus a percentage. null puts all back to shop price. */
+async function adjustPrices(db, user, accountId, value) {
+    const percent = Number(value);
+    if (value !== null && (value === '' || !(percent > -90 && percent <= 500))) throw new CompanyError('Enter a percentage between -89 and 500');
+    await db.query('DELETE FROM company_prices WHERE company_user_id = $1', [accountId]);
+    if (value === null) return;
+    await db.query(
+        `INSERT INTO company_prices (company_user_id, product_id, price, set_by)
+         SELECT $1, id, ROUND(price * (1 + $2::numeric / 100), 2), $3 FROM products
+         WHERE COALESCE(tenant_id, 1) = $4 AND deleted_at IS NULL AND ROUND(price * (1 + $2::numeric / 100), 2) > 0`,
+        [accountId, percent, user.id, tenant(user)]);
+}
+
+async function recordPayment(db, accountId, invoiceId, value) {
+    const invoice = (await db.query('SELECT id, total_amount, paid_amount FROM sales_invoices WHERE id = $1 AND created_by = $2 FOR UPDATE',
+        [id(invoiceId), accountId])).rows[0];
+    if (!invoice) throw new CompanyError('Invoice not found', 404);
+    const amount = money(Number(value));
+    const due = money(num(invoice.total_amount) - num(invoice.paid_amount));
+    if (!(amount > 0 && amount <= due)) throw new CompanyError(`Enter an amount between 0.01 and ${due.toFixed(2)}`);
+    const paid = money(num(invoice.paid_amount) + amount);
+    await db.query('UPDATE sales_invoices SET paid_amount = $1, status = $2 WHERE id = $3',
+        [paid, paid >= num(invoice.total_amount) ? 'Paid' : 'Partially Paid', invoice.id]);
+}
+
 function register(app, { pool, authenticateToken, inTransaction, logActivity }) {
     const fail = (res, err) => {
         if (err instanceof CompanyError) return res.status(err.status).json({ message: err.message });
@@ -253,16 +303,24 @@ function register(app, { pool, authenticateToken, inTransaction, logActivity }) 
         const quote = await ownProforma(db, user, req.params.id, 'FOR UPDATE');
         await db.query("UPDATE proforma_invoices SET status = 'Sent' WHERE id = $1 AND status <> 'Completed'", [quote.id]);
     });
-    change('post', '/api/company/sales-invoices/:id/payment', 'COMPANY_PAYMENT_RECORDED', async (db, user, req) => {
-        const invoice = (await db.query('SELECT id, total_amount, paid_amount FROM sales_invoices WHERE id = $1 AND created_by = $2 FOR UPDATE',
-            [id(req.params.id), user.id])).rows[0];
-        if (!invoice) throw new CompanyError('Invoice not found', 404);
-        const amount = money(Number(req.body.amount));
-        const due = money(num(invoice.total_amount) - num(invoice.paid_amount));
-        if (!(amount > 0 && amount <= due)) throw new CompanyError(`Enter an amount between 0.01 and ${due.toFixed(2)}`);
-        const paid = money(num(invoice.paid_amount) + amount);
-        await db.query('UPDATE sales_invoices SET paid_amount = $1, status = $2 WHERE id = $3',
-            [paid, paid >= num(invoice.total_amount) ? 'Paid' : 'Partially Paid', invoice.id]);
+    change('post', '/api/company/sales-invoices/:id/payment', 'COMPANY_PAYMENT_RECORDED',
+        (db, user, req) => recordPayment(db, user.id, req.params.id, req.body.amount));
+
+    // ---- the person in charge of an account sets that account's prices ----
+    get('/api/company/prices', (db, user) => priceList(db, user, user.id));
+    change('put', '/api/company/prices/:productId', 'COMPANY_PRICE_SET', (db, user, req) => setPrice(db, user, user.id, req.params.productId, req.body.price));
+    change('post', '/api/company/prices-adjust', 'COMPANY_PRICES_ADJUSTED', (db, user, req) => adjustPrices(db, user, user.id, req.body.percent));
+
+    // ---- managers and CEO: what has been paid ----
+    get('/api/company-admin/:id/invoices', async (db, user, req) => {
+        const account = await companyAccount(db, user, req.params.id);
+        return (await db.query(
+            `SELECT id, invoice_number, issue_date, client_name, total_amount, paid_amount, status FROM sales_invoices
+             WHERE created_by = $1 ORDER BY issue_date DESC LIMIT 200`, [account.id])).rows;
+    });
+    change('post', '/api/company-admin/:id/invoices/:invoiceId/payment', 'COMPANY_PAYMENT_RECORDED', async (db, user, req) => {
+        const account = await companyAccount(db, user, req.params.id);
+        await recordPayment(db, account.id, req.params.invoiceId, req.body.amount);
     });
 
     // ---- managers: what each company pays ----
@@ -270,10 +328,7 @@ function register(app, { pool, authenticateToken, inTransaction, logActivity }) 
         'SELECT id, company_name, contact_person, email, status FROM company_users WHERE COALESCE(tenant_id, 1) = $1 ORDER BY company_name', [tenant(user)])).rows);
     get('/api/company-admin/:id/prices', async (db, user, req) => {
         const account = await companyAccount(db, user, req.params.id);
-        const products = (await db.query(
-            `SELECT p.id, p.barcode, p.name, p.category, p.price AS shop_price, cp.price AS company_price
-             FROM products p LEFT JOIN company_prices cp ON cp.product_id = p.id AND cp.company_user_id = $1
-             WHERE COALESCE(p.tenant_id, 1) = $2 AND p.deleted_at IS NULL ORDER BY p.name`, [account.id, tenant(user)])).rows;
+        const { products } = await priceList(db, user, account.id);
         const customers = (await db.query(
             `SELECT id, name, phone, company_user_id FROM customers WHERE deleted_at IS NULL
              AND (company_user_id IS NULL OR company_user_id = $1) ORDER BY name`, [account.id])).rows;
@@ -281,32 +336,11 @@ function register(app, { pool, authenticateToken, inTransaction, logActivity }) 
     });
     change('put', '/api/company-admin/:id/prices/:productId', 'COMPANY_PRICE_SET', async (db, user, req) => {
         const account = await companyAccount(db, user, req.params.id);
-        const productId = id(req.params.productId);
-        if (req.body.price === null || req.body.price === '') {
-            await db.query('DELETE FROM company_prices WHERE company_user_id = $1 AND product_id = $2', [account.id, productId]);
-            return;
-        }
-        const price = money(Number(req.body.price));
-        if (!(price > 0 && price <= 10000000)) throw new CompanyError('Price must be more than 0');
-        const found = await db.query('SELECT id FROM products WHERE id = $1 AND COALESCE(tenant_id, 1) = $2 AND deleted_at IS NULL', [productId, tenant(user)]);
-        if (!found.rows.length) throw new CompanyError('Product not found', 404);
-        await db.query(
-            `INSERT INTO company_prices (company_user_id, product_id, price, set_by) VALUES ($1, $2, $3, $4)
-             ON CONFLICT (company_user_id, product_id) DO UPDATE SET price = $3, set_by = $4, updated_at = NOW()`,
-            [account.id, productId, price, user.id]);
+        await setPrice(db, user, account.id, req.params.productId, req.body.price);
     });
-    // Every item at once: shop price plus or minus a percentage. null puts all back to shop price.
     change('post', '/api/company-admin/:id/adjust', 'COMPANY_PRICES_ADJUSTED', async (db, user, req) => {
         const account = await companyAccount(db, user, req.params.id);
-        await db.query('DELETE FROM company_prices WHERE company_user_id = $1', [account.id]);
-        if (req.body.percent === null) return;
-        const percent = Number(req.body.percent);
-        if (req.body.percent === '' || !(percent > -90 && percent <= 500)) throw new CompanyError('Enter a percentage between -89 and 500');
-        await db.query(
-            `INSERT INTO company_prices (company_user_id, product_id, price, set_by)
-             SELECT $1, id, ROUND(price * (1 + $2::numeric / 100), 2), $3 FROM products
-             WHERE COALESCE(tenant_id, 1) = $4 AND deleted_at IS NULL AND ROUND(price * (1 + $2::numeric / 100), 2) > 0`,
-            [account.id, percent, user.id, tenant(user)]);
+        await adjustPrices(db, user, account.id, req.body.percent);
     });
     change('put', '/api/company-admin/:id/customers/:customerId', 'COMPANY_CUSTOMER_LINK', async (db, user, req) => {
         const account = await companyAccount(db, user, req.params.id);

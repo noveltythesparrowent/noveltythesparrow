@@ -54,7 +54,7 @@
         <div class="brand"><img src="logo-mark.png" alt="Novelty" style="width:140px;height:auto"></div>
         <div class="nav-links">
             <a href="company-pricing" class="nav-item active"><i class="fas fa-building"></i> Company prices</a>
-            <a href="dashboard" class="nav-item" id="backLink"><i class="fas fa-arrow-left"></i> Back to dashboard</a>
+            <a href="dashboard" class="nav-item" id="backLink"><i class="fas fa-arrow-left"></i> Back</a>
         </div>
         <div class="user-profile">
             <div class="user-profile-row">
@@ -68,10 +68,10 @@
     <main class="main-content">
         <button type="button" class="btn menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('active')" aria-label="Open menu"><i class="fas fa-bars"></i></button>
         <h1>Company prices</h1>
-        <p class="sub">What each business account pays. Shop prices stay as they are.</p>
+        <p class="sub">What a business account pays. Shop prices stay as they are.</p>
         <div class="panel">
             <div class="bar">
-                <div style="flex:1;min-width:220px"><label for="account">Company account</label><select id="account"></select></div>
+                <div style="flex:1;min-width:220px" data-staff><label for="account">Company account</label><select id="account"></select></div>
                 <div style="width:160px"><label for="percent">Percent off (-) or on</label><input id="percent" type="number" step="0.5" placeholder="-10"></div>
                 <button class="btn main" id="apply">Apply to every item</button>
                 <button class="btn" id="reset">Back to shop prices</button>
@@ -79,7 +79,11 @@
             <div class="bar"><div style="flex:1"><label for="search">Find an item</label><input id="search" type="search"></div></div>
             <div class="scroll"><table><thead><tr><th>Item</th><th class="num">Shop price</th><th style="width:170px">Company price</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
         </div>
-        <div class="panel">
+        <div class="panel" data-staff>
+            <h2>Invoices and payments</h2>
+            <div class="scroll"><table><thead><tr><th>Invoice</th><th>Date</th><th>Client</th><th class="num">Total</th><th class="num">Paid</th><th>Status</th><th></th></tr></thead><tbody id="invoices"></tbody></table></div>
+        </div>
+        <div class="panel" data-staff>
             <h2>Credit accounts this company may buy on</h2>
             <p class="sub">Tick the customer accounts that belong to it. Their limit and approval work as usual.</p>
             <div id="customers"></div>
@@ -89,14 +93,14 @@
     <script>
         const $ = id => document.getElementById(id);
         const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-        const me = (() => { try { return JSON.parse(atob(localStorage.getItem('authToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch { return {}; } })();
+        const me = (() => { try { return JSON.parse(atob((localStorage.getItem('authToken') || localStorage.getItem('companyToken')).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch { return {}; } })();
         function say(text, bad) {
             $('msg').textContent = text; $('msg').className = bad ? 'bad' : ''; $('msg').hidden = false;
             clearTimeout(say.timer); say.timer = setTimeout(() => { $('msg').hidden = true; }, 5000);
         }
         async function request(url, method = 'GET', body) {
             const res = await fetch(url, { method,
-                headers: { 'Authorization': `Bearer ${localStorage.getItem('authToken')}`, 'Content-Type': 'application/json' },
+                headers: { 'Authorization': `Bearer ${token()}`, 'Content-Type': 'application/json' },
                 body: body && JSON.stringify(body) });
             const out = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(out.message || 'The request failed');
@@ -104,14 +108,25 @@
         }
         $('userName').textContent = me.name || me.email || 'Staff';
         $('userRole').textContent = me.role || '';
-        $('backLink').href = me.role === 'ceo' ? 'ceo-portal' : 'dashboard';
+        $('backLink').href = me.role === 'ceo' ? 'ceo-portal' : me.role === 'company' || me.role === 'business_client' ? 'company-portal' : 'dashboard';
+        // The person in charge of an account sees only that account's prices
+        const own = me.role === 'company' || me.role === 'business_client';
+        const token = () => localStorage.getItem(own ? 'companyToken' : 'authToken');
         let data = { products: [], customers: [] };
         const api = (path, method, body) => request('/api/company-admin/' + path, method, body);
+        const account = () => $('account').value;
+        const pricePath = productId => own ? `/api/company/prices/${productId}` : `/api/company-admin/${account()}/prices/${productId}`;
+        const adjustPath = () => own ? '/api/company/prices-adjust' : `/api/company-admin/${account()}/adjust`;
         async function load() {
-            if (!$('account').value) return;
-            data = await api($('account').value + '/prices');
+            if (!own && !account()) return;
+            data = own ? await request('/api/company/prices') : await api(account() + '/prices');
             draw();
+            if (own) return;
             $('customers').innerHTML = data.customers.map(c => `<label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" style="width:auto;min-height:0" data-customer="${c.id}" ${c.company_user_id ? 'checked' : ''}> ${esc(c.name)} ${c.phone ? '(' + esc(c.phone) + ')' : ''}</label>`).join('') || 'No customer accounts yet.';
+            const invoices = await api(account() + '/invoices');
+            $('invoices').innerHTML = invoices.map(i => `<tr><td>${esc(i.invoice_number)}</td><td>${new Date(i.issue_date).toLocaleDateString()}</td><td>${esc(i.client_name)}</td>
+                <td class="num">${Number(i.total_amount).toFixed(2)}</td><td class="num">${Number(i.paid_amount || 0).toFixed(2)}</td><td><span class="tag ${i.status === 'Paid' ? 'good' : 'warn'}">${esc(i.status)}</span></td>
+                <td style="text-align:right">${i.status === 'Paid' ? '' : `<button class="btn small" data-pay="${i.id}" data-due="${(i.total_amount - (i.paid_amount || 0)).toFixed(2)}">Record payment</button>`}</td></tr>`).join('') || '<tr><td colspan="7">No invoices yet.</td></tr>';
         }
         function draw() {
             const q = $('search').value.trim().toLowerCase();
@@ -121,26 +136,35 @@
                 <td>${p.company_price ? '<span class="tag warn">Own price</span>' : ''}</td></tr>`).join('') || '<tr><td colspan="4">No items match.</td></tr>';
         }
         async function run(path, method, body, done) {
-            try { await api(path, method, body); say(done); } catch (err) { say(err.message, true); }
+            try { await request(path, method, body); say(done); } catch (err) { say(err.message, true); }
             await load();
         }
-        $('account').addEventListener('change', load);
+        $('account')?.addEventListener('change', load);
         $('search').addEventListener('input', draw);
         $('apply').addEventListener('click', () => {
             if (!$('percent').value) return say('Enter a percentage first', true);
-            if (confirm('This replaces every price set for this company. Continue?')) run($('account').value + '/adjust', 'POST', { percent: $('percent').value }, 'Prices applied');
+            if (confirm('This replaces every price set for this company. Continue?')) run(adjustPath(), 'POST', { percent: $('percent').value }, 'Prices applied');
         });
-        $('reset').addEventListener('click', () => { if (confirm("Remove all of this company's own prices?")) run($('account').value + '/adjust', 'POST', { percent: null }, 'Back to shop prices'); });
+        $('reset').addEventListener('click', () => { if (confirm("Remove all of this company's own prices?")) run(adjustPath(), 'POST', { percent: null }, 'Back to shop prices'); });
         document.addEventListener('change', e => {
             const t = e.target;
-            if (t.dataset.price) run(`${$('account').value}/prices/${t.dataset.price}`, 'PUT', { price: t.value }, 'Price saved');
-            if (t.dataset.customer) run(`${$('account').value}/customers/${t.dataset.customer}`, 'PUT', { linked: t.checked }, 'Saved');
+            if (t.dataset.price) run(pricePath(t.dataset.price), 'PUT', { price: t.value }, 'Price saved');
+            if (t.dataset.customer) run(`/api/company-admin/${account()}/customers/${t.dataset.customer}`, 'PUT', { linked: t.checked }, 'Saved');
         });
-        api('accounts').then(list => {
-            $('account').innerHTML = list.map(a => `<option value="${a.id}">${esc(a.company_name)} (${esc(a.email)})</option>`).join('');
-            if (!list.length) $('rows').innerHTML = '<tr><td colspan="4">No company accounts yet.</td></tr>';
-            return load();
-        }).catch(err => say(err.message, true));
+        document.addEventListener('click', e => {
+            const b = e.target.closest('[data-pay]');
+            if (!b) return;
+            const amount = prompt('Amount received', b.dataset.due);
+            if (amount) run(`/api/company-admin/${account()}/invoices/${b.dataset.pay}/payment`, 'POST', { amount }, 'Payment recorded');
+        });
+        const start = own
+            ? (document.querySelectorAll('[data-staff]').forEach(el => el.remove()), $('account') || document.body, load())
+            : api('accounts').then(list => {
+                $('account').innerHTML = list.map(a => `<option value="${a.id}">${esc(a.company_name)} (${esc(a.email)})</option>`).join('');
+                if (!list.length) $('rows').innerHTML = '<tr><td colspan="4">No company accounts yet.</td></tr>';
+                return load();
+            });
+        start.catch(err => say(err.message, true));
     </script>
 </body>
 </html>

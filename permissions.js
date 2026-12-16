@@ -51,7 +51,7 @@ allow(MANAGERS,
 
 allow(MANAGERS,
     'PUT /api/company-admin/:id/prices/:productId', 'POST /api/company-admin/:id/adjust',
-    'PUT /api/company-admin/:id/customers/:customerId');
+    'PUT /api/company-admin/:id/customers/:customerId', 'POST /api/company-admin/:id/invoices/:invoiceId/payment');
 
 // Business configuration and approvals
 allow(ADMINS,
