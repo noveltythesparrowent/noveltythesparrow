@@ -560,6 +560,7 @@
             <a href="javascript:void(0)" onclick="switchTab('overview')" class="nav-item active" id="nav-overview"><i class="fas fa-chart-pie"></i> Overview</a>
             <a href="javascript:void(0)" onclick="switchTab('operations-hub')" class="nav-item" id="nav-operations-hub"><i class="fas fa-layer-group"></i> Operations</a>
             <a href="javascript:void(0)" onclick="switchTab('admin-hub')" class="nav-item" id="nav-admin-hub"><i class="fas fa-shield-alt"></i> Administration</a>
+            <a href="/warehouse" class="nav-item" style="text-decoration:none;color:inherit"><i class="fas fa-boxes"></i> Warehouse</a>
         </div>
         <div class="user-profile">
             <div class="user-profile-row">
@@ -1132,6 +1133,7 @@
                     <option value="ceo">CEO</option>
                     <option value="manager">Manager</option>
                     <option value="cashier">Cashier</option>
+                    <option value="warehouse">Warehouse</option>
                 </select>
                 <select id="usersBranchFilter" class="control-select" onchange="filterUsers()" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px;">
                     <option value="all">All Branches</option>
@@ -1418,6 +1420,7 @@
                         <label class="form-label">Role</label>
                         <select id="editRole" class="form-input">
                             <option value="cashier">Cashier</option>
+                            <option value="warehouse">Warehouse</option>
                             <option value="manager">Manager</option>
                             <option value="admin">Admin</option>
                             <option value="ceo">CEO</option>

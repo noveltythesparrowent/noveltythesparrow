@@ -584,6 +584,7 @@
             <a href="#" onclick="switchTab('overview'); return false;" class="nav-item active"><i class="fas fa-users"></i> Staff</a>
             <a href="credit-customers" class="nav-item"><i class="fas fa-address-book"></i> Credit</a>
             <a href="inventory" class="nav-item"><i class="fas fa-warehouse"></i> Inventory</a>
+            <a href="/warehouse" class="nav-item"><i class="fas fa-boxes"></i> Warehouse</a>
             <a href="reports" class="nav-item"><i class="fas fa-chart-line"></i> Reports</a>
             <a href="settings" class="nav-item"><i class="fas fa-cog"></i> Settings</a>
         </div>
@@ -660,6 +661,7 @@
                             <select id="role" required>
                                 <option value="">Select Role</option>
                                 <option value="cashier">Cashier</option>
+                                <option value="warehouse">Warehouse</option>
                                 <option value="manager">Manager</option>
                                 <option value="admin">Administrator</option>
                             </select>
@@ -693,6 +695,7 @@
                 <select id="roleFilter" class="search-filter" onchange="filterUsers()">
                     <option value="">All Roles</option>
                     <option value="cashier">Cashier</option>
+                    <option value="warehouse">Warehouse</option>
                     <option value="manager">Manager</option>
                     <option value="admin">Administrator</option>
                 </select>
@@ -757,6 +760,7 @@
                     <label>Role</label>
                     <select id="editRole" required>
                         <option value="cashier">Cashier</option>
+                        <option value="warehouse">Warehouse</option>
                         <option value="manager">Manager</option>
                         <option value="admin">Administrator</option>
                     </select>

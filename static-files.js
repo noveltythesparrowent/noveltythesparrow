@@ -12,7 +12,7 @@ const PAGES = [
     'help', 'inventory', 'locations', 'login', 'negative-stock', 'open-shift', 'payment',
     'pos-register', 'pos', 'privacy', 'profile', 'profitability', 'promotions',
     'purchase-orders', 'receipt', 'reports', 'reset-password', 'sales-dashboard',
-    'settings', 'suppliers', 'tax-management', 'terms', 'transactions'
+    'settings', 'suppliers', 'tax-management', 'terms', 'transactions', 'warehouse'
 ];
 
 const ASSETS = [

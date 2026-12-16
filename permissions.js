@@ -10,18 +10,27 @@ const ADMINS = ['admin', 'ceo'];
 const MANAGERS = [...ADMINS, 'manager', 'store_manager'];
 const STAFF = [...MANAGERS, 'cashier', 'teller'];
 const COMPANY = ['company', 'business_client'];
-const ANYONE = [...STAFF, ...COMPANY];
+const WAREHOUSE = [...MANAGERS, 'warehouse'];
+const ANYONE = [...STAFF, ...COMPANY, 'warehouse'];
 
 const WRITES = {};
 const allow = (roles, ...routes) => routes.forEach(r => { WRITES[r] = roles; });
 
 allow(ANYONE, 'POST /api/auth/revoke');
 
+// Warehouse staff: their own portal and nothing else
+allow(WAREHOUSE,
+    'POST /api/warehouse/receive', 'POST /api/warehouse/send', 'POST /api/warehouse/count',
+    'PUT /api/warehouse/items/:id', 'POST /api/warehouse/deliveries/:id/cancel');
+// Accepting a delivery into the shop is the manager's check
+allow(MANAGERS, 'POST /api/warehouse/deliveries/:id/receive');
 // Till work
 allow(STAFF,
     'POST /api/transactions', 'PUT /transactions/:id/finalize', 'POST /pay/momo',
     'POST /api/shifts/open', 'POST /api/shifts/close', 'POST /api/verify-auth-code',
     'POST /api/audit/log', 'POST /api/update-password');
+
+WRITES['POST /api/update-password'] = WRITES['POST /api/audit/log'] = [...STAFF, 'warehouse'];
 
 // Catalogue, stock, purchasing, promotions, customer credit
 allow(MANAGERS,
@@ -59,6 +68,8 @@ const isAllowed = (role, method, route) => {
     const verb = method === 'HEAD' ? 'GET' : method;
     if (route.startsWith('/api/company/')) return COMPANY.includes(role);
     if (verb === 'GET') {
+        if (route.startsWith('/api/warehouse/')) return WAREHOUSE.includes(role);
+        if (role === 'warehouse') return route === '/api/session';
         if (COMPANY.includes(role)) return COMPANY_READS.includes(route);
         return STAFF.includes(role);
     }

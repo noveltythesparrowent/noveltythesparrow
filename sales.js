@@ -110,7 +110,9 @@ async function quote(db, user, items, promoCode) {
 }
 
 async function branchFor(db, user) {
-    const location = user.store_location || 'Main Warehouse';
+    // Sales always leave a shop, never the warehouse
+    const location = user.store_location || (await db.query(
+        'SELECT name FROM branches WHERE deleted_at IS NULL ORDER BY is_main DESC NULLS LAST, id LIMIT 1')).rows[0]?.name || 'Main Warehouse';
     const row = (await db.query('SELECT id, name FROM branches WHERE name = $1 OR location = $1', [location])).rows[0];
     return { id: row ? row.id : user.store_id || 1, name: row ? row.name : location };
 }

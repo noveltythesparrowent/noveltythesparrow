@@ -54,7 +54,8 @@
         MANAGERS: ['admin', 'manager', 'store_manager'],
         STAFF_ALL: ['admin', 'manager', 'store_manager', 'cashier', 'teller'],
         COMPANY: ['company', 'business_client'],
-        ALL_USERS: ['ceo', 'admin', 'manager', 'store_manager', 'cashier', 'teller', 'company', 'business_client']
+        WAREHOUSE: ['admin', 'ceo', 'manager', 'store_manager', 'warehouse'],
+        ALL_USERS: ['warehouse', 'ceo', 'admin', 'manager', 'store_manager', 'cashier', 'teller', 'company', 'business_client']
     };
 
     // 4. Define Route Permissions Matrix
@@ -76,6 +77,7 @@
 
         // Management & Branch Store Operations (Manager / Admin only - Blocked for CEO & Cashier)
         '/dashboard': ROLES.MANAGERS,
+        '/warehouse': ROLES.WAREHOUSE,
         '/inventory': ROLES.MANAGERS,
         '/reports': ROLES.MANAGERS,
         '/sales-dashboard': ROLES.MANAGERS,
@@ -114,6 +116,7 @@
         if (r === 'manager' || r === 'store_manager') return '/dashboard';
         if (r === 'cashier' || r === 'teller') return '/pos';
         if (r === 'company' || r === 'business_client') return '/company-portal';
+        if (r === 'warehouse') return '/warehouse';
         return '/login';
     }
 

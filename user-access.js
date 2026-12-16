@@ -5,7 +5,7 @@
  *   without changing its role).
  * - everyone else, including company (B2B) logins: nothing.
  */
-const RANK = { cashier: 1, teller: 1, manager: 2, store_manager: 2, admin: 3, ceo: 3 };
+const RANK = { cashier: 1, teller: 1, warehouse: 1, manager: 2, store_manager: 2, admin: 3, ceo: 3 };
 const TOP = 3;
 const MIN_PASSWORD = 6; // matches the login form's minimum
 

@@ -37,6 +37,7 @@ const crypto = require('crypto');
 const security = require('./security');
 const serveBrowserFiles = require('./static-files');
 const sales = require('./sales');
+const warehouse = require('./warehouse');
 const { isAllowed, stampActor, ADMINS } = require('./permissions');
 const { createTenantIsolation } = require('./tenant-isolation');
 const { createUserAccess, canAssign, canManage, isSelf, validPassword, MIN_PASSWORD } = require('./user-access');
@@ -950,6 +951,10 @@ async function initDb() {
             ALTER TABLE stock_transfers ADD COLUMN IF NOT EXISTS from_location VARCHAR(255);
             ALTER TABLE stock_transfers ADD COLUMN IF NOT EXISTS to_location VARCHAR(255);
             ALTER TABLE stock_transfers ADD COLUMN IF NOT EXISTS items JSONB;
+            ALTER TABLE stock_transfers ADD COLUMN IF NOT EXISTS transfer_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
+            ALTER TABLE stock_transfers ADD COLUMN IF NOT EXISTS created_by INTEGER;
+            ALTER TABLE stock_transfers ADD COLUMN IF NOT EXISTS status VARCHAR(50) DEFAULT 'Pending';
+            ALTER TABLE stock_transfers ADD COLUMN IF NOT EXISTS tenant_id INT DEFAULT 1;
 
             CREATE TABLE IF NOT EXISTS stock_transfer_items (
                 id SERIAL PRIMARY KEY,
@@ -1227,6 +1232,7 @@ const PAGE_ROLES = {
     MANAGERS: ['admin', 'manager', 'store_manager'],
     STAFF_ALL: ['admin', 'manager', 'store_manager', 'cashier', 'teller'],
     COMPANY: ['company', 'business_client'],
+    WAREHOUSE: ['admin', 'ceo', 'manager', 'store_manager', 'warehouse'],
     ALL_USERS: ['ceo', 'admin', 'manager', 'store_manager', 'cashier', 'teller', 'company', 'business_client']
 };
 
@@ -1273,6 +1279,7 @@ app.get('/locations', guardPageRoute(PAGE_ROLES.CEO_ONLY, 'locations.html'));
 
 // Management & Executive Portals
 app.get('/dashboard', guardPageRoute(PAGE_ROLES.MANAGERS, 'dashboard.html'));
+app.get('/warehouse', guardPageRoute(PAGE_ROLES.WAREHOUSE, 'warehouse.html'));
 app.get('/inventory', guardPageRoute(PAGE_ROLES.MANAGERS, 'inventory.html'));
 app.get('/reports', guardPageRoute(PAGE_ROLES.MANAGERS, 'reports.html'));
 app.get('/sales-dashboard', guardPageRoute(PAGE_ROLES.MANAGERS, 'sales-dashboard.html'));
@@ -1469,6 +1476,7 @@ app.post('/login', loginLimiter, [
         let redirectTo = '/open-shift';
         if (userRole === 'admin' || userRole === 'manager') redirectTo = '/dashboard';
         if (userRole === 'ceo') redirectTo = '/ceo-portal';
+        if (userRole === 'warehouse') redirectTo = '/warehouse';
 
         // Check for active shift for cashiers to prevent flash
         if (userRole === 'cashier' || userRole === 'teller') {
@@ -3639,10 +3647,15 @@ app.post('/api/purchase-orders/:id/receive', authenticateToken, async (req, res)
             FROM purchase_orders po
             LEFT JOIN suppliers s ON po.supplier_id = s.id
             WHERE po.id = $1
+            FOR UPDATE OF po
         `, [id]);
 
         if (poRes.rows.length === 0) throw new Error('PO not found');
         const po = poRes.rows[0];
+        if (po.status === 'Received') {
+            await client.query('ROLLBACK');
+            return res.status(409).json({ message: 'This order has already been received' });
+        }
 
         // Get PO items
         const itemsRes = await client.query('SELECT * FROM purchase_order_items WHERE po_id = $1', [id]);
@@ -3676,7 +3689,7 @@ app.post('/api/purchase-orders/:id/receive', authenticateToken, async (req, res)
             const totalUnits = qtyToReceive;
 
             // 1. Update Product Stock with Total Units (Update both total stock and stock_levels for User's Branch)
-            const branchName = req.user.store_location || 'Main Warehouse';
+            const branchName = warehouse.WAREHOUSE;
             await client.query(`
                 UPDATE products 
                 SET stock = COALESCE(stock, 0) + $1,
@@ -5240,6 +5253,8 @@ const saleFailure = (res, err, what) => {
 };
 
 // Create a sale or a return (prices and refunds are worked out in sales.js)
+warehouse.register(app, { pool, authenticateToken, inTransaction, logActivity });
+
 app.post('/api/transactions', authenticateToken, async (req, res) => {
     if (!req.body) return res.status(400).json({ message: 'Invalid request: No body provided' });
     const key = String(req.headers['x-idempotency-key'] || req.body.idempotencyKey || '').slice(0, 100) || null;
