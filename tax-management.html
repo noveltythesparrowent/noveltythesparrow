@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script src="auth-guard.js"></script>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Novelty The Sparrow | Tax Management</title>
@@ -8,32 +10,32 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
         :root {
-            --primary-color: #1a2a6c;
-            --secondary-color: #b21f1f;
-            --accent-color: #fdbb2d;
-            --text-color: #333;
+            --primary-color: #7a0a14;
+            --secondary-color: #5e0003;
+            --accent-color: #7a0a14;
+            --text-color: #202223; --text-secondary: #6d7175; --border-color: #e1e3e5; --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.05);
             --light-text: #fff;
-            --gray-light: #f5f7fa;
+            --gray-light: #f6f6f7;
             --sidebar-width: 260px;
             --success-color: #27ae60;
             --warning-color: #f39c12;
         }
-        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Jakarta', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
         body { background: var(--gray-light); display: flex; min-height: 100vh; }
         
         .sidebar { width: var(--sidebar-width); background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)); color: white; display: flex; flex-direction: column; position: fixed; height: 100vh; height: 100dvh; overflow-y: auto; z-index: 100; transition: 0.3s; }
-        .brand { padding: 15px; font-size: 24px; font-weight: 700; letter-spacing: 1px; border-bottom: 1px solid rgba(255,255,255,0.1); font-family: 'Montserrat', sans-serif; display: flex; align-items: center; gap: 10px; }
+        .brand { padding: 15px; font-size: 24px; font-weight: 700; letter-spacing: 1px; border-bottom: 1px solid rgba(255,255,255,0.1); font-family: 'Jakarta', sans-serif; display: flex; align-items: center; gap: 10px; }
         .nav-links { flex: 1; padding-top: 5px; }
         .nav-item { display: flex; align-items: center; padding: 8px 25px; color: rgba(255,255,255,0.7); text-decoration: none; transition: 0.3s; font-size: 14px; cursor: pointer; }
-        .nav-item:hover, .nav-item.active { background: rgba(255,255,255,0.1); color: white; border-left: 4px solid var(--accent-color); }
+        .nav-item:hover, .nav-item.active { background: rgba(255,255,255,0.1); color: white; }
         .nav-item i { margin-right: 15px; width: 20px; text-align: center; }
         
         .main-content { margin-left: var(--sidebar-width); flex: 1; padding: 30px 40px; }
         
         .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
         .header h1 { font-size: 24px; color: var(--primary-color); font-weight: 700; }
-        .back-link { display: inline-flex; align-items: center; gap: 8px; color: #64748b; background: white; padding: 10px 20px; border-radius: 50px; text-decoration: none; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
-        .back-link:hover { color: var(--primary-color); transform: translateX(-5px); }
+        .back-link { display: inline-flex; align-items: center; gap: 8px; color: #566176; background: white; padding: 10px 20px; border-radius: 50px; text-decoration: none; font-size: 14px; font-weight: 600; margin-bottom: 20px; cursor: pointer; transition: all 0.2s ease; box-shadow: 0 2px 10px rgba(0,0,0,0.05); border: none; }
+        .back-link:hover { color: var(--primary-color, #7a0a14); transform: translateX(-5px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
 
         .grid-container { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 30px; }
         
@@ -53,11 +55,11 @@
         .tax-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; border-bottom: 1px solid #f1f5f9; }
         .tax-item:last-child { border-bottom: none; }
         .tax-badge { background: #e3f2fd; color: #1565c0; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: bold; }
-        .btn-delete { background: none; border: none; color: #ef4444; cursor: pointer; }
+        .btn-delete { background: none; border: none; color: #b3261e; cursor: pointer; }
 
         /* Report Table */
         table { width: 100%; border-collapse: collapse; }
-        th { text-align: left; padding: 12px 15px; color: #64748b; font-weight: 600; font-size: 12px; text-transform: uppercase; background: #f8fafc; }
+        th { text-align: left; padding: 12px 15px; color: #566176; font-weight: 600; font-size: 12px; text-transform: uppercase; background: #f8fafc; }
         td { padding: 12px 15px; border-bottom: 1px solid #eee; color: #333; font-size: 14px; }
         tr:last-child td { border-bottom: none; }
         
@@ -72,8 +74,8 @@
             transition: all 0.3s ease; pointer-events: none; font-size: 14px; font-weight: 500;
         }
         .notification.show { opacity: 1; transform: translateX(-50%) translateY(10px); }
-        .notification.success { background-color: #27ae60; }
-        .notification.error { background-color: #c62828; }
+        .notification.success { background-color: #0d7441; }
+        .notification.error { background-color: #7a0a14; }
 
         /* Confirmation Modal */
         .modal { 
@@ -85,15 +87,24 @@
         .modal-actions { display: flex; justify-content: center; gap: 10px; margin-top: 20px; }
         .btn-cancel { background: #eee; color: #333; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: 600; }
         .btn-confirm { background: var(--secondary-color); color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: 600; }
-    </style>
+    .user-profile-row { display: flex; align-items: center; gap: 10px; }
+        
+        .sidebar-logout-btn { margin-left: auto; flex-shrink: 0; background: none; border: none; color: rgba(255,255,255,0.65); cursor: pointer; padding: 7px; border-radius: 6px; font-size: 16px; line-height: 1; transition: color 0.2s ease, background 0.2s ease; } .sidebar-logout-btn:hover { color: white; background: rgba(220,53,69,0.6); }
+        </style>
+    <script src="currency.js"></script>
+    <script src="telemetry-guard.js"></script>
+    <script src="instant-nav.js"></script>
+    <link rel="stylesheet" href="sidebar.css">
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="brand.css">
 </head>
 <body>
     <div class="sidebar">
         <div class="brand">
-            <img src="logo.png" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;">
+            <img src="logo-mark.png" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;">
             <div style="display: flex; flex-direction: column; align-items: flex-start;">
                 
-                <span style="font-size: 10px; letter-spacing: 2px; color: var(--accent-color);">CEO PORTAL</span>
+                <span style="font-size: 11px; letter-spacing: 2px; color: var(--accent-color);">CEO PORTAL</span>
             </div>
         </div>
         <div class="nav-links">
@@ -109,7 +120,7 @@
                 <div style="font-weight: bold;">CEO</div>
                 <div style="font-size: 12px; opacity: 0.7;">Owner</div>
             </div>
-            <i class="fas fa-sign-out-alt" style="margin-left: auto; cursor: pointer;" onclick="logout()" title="Logout"></i>
+            <button class="sidebar-logout-btn" onclick="logout()" title="Logout" aria-label="Logout"><i class="fas fa-sign-out-alt"></i></button>
         </div>
     </div>
 
@@ -118,7 +129,7 @@
         <div class="header">
             <div>
                 <h1>Tax Management & Reporting</h1>
-                <p style="color: #64748b; font-size: 14px; margin-top: 5px;">Configure tax rules and view liability reports per branch.</p>
+                <p style="color: #566176; font-size: 14px; margin-top: 5px;">Configure tax rules and view liability reports per branch.</p>
             </div>
         </div>
 
@@ -176,7 +187,7 @@
                     <button onclick="generateReport()" class="btn-primary" style="width: auto; padding: 10px 25px;"><i class="fas fa-search"></i> Generate</button>
                 </div>
             </div>
-            <p id="taxReportNote" style="font-size: 13px; color: #64748b; margin: 0 0 16px 0; line-height: 1.5; max-width: 900px;"></p>
+            <p id="taxReportNote" style="font-size: 13px; color: #566176; margin: 0 0 16px 0; line-height: 1.5; max-width: 900px;"></p>
 
             <div style="overflow-x: auto;">
                 <table id="reportTable">
@@ -222,21 +233,9 @@
         }
 
         function showConfirmation(title, text, onConfirm) {
-            document.getElementById('confirmTitle').textContent = title;
-            document.getElementById('confirmText').textContent = text;
-            onConfirmCallback = onConfirm;
-            document.getElementById('confirmModal').classList.add('active');
+            if (confirm(text)) onConfirm();
         }
 
-        function closeConfirmModal() {
-            document.getElementById('confirmModal').classList.remove('active');
-            onConfirmCallback = null;
-        }
-
-        document.getElementById('confirmActionBtn').onclick = () => {
-            if (onConfirmCallback) onConfirmCallback();
-            closeConfirmModal();
-        };
 
         async function loadBranches() {
             const token = localStorage.getItem('authToken');
@@ -426,9 +425,9 @@
                         let rowHTML = `
                             <tr>
                                 <td style="font-weight:600;">${row.branch}</td>
-                                <td style="text-align:right;">₵${row.grossRevenue.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
-                                <td style="text-align:right;">₵${row.netRevenue.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
-                                <td style="text-align:right; font-weight:bold; color:var(--primary-color);">₵${row.totalTax.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+                                <td style="text-align:right;">${formatCurrency(row.grossRevenue)}</td>
+                                <td style="text-align:right;">${formatCurrency(row.netRevenue)}</td>
+                                <td style="text-align:right; font-weight:bold; color:var(--primary-color);">${formatCurrency(row.totalTax)}</td>
                         `;
                         
                         // Add columns for each rule
@@ -436,7 +435,7 @@
                             // Find matching breakdown item
                             const breakdownItem = row.breakdown.find(b => b.name === rule.name);
                             const amount = breakdownItem ? breakdownItem.amount : 0;
-                            rowHTML += `<td style="text-align:right; color:#666;">₵${amount.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>`;
+                            rowHTML += `<td style="text-align:right; color:#666;">${formatCurrency(amount)}</td>`;
                         });
                         
                         rowHTML += `</tr>`;
@@ -452,9 +451,9 @@
                         let totalRowHTML = `
                             <tr style="background:#f8fafc; font-weight:bold; border-top:2px solid #e2e8f0;">
                                 <td>TOTAL</td>
-                                <td style="text-align:right;">₵${totalGross.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
-                                <td style="text-align:right;">₵${totalNet.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
-                                <td style="text-align:right; color:var(--primary-color);">₵${totalTax.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+                                <td style="text-align:right;">${formatCurrency(totalGross)}</td>
+                                <td style="text-align:right;">${formatCurrency(totalNet)}</td>
+                                <td style="text-align:right; color:var(--primary-color);">${formatCurrency(totalTax)}</td>
                         `;
                         
                         rules.forEach(rule => {
@@ -462,7 +461,7 @@
                                 const item = row.breakdown.find(b => b.name === rule.name);
                                 return sum + (item ? item.amount : 0);
                             }, 0);
-                            totalRowHTML += `<td style="text-align:right;">₵${ruleTotal.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>`;
+                            totalRowHTML += `<td style="text-align:right;">${formatCurrency(ruleTotal)}</td>`;
                         });
                         
                         totalRowHTML += `</tr>`;
@@ -474,19 +473,31 @@
         }
 
         async function logout() {
-            const token = localStorage.getItem('authToken');
-            await fetch('/api/logout', { method: 'POST', headers: { 'Authorization': `Bearer ${token}` }});
-            window.location.href = '/login';
+            if (window.authGuard && typeof window.authGuard.logout === 'function') {
+                return window.authGuard.logout();
+            }
+            try {
+                const token = localStorage.getItem('authToken');
+                if (token) {
+                    await fetch('/api/logout', { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } }).catch(() => {});
+                }
+            } catch(e) {
+                console.error(e);
+            } finally {
+                localStorage.clear();
+                sessionStorage.clear();
+                window.location.replace('/login?logout=true');
+            }
         }
     </script>
 
 <!-- ================== GLOBAL UX FIXES ================== -->
 <style>
 #custom-toast-container { position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
-.custom-toast { background: #1a2a6c; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Montserrat', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
+.custom-toast { background: #7a0a14; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Jakarta', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
 .custom-toast.show { opacity: 1; transform: translateY(0); }
-.custom-toast.error { background: #e74c3c; border-left: 4px solid #c0392b; }
-.custom-toast.success { background: #27ae60; border-left: 4px solid #2ecc71; }
+.custom-toast.error { background: #b3261e; }
+.custom-toast.success { background: #0d7441; }
 </style>
 <script>
 (function() {
@@ -527,17 +538,7 @@
             });
         });
     }
-    const tableObserver = new MutationObserver((mutations) => {
-        let shouldUpdate = false;
-        for (const m of mutations) {
-            if (m.addedNodes.length > 0) {
-                shouldUpdate = true;
-                break;
-            }
-        }
-        if (shouldUpdate) applyTableDataLabels();
-    });
-    tableObserver.observe(document.body, { childList: true, subtree: true });
+    /* Optimized: Global MutationObserver removed to prevent DOM thrashing */
     
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', applyTableDataLabels);

@@ -2,26 +2,33 @@
 <html lang="en">
 
 <head>
+    <script src="auth-guard.js"></script>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Novelty The Sparrow | Settings</title>
     <link rel="icon" type="image/png" href="logo.png">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="sidebar.css">
     <style>
         :root {
-            --primary-color: #1a2a6c;
-            --secondary-color: #b21f1f;
-            --accent-color: #fdbb2d;
-            --text-color: #333;
-            --gray-light: #f5f7fa;
+            --primary-color: #7a0a14;
+            --secondary-color: #5e0003;
+            --accent-color: #7a0a14;
+            --text-color: #202223;
+            --text-secondary: #6d7175;
+            --gray-light: #f6f6f7;
             --sidebar-width: 260px;
+            --border-color: #e1e3e5;
+            --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.05);
         }
 
         * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
-            font-family: 'Poppins', sans-serif;
+            font-family: 'Jakarta', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            -webkit-font-smoothing: antialiased;
         }
 
         body {
@@ -29,176 +36,208 @@
             display: flex;
             flex-direction: column;
             min-height: 100vh;
-        }
-
-        .sidebar {
-            width: var(--sidebar-width);
-            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
-            color: white;
-            display: flex;
-            flex-direction: column;
-            position: fixed;
-            height: 100vh; height: 100dvh; overflow-y: auto;
-        }
-
-        .brand { padding: 15px;
-            font-size: 24px;
-            font-weight: 700;
-            letter-spacing: 1px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-            font-family: 'Montserrat', sans-serif;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .nav-links { flex: 1; padding-top: 5px; }
-
-        .nav-item {
-            display: flex;
-            align-items: center;
-            padding: 8px 25px;
-            color: rgba(255, 255, 255, 0.7);
-            text-decoration: none;
-            transition: 0.3s;
-        }
-
-        .nav-item:hover,
-        .nav-item.active {
-            background: rgba(255, 255, 255, 0.1);
-            color: white;
-            border-left: 4px solid var(--accent-color);
-        }
-
-        .nav-item i {
-            margin-right: 15px;
-            width: 20px;
-            text-align: center;
-        }
-
-        .nav-section { padding: 8px 25px 3px;
-            font-size: 11px;
-            font-weight: 600;
-            color: rgba(255, 255, 255, 0.5);
-            letter-spacing: 1px;
-            text-transform: uppercase;
-        }
-
-        .user-profile { padding: 12px 20px;
-            border-top: 1px solid rgba(255, 255, 255, 0.1);
-            display: flex;
-            align-items: center;
-        }
-
-        .user-avatar {
-            width: 40px;
-            height: 40px;
-            background: var(--secondary-color);
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin-right: 10px;
+            color: var(--text-color);
         }
 
         .main-content {
             margin-left: var(--sidebar-width);
             flex: 1;
-            padding: 30px 40px;
+            padding: 28px 36px;
+            max-width: 900px;
         }
 
-        .card {
+        .page-header {
+            margin-bottom: 24px;
+        }
+
+        .page-header h1 {
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--text-color);
+            letter-spacing: -0.01em;
+            margin-bottom: 4px;
+        }
+
+        .page-header p {
+            color: var(--text-secondary);
+            font-size: 13.5px;
+        }
+
+        .settings-card {
             background: white;
-            padding: 30px;
-            border-radius: 12px;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
-            max-width: 600px;
+            padding: 24px 28px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow-card);
+            margin-bottom: 20px;
+        }
+
+        .card-header {
+            margin-bottom: 18px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #f1f2f3;
+        }
+
+        .card-header h2 {
+            font-size: 15.5px;
+            font-weight: 600;
+            color: var(--text-color);
+            margin-bottom: 2px;
+        }
+
+        .card-header p {
+            font-size: 12.5px;
+            color: var(--text-secondary);
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .form-grid.full {
+            grid-template-columns: 1fr;
         }
 
         .form-group {
-            margin-bottom: 20px;
+            margin-bottom: 16px;
         }
 
         .form-group label {
             display: block;
-            margin-bottom: 8px;
+            margin-bottom: 6px;
             font-weight: 500;
+            font-size: 13px;
+            color: var(--text-color);
         }
 
         .form-group input,
         .form-group select {
             width: 100%;
-            padding: 12px;
-            border: 1px solid #ddd;
+            height: 40px;
+            padding: 0 12px;
+            border: 1px solid #c9cccf;
             border-radius: 6px;
+            font-size: 13.5px;
+            color: var(--text-color);
+            background: #ffffff;
+            outline: none;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 2px rgba(122, 10, 20, 0.15);
+        }
+
+        .action-bar {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 12px;
+            margin-top: 24px;
+            margin-bottom: 40px;
         }
 
         .btn-save {
             background: var(--primary-color);
             color: white;
             border: none;
-            padding: 12px 24px;
+            padding: 10px 22px;
             border-radius: 6px;
             cursor: pointer;
-            font-size: 16px;
+            font-size: 13.5px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: background 0.15s ease, transform 0.1s ease;
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.05);
+        }
+
+        .btn-save:hover {
+            background: var(--secondary-color);
+        }
+
+        .btn-save:active {
+            transform: translateY(1px);
+        }
+
+        .btn-save:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-spinner {
+            display: none;
+            width: 14px;
+            height: 14px;
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            border-top-color: #ffffff;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
         }
 
         /* Notification Toast */
         .notification {
             position: fixed;
             top: 20px;
-            left: 50%;
-            transform: translateX(-50%) translateY(-20px);
-            background-color: #333;
+            right: 20px;
+            background-color: #202223;
             color: white;
-            padding: 12px 24px;
-            border-radius: 50px;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            padding: 12px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
             z-index: 2000;
             opacity: 0;
-            transition: all 0.3s ease;
+            transform: translateY(-8px);
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
             pointer-events: none;
-            font-size: 14px;
+            font-size: 13.5px;
             font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 10px;
         }
 
         .notification.show {
             opacity: 1;
-            transform: translateX(-50%) translateY(10px);
+            transform: translateY(0);
+            pointer-events: auto;
         }
 
         .notification.success {
-            background-color: #27ae60;
+            background-color: #108043;
+            border: 1px solid #149a4f;
         }
 
         .notification.error {
-            background-color: #c62828;
-        }
-
-        /* Footer */
-        footer {
-            margin-left: var(--sidebar-width);
-            padding: 10px;
-            text-align: center;
-            color: white;
-            font-size: 12px;
-            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            background-color: #c42b1c;
+            border: 1px solid #7a0a14;
         }
 
         /* Mobile Responsive Styles */
         .mobile-menu-btn {
             display: none;
             position: fixed;
-            top: 15px;
-            left: 15px;
+            top: 14px;
+            left: 14px;
             z-index: 1001;
-            background: var(--primary-color);
+            background: #1a1a1a;
             color: white;
-            border: none;
-            padding: 10px;
-            border-radius: 5px;
+            border: 1px solid #333;
+            padding: 8px 12px;
+            border-radius: 6px;
             cursor: pointer;
-            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+            font-size: 14px;
         }
 
         .overlay {
@@ -212,21 +251,15 @@
             z-index: 999;
         }
 
-        @media (max-width: 768px) {
-            .sidebar {
-                transform: translateX(-100%);
-                z-index: 1000;
-                transition: transform 0.3s ease;
-            }
-
-            .sidebar.active {
-                transform: translateX(0);
-            }
-
+        @media (max-width: 992px) {
             .main-content {
                 margin-left: 0;
-                padding: 20px;
-                padding-top: 70px;
+                padding: 20px 16px;
+                padding-top: 64px;
+            }
+
+            .form-grid {
+                grid-template-columns: 1fr;
             }
 
             .mobile-menu-btn {
@@ -236,12 +269,13 @@
             .overlay.active {
                 display: block;
             }
-
-            footer {
-                margin-left: 0;
-            }
         }
     </style>
+    <script src="currency.js"></script>
+    <script src="telemetry-guard.js"></script>
+    <script src="instant-nav.js"></script>
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="brand.css">
 </head>
 
 <body>
@@ -250,10 +284,10 @@
 
     <div id="notification" class="notification"></div>
 
+    <!-- Sidebar -->
     <div class="sidebar">
-        <div class="brand" style="display: flex; flex-direction: column; align-items: center;">
-            <img src="logo.png" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;">
-            
+        <div class="brand">
+            <img src="logo-mark.png" alt="Novelty The Sparrow">
         </div>
         <div class="nav-links">
             <a href="dashboard" class="nav-item"><i class="fas fa-home"></i> Dashboard</a>
@@ -271,80 +305,132 @@
             <a href="settings" class="nav-item active"><i class="fas fa-cog"></i> Settings</a>
         </div>
         <div class="user-profile">
-            <div class="user-avatar"><i class="fas fa-user"></i></div>
-            <div class="user-info">
-                <div style="font-weight: bold;" id="userName">...</div>
-                <div style="font-size: 12px; opacity: 0.7;" id="userRole">...</div>
+            <div class="user-profile-row">
+                <div class="user-avatar"><i class="fas fa-user"></i></div>
+                <div class="user-info">
+                    <div id="userName">Manager</div>
+                    <div id="userRole">Store Management</div>
+                </div>
             </div>
-            <i class="fas fa-sign-out-alt" style="margin-left: auto; cursor: pointer;" onclick="logout()"
-                title="Logout"></i>
+            <button class="sidebar-logout-btn" onclick="logout()" title="Logout" aria-label="Logout"><i class="fas fa-sign-out-alt"></i></button>
         </div>
     </div>
 
     <div class="main-content">
-        <h2 style="margin-bottom: 30px;">System Settings</h2>
-        <div class="card">
-            <form>
-                <div class="form-group">
-                    <label>Store Name</label>
-                    <input type="text" id="storeName" value="">
-                </div>
-                <div class="form-group">
-                    <label>Currency Symbol</label>
-                    <select id="currencySymbol">
-                        <option selected>₵ (GHS)</option>
-                        <option>$ (USD)</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>VAT Rate (%)</label>
-                    <input type="number" id="vatRate" value="">
-                </div>
-                <div class="form-group">
-                    <label>Receipt Footer Message</label>
-                    <input type="text" id="receiptFooter" value="Thank you for shopping with us!">
-                </div>
-            </form>
+        <div class="page-header">
+            <h1>System Settings</h1>
+            <p>Manage your store details, financial options, and receipt configuration</p>
         </div>
+
+        <form id="settingsForm" onsubmit="event.preventDefault(); saveSettings();">
+            <!-- Store Profile Card -->
+            <div class="settings-card">
+                <div class="card-header">
+                    <h2>Store Profile</h2>
+                    <p>Basic identification for receipts and customer communications</p>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="storeName">Store Name</label>
+                        <input type="text" id="storeName" placeholder="Novelty The Sparrow" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="phone">Support Phone</label>
+                        <input type="text" id="phone" placeholder="+233 24 000 0000">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="address">Address on receipt</label>
+                    <input type="text" id="address" placeholder="Leave empty to print the branch name">
+                </div>
+                <div class="form-group">
+                    <label for="taxId">Tax Identification Number (TIN)</label>
+                    <input type="text" id="taxId" placeholder="TIN-00000000">
+                </div>
+            </div>
+
+            <!-- Financial Configuration Card -->
+            <div class="settings-card">
+                <div class="card-header">
+                    <h2>Financial & Tax Configuration</h2>
+                    <p>Currency presentation and taxation rates</p>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="currencySymbol">Currency Symbol</label>
+                        <select id="currencySymbol">
+                            <option value="₵">₵ (GHS - Ghana Cedi)</option>
+                            <option value="$">$ (USD - US Dollar)</option>
+                            <option value="£">£ (GBP - British Pound)</option>
+                            <option value="€">€ (EUR - Euro)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="vatRate">VAT Rate (%)</label>
+                        <input type="number" id="vatRate" step="0.01" min="0" max="100" placeholder="0.00">
+                    </div>
+                </div>
+                <div class="form-group" id="monthlyTargetGroup">
+                    <label for="monthlyTarget">Monthly Sales Target</label>
+                    <input type="number" id="monthlyTarget" step="100" min="0" placeholder="50000">
+                </div>
+            </div>
+
+            <!-- Receipt & POS Card -->
+            <div class="settings-card">
+                <div class="card-header">
+                    <h2>Receipt Configuration</h2>
+                    <p>Printed customer receipts message</p>
+                </div>
+                <div class="form-group">
+                    <label for="receiptFooter">Receipt Footer Message</label>
+                    <textarea id="receiptFooter" rows="4" style="width:100%;padding:10px 12px;border:1px solid #c9cccf;border-radius:8px;font:inherit;resize:vertical;" placeholder="Thank you for shopping with us!&#10;Kindly check your items before you leave.">Thank you for shopping with us!</textarea>
+                </div>
+            </div>
+
+            <!-- Action Bar with Save Button -->
+            <div class="action-bar">
+                <button type="submit" class="btn-save" id="btnSaveSettings">
+                    <span class="btn-spinner" id="btnSpinner"></span>
+                    <span id="btnText"><i class="fas fa-check"></i> Save Settings</span>
+                </button>
+            </div>
+        </form>
     </div>
 
     <footer>
-        © 2026 Novelty The Sparrow
+        <span>&copy; 2026 Novelty The Sparrow</span>
+        <span>&bull;</span>
+        <a href="#">Support</a>
     </footer>
 
     <script>
         function toggleSidebar() {
-            document.querySelector('.sidebar').classList.toggle('active');
-            document.querySelector('.overlay').classList.toggle('active');
+            document.querySelector('.sidebar')?.classList.toggle('active');
+            document.querySelector('.overlay')?.classList.toggle('active');
         }
 
+        function populateForm(settings) {
+            if (!settings) return;
+            if (settings.store_name !== undefined) document.getElementById('storeName').value = settings.store_name || '';
+            if (settings.currency_symbol) document.getElementById('currencySymbol').value = settings.currency_symbol;
+            if (settings.vat_rate !== undefined) document.getElementById('vatRate').value = settings.vat_rate || 0;
+            if (settings.receipt_footer !== undefined) document.getElementById('receiptFooter').value = settings.receipt_footer || '';
+            if (settings.address !== undefined) document.getElementById('address').value = settings.address || '';
+            if (settings.tax_id !== undefined && document.getElementById('taxId')) document.getElementById('taxId').value = settings.tax_id || '';
+            if (settings.phone !== undefined && document.getElementById('phone')) document.getElementById('phone').value = settings.phone || '';
+            if (settings.monthly_target !== undefined && document.getElementById('monthlyTarget')) document.getElementById('monthlyTarget').value = settings.monthly_target || '';
+        }
+
+        let currentUserRole = '';
+
         document.addEventListener('DOMContentLoaded', () => {
-            // Load Settings from DB
-            const token = localStorage.getItem('authToken');
-            fetch('/api/settings', { headers: { 'Authorization': `Bearer ${token}` } })
-                .then(res => {
-                    if (!res.ok) {
-                        if (res.status === 401 || res.status === 403) window.location.href = '/login';
-                        return null;
-                    }
-                    return res.json();
-                })
-                .then(settings => {
-                    if (!settings) return;
-                    if (settings.store_name) document.getElementById('storeName').value = settings.store_name;
-                    if (settings.currency_symbol) document.getElementById('currencySymbol').value = settings.currency_symbol;
-                    if (settings.vat_rate) document.getElementById('vatRate').value = settings.vat_rate;
-                    if (settings.receipt_footer) document.getElementById('receiptFooter').value = settings.receipt_footer;
-
-                    // Cache for offline/quick access
-                    localStorage.setItem('posSettings', JSON.stringify(settings));
-                })
-                .catch(err => console.error('Error loading settings:', err));
-
+            // Populate user info from localStorage safely
             try {
-                const userStr = localStorage.getItem('currentUser');
+                const userStr = localStorage.getItem('currentUser') || localStorage.getItem('companyUser');
                 if (userStr) {
                     const user = JSON.parse(userStr);
+                    currentUserRole = (user.role || '').toLowerCase();
                     if (document.getElementById('userName')) document.getElementById('userName').textContent = user.name || user.fullName || 'User';
                     if (document.getElementById('userRole')) {
                         const _roleLabel = user.role === 'manager' ? 'Store Manager' : (user.role === 'admin' ? 'Administrator' : (user.role || 'Staff'));
@@ -352,130 +438,144 @@
                         document.getElementById('userRole').textContent = _roleLabel + _branchLabel;
                     }
                 }
-            } catch (e) { console.error(e); }
+            } catch (e) { console.error('User parse error:', e); }
+
+            // Monthly Sales Target is strictly for CEO / Admin; hidden in manager profile
+            const isCeoOrAdmin = currentUserRole === 'ceo' || currentUserRole === 'admin' || currentUserRole === 'company';
+            const targetGroup = document.getElementById('monthlyTargetGroup');
+            if (targetGroup) {
+                if (!isCeoOrAdmin) {
+                    targetGroup.style.display = 'none';
+                } else {
+                    targetGroup.style.display = 'block';
+                }
+            }
+
+            // Pre-load from cached posSettings first to eliminate blank flash
+            try {
+                const cached = localStorage.getItem('posSettings');
+                if (cached) populateForm(JSON.parse(cached));
+            } catch (e) {}
+
+            // Load fresh settings from API
+            const token = localStorage.getItem('authToken') || localStorage.getItem('companyToken');
+            fetch('/api/settings', { 
+                headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+                credentials: 'include'
+            })
+            .then(res => {
+                if (res.ok) return res.json();
+                console.warn('Unable to fetch live settings, using local cache');
+                return null;
+            })
+            .then(settings => {
+                if (settings) {
+                    populateForm(settings);
+                    localStorage.setItem('posSettings', JSON.stringify(settings));
+                }
+            })
+            .catch(err => console.error('Error loading settings:', err));
         });
 
         function showNotification(message, type) {
             const notif = document.getElementById('notification');
-            notif.textContent = message;
-            notif.className = `notification show ${type}`;
-            setTimeout(() => { notif.className = 'notification'; }, 3000);
+            if (!notif) return;
+            notif.innerHTML = `<span>${message}</span>`;
+            notif.className = `notification show ${type || 'success'}`;
+            setTimeout(() => { notif.className = 'notification'; }, 3500);
         }
 
         async function saveSettings() {
+            const btn = document.getElementById('btnSaveSettings');
+            const btnText = document.getElementById('btnText');
+            const btnSpinner = document.getElementById('btnSpinner');
+
+            const isCeoOrAdmin = currentUserRole === 'ceo' || currentUserRole === 'admin' || currentUserRole === 'company';
+            const targetGroup = document.getElementById('monthlyTargetGroup');
+            const isTargetVisible = isCeoOrAdmin && targetGroup && targetGroup.style.display !== 'none';
+
+            // Get existing cached target if user is manager so it isn't overwritten
+            let existingTarget = 0;
+            try {
+                const cached = JSON.parse(localStorage.getItem('posSettings') || '{}');
+                existingTarget = cached.monthly_target || 0;
+            } catch (e) {}
+
             const settings = {
-                storeName: document.getElementById('storeName').value,
+                storeName: document.getElementById('storeName').value.trim(),
+                phone: document.getElementById('phone')?.value.trim() || '',
+                taxId: document.getElementById('taxId')?.value.trim() || '',
                 currencySymbol: document.getElementById('currencySymbol').value,
-                vatRate: document.getElementById('vatRate').value,
-                receiptFooter: document.getElementById('receiptFooter').value
+                vatRate: parseFloat(document.getElementById('vatRate').value) || 0,
+                monthlyTarget: isTargetVisible ? (parseFloat(document.getElementById('monthlyTarget')?.value) || 0) : existingTarget,
+                receiptFooter: document.getElementById('receiptFooter').value.trim(),
+                address: document.getElementById('address').value.trim()
             };
 
+            if (btn) btn.disabled = true;
+            if (btnSpinner) btnSpinner.style.display = 'inline-block';
+            if (btnText) btnText.innerHTML = 'Saving...';
+
             try {
-                const token = localStorage.getItem('authToken');
+                const token = localStorage.getItem('authToken') || localStorage.getItem('companyToken');
                 const res = await fetch('/api/settings', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                    headers: { 
+                        'Content-Type': 'application/json', 
+                        ...(token ? { 'Authorization': `Bearer ${token}` } : {}) 
+                    },
+                    credentials: 'include',
                     body: JSON.stringify(settings)
                 });
 
+                const data = await res.json();
+
                 if (res.ok) {
-                    localStorage.setItem('posSettings', JSON.stringify(settings)); // Update cache
-                    showNotification('Settings saved to database!', 'success');
+                    localStorage.setItem('posSettings', JSON.stringify({
+                        store_name: settings.storeName,
+                        phone: settings.phone,
+                        tax_id: settings.taxId,
+                        currency_symbol: settings.currencySymbol,
+                        vat_rate: settings.vatRate,
+                        monthly_target: settings.monthlyTarget,
+                        receipt_footer: settings.receiptFooter,
+                        address: settings.address
+                    }));
+                    showNotification('Settings updated successfully!', 'success');
                 } else {
-                    if (res.status === 403) {
-                        showNotification('Permission denied: You are not authorized to save settings.', 'error');
-                    } else {
-                        showNotification('Failed to save settings', 'error');
-                    }
+                    showNotification(data.message || 'Failed to update settings.', 'error');
                 }
             } catch (e) {
-                console.error(e);
-                showNotification('Connection error', 'error');
+                console.error('Save settings error:', e);
+                showNotification('Connection error while saving settings.', 'error');
+            } finally {
+                if (btn) btn.disabled = false;
+                if (btnSpinner) btnSpinner.style.display = 'none';
+                if (btnText) btnText.innerHTML = '<i class="fas fa-check"></i> Save Settings';
             }
         }
 
         async function logout() {
+            if (window.authGuard && typeof window.authGuard.logout === 'function') {
+                return window.authGuard.logout();
+            }
             try {
-                const token = localStorage.getItem('authToken');
-                await fetch('/api/logout', {
-                    method: 'POST',
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                window.location.href = '/login';
+                const token = localStorage.getItem('authToken') || localStorage.getItem('companyToken');
+                if (token) {
+                    await fetch('/api/logout', {
+                        method: 'POST',
+                        headers: { 'Authorization': `Bearer ${token}` },
+                        credentials: 'include'
+                    }).catch(() => {});
+                }
             } catch (e) {
                 console.error(e);
-                window.location.href = '/login';
+            } finally {
+                localStorage.clear();
+                sessionStorage.clear();
+                window.location.replace('/login?logout=true');
             }
         }
     </script>
-
-<!-- ================== GLOBAL UX FIXES ================== -->
-<style>
-#custom-toast-container { position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
-.custom-toast { background: #1a2a6c; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Montserrat', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
-.custom-toast.show { opacity: 1; transform: translateY(0); }
-.custom-toast.error { background: #e74c3c; border-left: 4px solid #c0392b; }
-.custom-toast.success { background: #27ae60; border-left: 4px solid #2ecc71; }
-</style>
-<script>
-(function() {
-    // 1. Toast Notification Override
-    const container = document.createElement('div');
-    container.id = 'custom-toast-container';
-    document.body.appendChild(container);
-
-    window.alert = function(message) {
-        const toast = document.createElement('div');
-        toast.className = 'custom-toast';
-        if (typeof message === 'string') {
-            const msg = message.toLowerCase();
-            if (msg.includes('error') || msg.includes('fail')) toast.classList.add('error');
-            else if (msg.includes('success') || msg.includes('saved')) toast.classList.add('success');
-        }
-        toast.textContent = message;
-        container.appendChild(toast);
-        toast.offsetHeight; // trigger reflow
-        toast.classList.add('show');
-        setTimeout(() => {
-            toast.classList.remove('show');
-            setTimeout(() => toast.remove(), 300);
-        }, 4000);
-    };
-
-    // 2. Mobile Table Auto-Labeler
-    function applyTableDataLabels() {
-        document.querySelectorAll('.card-table').forEach(table => {
-            const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
-            if (headers.length === 0) return;
-            table.querySelectorAll('tbody tr').forEach(tr => {
-                tr.querySelectorAll('td').forEach((td, index) => {
-                    if (headers[index] && !td.hasAttribute('data-label')) {
-                        td.setAttribute('data-label', headers[index]);
-                    }
-                });
-            });
-        });
-    }
-    const tableObserver = new MutationObserver((mutations) => {
-        let shouldUpdate = false;
-        for (const m of mutations) {
-            if (m.addedNodes.length > 0) {
-                shouldUpdate = true;
-                break;
-            }
-        }
-        if (shouldUpdate) applyTableDataLabels();
-    });
-    tableObserver.observe(document.body, { childList: true, subtree: true });
-    
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', applyTableDataLabels);
-    } else {
-        applyTableDataLabels();
-    }
-})();
-</script>
-<!-- ====================================================== -->
 </body>
-
 </html>

@@ -6,14 +6,18 @@
     <title>Novelty The Sparrow | Close Shift</title>
     <link rel="icon" type="image/png" href="logo.png">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="currency.js"></script>
+    <script src="telemetry-guard.js"></script>
+    <script src="instant-nav.js"></script>
+    <script src="auth-guard.js"></script>
     <style>
         :root {
-            --primary-color: #1a2a6c;
-            --secondary-color: #b21f1f;
-            --gray-light: #f5f7fa;
+            --primary-color: #7a0a14;
+            --secondary-color: #5e0003;
+            --gray-light: #f6f6f7;
             --success-color: #27ae60;
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Poppins', sans-serif; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Jakarta', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
         body { background: var(--gray-light); min-height: 100vh; display: flex; flex-direction: column; }
 
         /* Header */
@@ -27,7 +31,7 @@
             color: white;
             box-shadow: 0 4px 20px rgba(0,0,0,0.1);
         }
-        .brand { font-size: 24px; font-weight: 700; letter-spacing: 1px; font-family: 'Montserrat', sans-serif; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+        .brand { font-size: 24px; font-weight: 700; letter-spacing: 1px; font-family: 'Jakarta', sans-serif; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
         .back-btn { color: white; text-decoration: none; display: flex; align-items: center; gap: 8px; font-size: 14px; opacity: 0.9; }
         .back-btn:hover { opacity: 1; }
 
@@ -64,8 +68,8 @@
 
         .diff-display { text-align: center; margin-bottom: 20px; font-weight: 600; font-size: 16px; padding: 10px; border-radius: 6px; }
         .diff-display.balanced { background: #e8f5e9; color: var(--success-color); }
-        .diff-display.short { background: #ffebee; color: #c62828; }
-        .diff-display.over { background: #fff3e0; color: #f39c12; }
+        .diff-display.short { background: #ffebee; color: #7a0a14; }
+        .diff-display.over { background: #fff3e0; color: #8a5200; }
 
         .btn-close {
             width: 100%; padding: 15px; background: var(--secondary-color); color: white; border: none; border-radius: 8px;
@@ -94,7 +98,7 @@
         .modal-box {
             background: white; padding: 40px; border-radius: 16px;
             text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.3);
-            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            animation: popIn 0.3s cubic-bezier(0.22, 1, 0.36, 1);
             max-width: 90%; width: 350px;
         }
         .modal-icon { font-size: 64px; color: var(--success-color); margin-bottom: 20px; }
@@ -120,11 +124,14 @@
             .digital-totals { flex-direction: column; text-align: center; gap: 10px; }
         }
     </style>
+    <link rel="stylesheet" href="sidebar.css">
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="brand.css">
 </head>
-<body>
+<body class="pg-shift">
 
     <header>
-        <div class="brand"><img src="logo.png" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;"></div>
+        <div class="brand"><img src="logo-mark.png" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;"></div>
         <a href="pos" class="back-btn"><i class="fas fa-arrow-left"></i> Back to Register</a>
     </header>
 
@@ -133,31 +140,30 @@
         
         <div class="summary-grid">
             <div class="summary-item">
-                <label>Opening Cash</label>
-                <span id="startCash">₵0.00</span>
+                <label>Starting Cash</label>
+                <span id="startCash">--</span>
             </div>
             <div class="summary-item">
                 <label>Cash Sales</label>
-                <span id="cashSales">₵0.00</span>
+                <span id="cashSales">--</span>
             </div>
             <div class="summary-item highlight">
                 <label>Expected Cash</label>
-                <span id="expectedCash">₵0.00</span>
+                <span id="expectedCash">--</span>
             </div>
         </div>
 
         <div class="digital-totals">
-            <div>Mobile Money: <strong id="momoTotal">₵0.00</strong></div>
-            <div>Card Payments: <strong id="cardTotal">₵0.00</strong></div>
+            <div>Mobile Money: <strong id="momoTotal">--</strong></div>
+            <div>Card Payments: <strong id="cardTotal">--</strong></div>
         </div>
 
         <form onsubmit="closeShift(event)">
             <div class="form-group">
-                <label>Actual Cash Counted (₵)</label>
-                <input type="number" id="actualCash" class="input-field" placeholder="0.00" step="0.01" required oninput="calcDiff()">
+                <label id="cashCountedLabel">Actual Cash Counted</label>
+                <input type="number" id="actualCash" step="0.01" placeholder="0.00" oninput="calculateDifference()">
             </div>
-            
-            <div class="diff-display" id="diffDisplay">Difference: ₵0.00</div>
+            <div class="diff-display" id="diffDisplay">Difference: 0.00</div>
 
             <div class="form-group">
                 <label>Notes</label>
@@ -182,7 +188,8 @@
     </footer>
 
     <script>
-        let expectedVal = 0;
+        let activeShiftId = null;
+        let expectedCash = 0;
 
         document.addEventListener('DOMContentLoaded', async () => {
             try {
@@ -202,24 +209,31 @@
                 });
                 if (res.ok) {
                     const data = await res.json();
-                    document.getElementById('startCash').textContent = `₵${data.startCash.toFixed(2)}`;
-                    document.getElementById('cashSales').textContent = `₵${data.cashSales.toFixed(2)}`;
-                    document.getElementById('expectedCash').textContent = `₵${data.expectedCash.toFixed(2)}`;
-                    document.getElementById('momoTotal').textContent = `₵${data.momoSales.toFixed(2)}`;
-                    document.getElementById('cardTotal').textContent = `₵${data.cardSales.toFixed(2)}`;
-                    expectedVal = data.expectedCash;
+                    activeShiftId = data.shiftId;
+                    expectedCash = data.expectedCash;
+
+                    document.getElementById('startCash').textContent = formatCurrency(data.startCash);
+                    document.getElementById('cashSales').textContent = formatCurrency(data.cashSales);
+                    document.getElementById('expectedCash').textContent = formatCurrency(data.expectedCash);
+                    document.getElementById('momoTotal').textContent = formatCurrency(data.momoSales);
+                    document.getElementById('cardTotal').textContent = formatCurrency(data.cardSales);
+                    
+                    calculateDifference();
                 } else {
                     alert("Could not load shift summary. You may not have an active shift.");
                 }
-            } catch (e) { console.error(e); }
+            } catch (err) {
+                console.error(err);
+                alert("Error connecting to server.");
+            }
         });
 
-        function calcDiff() {
+        function calculateDifference() {
             const actual = parseFloat(document.getElementById('actualCash').value) || 0;
-            const diff = actual - expectedVal;
+            const diff = actual - expectedCash;
             const display = document.getElementById('diffDisplay');
             
-            display.textContent = `Difference: ${diff >= 0 ? '+' : ''}₵${diff.toFixed(2)}`;
+            display.textContent = `Difference: ${diff >= 0 ? '+' : ''}${formatCurrency(diff)}`;
             display.className = 'diff-display ' + (diff === 0 ? 'balanced' : (diff > 0 ? 'over' : 'short'));
         }
 
@@ -245,14 +259,22 @@
                 document.getElementById('successModal').style.display = 'flex';
                 
                 // Logout
-                await fetch('/api/logout', { 
-                    method: 'POST',
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                
-                setTimeout(() => {
-                    window.location.href = '/login';
-                }, 2000);
+                if (window.authGuard && typeof window.authGuard.logout === 'function') {
+                    setTimeout(() => {
+                        window.authGuard.logout();
+                    }, 2000);
+                } else {
+                    await fetch('/api/logout', { 
+                        method: 'POST',
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    }).catch(() => {});
+                    
+                    setTimeout(() => {
+                        localStorage.clear();
+                        sessionStorage.clear();
+                        window.location.replace('/login?logout=true');
+                    }, 2000);
+                }
             } else {
                 alert("Error closing shift.");
             }
@@ -262,10 +284,10 @@
 <!-- ================== GLOBAL UX FIXES ================== -->
 <style>
 #custom-toast-container { position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
-.custom-toast { background: #1a2a6c; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Montserrat', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
+.custom-toast { background: #7a0a14; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Jakarta', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
 .custom-toast.show { opacity: 1; transform: translateY(0); }
-.custom-toast.error { background: #e74c3c; border-left: 4px solid #c0392b; }
-.custom-toast.success { background: #27ae60; border-left: 4px solid #2ecc71; }
+.custom-toast.error { background: #b3261e; }
+.custom-toast.success { background: #0d7441; }
 </style>
 <script>
 (function() {
@@ -288,41 +310,9 @@
         toast.classList.add('show');
         setTimeout(() => {
             toast.classList.remove('show');
-            setTimeout(() => toast.remove(), 300);
-        }, 4000);
+            setTimeout(() => toast.remove(), 250);
+        }, 3500);
     };
-
-    // 2. Mobile Table Auto-Labeler
-    function applyTableDataLabels() {
-        document.querySelectorAll('.card-table').forEach(table => {
-            const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
-            if (headers.length === 0) return;
-            table.querySelectorAll('tbody tr').forEach(tr => {
-                tr.querySelectorAll('td').forEach((td, index) => {
-                    if (headers[index] && !td.hasAttribute('data-label')) {
-                        td.setAttribute('data-label', headers[index]);
-                    }
-                });
-            });
-        });
-    }
-    const tableObserver = new MutationObserver((mutations) => {
-        let shouldUpdate = false;
-        for (const m of mutations) {
-            if (m.addedNodes.length > 0) {
-                shouldUpdate = true;
-                break;
-            }
-        }
-        if (shouldUpdate) applyTableDataLabels();
-    });
-    tableObserver.observe(document.body, { childList: true, subtree: true });
-    
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', applyTableDataLabels);
-    } else {
-        applyTableDataLabels();
-    }
 })();
 </script>
 <!-- ====================================================== -->

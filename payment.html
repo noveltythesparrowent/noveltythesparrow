@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script src="auth-guard.js"></script>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Novelty The Sparrow | Payment</title>
@@ -8,12 +10,12 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
         :root {
-            --primary-color: #1a2a6c;
-            --secondary-color: #b21f1f;
-            --gray-light: #f5f7fa;
-            --success-color: #27ae60;
+            --primary-color: #7a0a14;
+            --secondary-color: #5e0003;
+            --gray-light: #f6f6f7;
+            --success-color: #0d7441;
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Poppins', sans-serif; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Jakarta', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
         body { background: var(--gray-light); min-height: 100vh; display: flex; flex-direction: column; }
 
         /* Header */
@@ -27,7 +29,7 @@
             color: white;
             box-shadow: 0 4px 20px rgba(0,0,0,0.1);
         }
-        .brand { font-size: 24px; font-weight: 700; letter-spacing: 1px; font-family: 'Montserrat', sans-serif; display: flex; align-items: center; gap: 10px; }
+        .brand { font-size: 24px; font-weight: 700; letter-spacing: 1px; font-family: 'Jakarta', sans-serif; display: flex; align-items: center; gap: 10px; }
         .back-btn { color: white; text-decoration: none; display: flex; align-items: center; gap: 8px; font-size: 14px; opacity: 0.9; }
         .back-btn:hover { opacity: 1; }
 
@@ -109,7 +111,7 @@
         .modal-box {
             background: white; padding: 40px; border-radius: 16px;
             text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.3);
-            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            animation: popIn 0.3s cubic-bezier(0.22, 1, 0.36, 1);
             max-width: 90%; width: 350px;
         }
         .modal-icon { font-size: 64px; color: var(--success-color); margin-bottom: 20px; }
@@ -146,7 +148,7 @@
             padding:30px;
             text-align:center;
             box-shadow: 0 20px 50px rgba(0,0,0,0.3);
-            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            animation: popIn 0.3s cubic-bezier(0.22, 1, 0.36, 1);
         }
         .token-input {
             width: 100%;
@@ -184,11 +186,17 @@
         }
         .customer-detail-row { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 14px; }
     </style>
+    <script src="currency.js"></script>
+    <script src="telemetry-guard.js"></script>
+    <script src="instant-nav.js"></script>
+    <link rel="stylesheet" href="sidebar.css">
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="brand.css">
 </head>
-<body>
+<body class="pg-pay">
 
     <header>
-        <div class="brand"><img src="logo.png" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;"></div>
+        <div class="brand"><img src="logo-mark.png" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;"></div>
         <a href="pos" class="back-btn"><i class="fas fa-arrow-left"></i> Back to Register</a>
     </header>
 
@@ -197,20 +205,20 @@
         <div class="card">
             <div class="total-display">
                 <div class="total-label">Total Amount Due</div>
-                <div class="total-amount" id="displayTotal">₵0.00</div>
+                <div class="total-amount" id="displayTotal">--</div>
             </div>
             <div class="summary-row">
                 <span>Subtotal</span>
-                <span id="displaySubtotal">₵0.00</span>
+                <span id="displaySubtotal">--</span>
             </div>
             <div class="summary-row">
                 <span>Discount</span>
-                <span id="displayDiscount" style="color: var(--success-color);">₵0.00</span>
+                <span id="displayDiscount" style="color: var(--success-color);">--</span>
             </div>
             <div id="taxContainer"></div>
             <div class="summary-row highlight">
                 <span>Grand Total</span>
-                <span id="displayGrandTotal">₵0.00</span>
+                <span id="displayGrandTotal">--</span>
             </div>
         </div>
 
@@ -237,12 +245,12 @@
 
             <!-- CASH SECTION -->
             <div id="cash-section" class="payment-input-group active">
-                <label class="input-label">Amount Received (₵)</label>
+                <label class="input-label">Amount Received</label>
                 <input type="number" id="amountTendered" class="input-field" placeholder="0.00" oninput="calculateChange()">
                 
                 <div class="change-display">
                     <div class="change-label">Change Due</div>
-                    <div class="change-amount" id="changeAmount">₵0.00</div>
+                    <div class="change-amount" id="changeAmount">--</div>
                 </div>
             </div>
 
@@ -281,19 +289,19 @@
                 <div id="creditCustomerDetails" class="selected-customer-card">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
                         <h4 id="ccName" style="margin:0; color:var(--primary-color);">Customer Name</h4>
-                        <button onclick="clearCreditCustomer()" style="background:none; border:none; color:#c62828; cursor:pointer; font-size:12px;">Change</button>
+                        <button onclick="clearCreditCustomer()" style="background:none; border:none; color:#7a0a14; cursor:pointer; font-size:12px;">Change</button>
                     </div>
                     <div class="customer-detail-row"><span>Phone:</span> <span id="ccPhone">-</span></div>
-                    <div class="customer-detail-row"><span>Credit Limit:</span> <span id="ccLimit">₵0.00</span></div>
-                    <div class="customer-detail-row"><span>Current Debt:</span> <span id="ccDebt" style="color:#c62828;">₵0.00</span></div>
+                    <div class="customer-detail-row"><span>Credit Limit:</span> <span id="ccLimit">--</span></div>
+                    <div class="customer-detail-row"><span>Current Debt:</span> <span id="ccDebt" style="color:#7a0a14;">--</span></div>
                     <div class="customer-detail-row" style="border-top:1px dashed #ccc; padding-top:5px; margin-top:5px;">
-                        <strong>Available:</strong> <strong id="ccAvailable" style="color:#27ae60;">₵0.00</strong>
+                        <strong>Available:</strong> <strong id="ccAvailable" style="color:#0d7441;">--</strong>
                     </div>
                 </div>
 
                 <div id="creditOverrideUI" style="display:none; text-align: center; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #ddd;">
-                    <p style="color: #c62828; font-size: 13px; margin-bottom: 10px;">Credit limit exceeded.</p>
-                    <button type="button" onclick="requestOverride()" style="background: #f39c12; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: 600;">
+                    <p style="color: #7a0a14; font-size: 13px; margin-bottom: 10px;">Credit limit exceeded.</p>
+                    <button type="button" onclick="requestOverride()" style="background: #9a5b00; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: 600;">
                         <i class="fas fa-user-shield"></i> Request Manager Override
                     </button>
                 </div>
@@ -313,7 +321,7 @@
             <p style="color:#666; font-size:14px;">Enter authorization code to access Store Credit</p>
             
             <input type="password" id="managerTokenInput" class="token-input" maxlength="6" placeholder="••••••" autocomplete="off">
-            <div id="tokenError" style="color:#c62828; font-size:13px; margin-bottom:15px; display:none;">Invalid Token</div>
+            <div id="tokenError" style="color:#7a0a14; font-size:13px; margin-bottom:15px; display:none;">Invalid Token</div>
             
             <div style="display:flex; gap:10px;">
                 <button onclick="closeManagerTokenModal()" class="btn-confirm" style="background:#eee; color:#333; margin-top:0;">Cancel</button>
@@ -341,6 +349,7 @@
         let currentCustomer = null;
         let overrideApproved = false;
         let isCreditAuthorized = false;
+        let overrideCode = null;
         let allCreditCustomers = [];
 
         // 1. Load Sale Data from DB
@@ -372,9 +381,9 @@
                 .then(data => {
                     totalDue = parseFloat(data.total_amount);
                     
-                    document.getElementById('displayTotal').textContent = `₵${totalDue.toFixed(2)}`;
-                    document.getElementById('displayGrandTotal').textContent = `₵${totalDue.toFixed(2)}`;
-                    document.getElementById('displaySubtotal').textContent = `₵${parseFloat(data.subtotal).toFixed(2)}`;
+                    document.getElementById('displayTotal').textContent = formatCurrency(totalDue);
+                    document.getElementById('displayGrandTotal').textContent = formatCurrency(totalDue);
+                    document.getElementById('displaySubtotal').textContent = formatCurrency(data.subtotal);
                     
                     // Render Tax Breakdown
                     const taxContainer = document.getElementById('taxContainer');
@@ -382,16 +391,16 @@
                         taxContainer.innerHTML = data.taxBreakdown.map(t => `
                             <div class="summary-row">
                                 <span>${t.name} (${t.rate}%)</span>
-                                <span>₵${parseFloat(t.amount).toFixed(2)}</span>
+                                <span>${formatCurrency(t.amount)}</span>
                             </div>
                         `).join('');
                     } else if (parseFloat(data.tax) > 0) {
-                        taxContainer.innerHTML = `<div class="summary-row"><span>VAT</span><span>₵${parseFloat(data.tax).toFixed(2)}</span></div>`;
+                        taxContainer.innerHTML = `<div class="summary-row"><span>VAT</span><span>${formatCurrency(data.tax)}</span></div>`;
                     } else {
                         taxContainer.innerHTML = '';
                     }
                     
-                    document.getElementById('displayDiscount').textContent = `-₵${parseFloat(data.discount || 0).toFixed(2)}`;
+                    document.getElementById('displayDiscount').textContent = '-' + `${formatCurrency(data.discount || 0)}`;
                     
                     // Load customer info if attached
                     if (data.customer_id) {
@@ -462,11 +471,11 @@
             
             const changeEl = document.getElementById('changeAmount');
             if (change >= 0) {
-                changeEl.textContent = `₵${change.toFixed(2)}`;
+                changeEl.textContent = formatCurrency(change);
                 changeEl.style.color = 'var(--success-color)';
             } else {
-                changeEl.textContent = `Due: ₵${Math.abs(change).toFixed(2)}`;
-                changeEl.style.color = '#c62828';
+                changeEl.textContent = `Due: ${formatCurrency(Math.abs(change))}`;
+                changeEl.style.color = '#7a0a14';
             }
             validatePayment();
         }
@@ -552,9 +561,9 @@
             const debt = parseFloat(c.current_balance);
             const available = limit - debt;
             
-            document.getElementById('ccLimit').textContent = `₵${limit.toFixed(2)}`;
-            document.getElementById('ccDebt').textContent = `₵${debt.toFixed(2)}`;
-            document.getElementById('ccAvailable').textContent = `₵${available.toFixed(2)}`;
+            document.getElementById('ccLimit').textContent = formatCurrency(limit);
+            document.getElementById('ccDebt').textContent = formatCurrency(debt);
+            document.getElementById('ccAvailable').textContent = formatCurrency(available);
             
             document.getElementById('creditCustomerDetails').style.display = 'block';
         }
@@ -610,26 +619,12 @@
                 }
             } else if (selectedMethod === 'credit') {
                 // Store Credit
-                document.getElementById('modalMessage').textContent = `Charged to Account: ${currentCustomer.name}`;
-                document.getElementById('successModal').style.display = 'flex';
-                
-                setTimeout(() => {
-                    finalizeSale('credit', 'CREDIT-' + Date.now(), currentCustomer ? currentCustomer.id : null);
-                }, 2000);
+                await finalizeSale('credit', null, currentCustomer ? currentCustomer.id : null,
+                    `Charged to Account: ${currentCustomer.name}`);
             } else {
-                // Cash or Card (Existing Logic)
-                let trxRef = 'TRX-' + Date.now();
-                if (selectedMethod === 'card') {
-                    trxRef = document.getElementById('cardRef').value.trim();
-                }
-                
-                // Show Custom Modal instead of Alert
-                document.getElementById('modalMessage').textContent = `Payment Successful via ${selectedMethod.toUpperCase()}!`;
-                document.getElementById('successModal').style.display = 'flex';
-                
-                setTimeout(() => {
-                    finalizeSale(selectedMethod, trxRef);
-                }, 2500);
+                // Cash or Card
+                const trxRef = selectedMethod === 'card' ? document.getElementById('cardRef').value.trim() : null;
+                await finalizeSale(selectedMethod, trxRef, null, `Payment Successful via ${selectedMethod.toUpperCase()}!`);
             }
         }
 
@@ -647,6 +642,7 @@
                 
                 if (res.ok) {
                     overrideApproved = true;
+                    overrideCode = code;
                     alert("Override Approved. You may proceed.");
                     validatePayment();
                 } else {
@@ -694,34 +690,35 @@
             }, 2000); // Check every 2 seconds
         }
 
-        async function finalizeSale(method, trxId, customerId = null) {
-            // Finalize in Database
+        async function finalizeSale(method, reference, customerId = null, successMessage = null) {
+            const btn = document.getElementById('confirmBtn');
+            const retry = message => {
+                alert(message);
+                btn.disabled = false;
+                btn.textContent = "Confirm Payment";
+            };
             try {
                 const token = localStorage.getItem('authToken');
-                console.log('💾 FINALIZE: Transaction ID:', transactionId, '| Method:', method, '| Receipt:', trxId, '| Customer ID:', customerId);
-                
                 const response = await fetch(`/transactions/${transactionId}/finalize`, {
                     method: 'PUT',
-                    headers: { 
+                    headers: {
                         'Content-Type': 'application/json',
                         'Authorization': `Bearer ${token}`
                     },
-                    body: JSON.stringify({
-                        paymentMethod: method,
-                        receiptNumber: trxId,
-                        customerId: customerId
-                    })
+                    body: JSON.stringify({ paymentMethod: method, receiptNumber: reference, customerId, overrideCode })
                 });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok || !data.success) return retry(data.message || 'Payment was not recorded');
 
-                const data = await response.json();
-                if (data.success) {
-                    console.log('✅ TRANSACTION FINALIZED SUCCESSFULLY with customer ID:', customerId);
-                }
-                
-                window.location.href = `receipt?id=${transactionId}`;
-            } catch (e) { 
-                console.error("❌ Failed to finalize transaction", e); 
-                alert("Error finalizing transaction");
+                localStorage.removeItem('currentPaymentId');
+                const go = () => { window.location.href = `receipt?id=${transactionId}`; };
+                if (!successMessage) return go();
+                document.getElementById('modalMessage').textContent = successMessage;
+                document.getElementById('successModal').style.display = 'flex';
+                setTimeout(go, 2000);
+            } catch (e) {
+                console.error("❌ Failed to finalize transaction", e);
+                retry("Connection error. Press Confirm again; it will not be charged twice.");
             }
         }
 
@@ -762,6 +759,7 @@
                 if (res.ok) {
                     isCreditAuthorized = true;
                     overrideApproved = true; // Also approve override if needed
+                    overrideCode = tokenInput;
                     closeManagerTokenModal();
                     const creditBtn = document.querySelector('.method-btn[onclick*="credit"]');
                     if (creditBtn) creditBtn.click();
@@ -786,10 +784,10 @@
 <!-- ================== GLOBAL UX FIXES ================== -->
 <style>
 #custom-toast-container { position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
-.custom-toast { background: #1a2a6c; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Montserrat', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
+.custom-toast { background: #7a0a14; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Jakarta', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
 .custom-toast.show { opacity: 1; transform: translateY(0); }
-.custom-toast.error { background: #e74c3c; border-left: 4px solid #c0392b; }
-.custom-toast.success { background: #27ae60; border-left: 4px solid #2ecc71; }
+.custom-toast.error { background: #b3261e; }
+.custom-toast.success { background: #0d7441; }
 </style>
 <script>
 (function() {
@@ -830,17 +828,7 @@
             });
         });
     }
-    const tableObserver = new MutationObserver((mutations) => {
-        let shouldUpdate = false;
-        for (const m of mutations) {
-            if (m.addedNodes.length > 0) {
-                shouldUpdate = true;
-                break;
-            }
-        }
-        if (shouldUpdate) applyTableDataLabels();
-    });
-    tableObserver.observe(document.body, { childList: true, subtree: true });
+    /* Optimized: Global MutationObserver removed to prevent DOM thrashing */
     
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', applyTableDataLabels);

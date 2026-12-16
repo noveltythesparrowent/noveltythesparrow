@@ -1,37 +1,39 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script src="auth-guard.js"></script>
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Company Portal | Novelty The Sparrow</title>
     <link rel="icon" type="image/png" href="logo.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Times+New+Roman:wght@400;600&family=Montserrat:wght@600;700&display=swap" rel="stylesheet">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="sidebar.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js" defer crossorigin="anonymous"></script>
 
 <style>
 :root {
-    --primary-color: #1a2a6c; /* Pharmacy Green */
-    --secondary-color: #b21f1f; /* Dark Green */
-    --accent-color: #fdbb2d; /* Light Green */
-    --text-color: #333;
+    --primary-color: #7a0a14;
+    --secondary-color: #5e0003;
+    --accent-color: #7a0a14;
+    --text-color: #202223;
+    --text-secondary: #6d7175;
     --light-text: #fff;
-    --gray-light: #f5f7fa;
+    --gray-light: #f6f6f7;
     --sidebar-width: 260px;
-    --success-color: #27ae60;
-    --warning-color: #f39c12;
-    --danger-color: #e74c3c;
-    --transition: all 0.3s ease;
-    --shadow-sm: 0 2px 4px rgba(0,0,0,0.05);
-    --shadow-md: 0 4px 12px rgba(0,0,0,0.1);
-    --shadow-lg: 0 8px 24px rgba(0,0,0,0.15);
+    --success-color: #108043;
+    --warning-color: #b45309;
+    --danger-color: #c42b1c;
+    --border-color: #e1e3e5;
+    --transition: all 0.2s ease;
+    --shadow-sm: 0 1px 3px rgba(0,0,0,0.05);
+    --shadow-md: 0 4px 12px rgba(0,0,0,0.06);
+    --shadow-lg: 0 8px 24px rgba(0,0,0,0.08);
 }
 
 /* Reset & Base */
-* { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', 'Poppins', sans-serif; }
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Jakarta', 'Jakarta', sans-serif; }
 body { background: var(--gray-light); display: flex; flex-direction: column; min-height: 100vh; }
 
 /* Sidebar */
@@ -53,7 +55,7 @@ body { background: var(--gray-light); display: flex; flex-direction: column; min
     font-weight: 700;
     letter-spacing: 1px;
     border-bottom: 1px solid rgba(255,255,255,0.1);
-    font-family: 'Montserrat', sans-serif;
+    font-family: 'Jakarta', sans-serif;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -71,7 +73,7 @@ body { background: var(--gray-light); display: flex; flex-direction: column; min
     font-weight: bold;
     margin: 5px 0 0 0;
     color: white;
-    font-family: 'Montserrat', sans-serif;
+    font-family: 'Jakarta', sans-serif;
 }
 
 .nav-links { flex: 1; padding-top: 5px; }
@@ -84,7 +86,7 @@ body { background: var(--gray-light); display: flex; flex-direction: column; min
     text-decoration: none; 
     transition: 0.3s;
     cursor: pointer;
-    border-left: 4px solid transparent;
+    border-left: 0;
 }
 
 .nav-item:hover, .nav-item.active { 
@@ -100,7 +102,7 @@ body { background: var(--gray-light); display: flex; flex-direction: column; min
 }
 
 .nav-section { padding: 8px 25px 3px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--accent-color);
     letter-spacing: 1px;
@@ -122,7 +124,7 @@ body { background: var(--gray-light); display: flex; flex-direction: column; min
     font-size: 14px;
     font-weight: 500;
     box-shadow: var(--shadow-lg);
-    transition: transform 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55), opacity 0.3s;
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s;
     opacity: 0;
     pointer-events: none;
 }
@@ -136,39 +138,56 @@ body { background: var(--gray-light); display: flex; flex-direction: column; min
 .toast-error { background: var(--danger-color) !important; }
 .toast-warning { background: var(--warning-color) !important; }
 
-.user-profile { padding: 12px 20px;
+.user-profile {
+    padding: 12px 20px;
     border-top: 1px solid rgba(255,255,255,0.1);
     display: flex;
     align-items: center;
+    gap: 10px;
 }
 
 .user-avatar {
-    width: 40px;
-    height: 40px;
+    width: 38px;
+    height: 38px;
     background: rgba(255,255,255,0.2);
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-right: 10px;
+    flex-shrink: 0;
+    font-size: 15px;
 }
 
 .user-info {
     flex: 1;
+    min-width: 0;
 }
 
-.user-profile .fa-sign-out-alt {
-    color: rgba(255,255,255,0.8);
-    font-size: 16px;
-    padding: 8px;
+.user-info div:first-child {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sidebar-logout-btn {
+    margin-left: auto;
+    flex-shrink: 0;
+    background: none;
+    border: none;
+    color: rgba(255, 255, 255, 0.65);
+    cursor: pointer;
+    padding: 7px;
     border-radius: 6px;
-    transition: var(--transition);
+    font-size: 16px;
+    line-height: 1;
+    transition: color 0.2s ease, background 0.2s ease;
 }
 
-.user-profile .fa-sign-out-alt:hover {
+.sidebar-logout-btn:hover {
     color: white;
-    background: rgba(255,255,255,0.1);
+    background: rgba(220, 53, 69, 0.6);
 }
+
 
 /* Main Content */
 .main-content {
@@ -247,9 +266,9 @@ header {
 }
 
 .kpi-label {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
-    color: #64748b;
+    color: #566176;
     text-transform: uppercase;
     letter-spacing: 1px;
     margin-bottom: 8px;
@@ -265,7 +284,7 @@ header {
 }
 
 .kpi-trend {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     margin-top: 10px;
     display: flex;
@@ -333,9 +352,9 @@ header {
 .analytic-table th {
     text-align: left;
     padding: 12px 16px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
-    color: #64748b;
+    color: #566176;
     text-transform: uppercase;
     border-bottom: 1px solid #e2e8f0;
     background: #f8fafc;
@@ -355,6 +374,9 @@ header {
     display: flex;
     gap: 8px;
     margin-bottom: 25px;
+    flex-wrap: wrap;
+    width: 100%;
+    box-sizing: border-box;
 }
 
 .dock-btn {
@@ -368,8 +390,11 @@ header {
     cursor: pointer;
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
     transition: var(--transition);
+    box-sizing: border-box;
+    white-space: nowrap;
 }
 
 .dock-btn:hover {
@@ -483,13 +508,13 @@ tr:hover {
 .btn-primary {
     background: var(--primary-color);
     color: white;
-    box-shadow: 0 2px 8px rgba(26, 42, 108, 0.3);
+    box-shadow: 0 2px 8px rgba(20, 22, 27, 0.3);
 }
 
 .btn-primary:hover {
     background: #095e2e;
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(26, 42, 108, 0.4);
+    box-shadow: 0 4px 12px rgba(20, 22, 27, 0.4);
 }
 
 .btn-success {
@@ -525,7 +550,7 @@ tr:hover {
     flex: 1;
     padding: 0 !important;
     height: 52px;
-    background: linear-gradient(135deg, #1a2a6c 0%, #b21f1f 60%, #fdbb2d 100%);
+    background: linear-gradient(135deg, #7a0a14 0%, #b21f1f 60%, #9a5b00 100%);
     color: white;
     border: none;
     border-radius: 14px !important;
@@ -536,7 +561,7 @@ tr:hover {
     cursor: pointer;
     position: relative;
     overflow: hidden;
-    box-shadow: 0 6px 20px rgba(26, 42, 108, 0.35);
+    box-shadow: 0 6px 20px rgba(20, 22, 27, 0.35);
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     display: inline-flex;
     align-items: center;
@@ -556,7 +581,7 @@ tr:hover {
 
 .btn-pay-main:hover {
     transform: translateY(-3px);
-    box-shadow: 0 12px 32px rgba(26, 42, 108, 0.45);
+    box-shadow: 0 12px 32px rgba(20, 22, 27, 0.45);
 }
 
 .btn-pay-main:hover::after { opacity: 1; }
@@ -564,8 +589,8 @@ tr:hover {
 .btn-pay-main:active { transform: translateY(0); }
 
 @keyframes pay-pulse {
-    0%, 100% { box-shadow: 0 6px 20px rgba(26, 42, 108, 0.35); }
-    50% { box-shadow: 0 8px 28px rgba(26, 42, 108, 0.55), 0 0 0 4px rgba(26, 42, 108, 0.12); }
+    0%, 100% { box-shadow: 0 6px 20px rgba(20, 22, 27, 0.35); }
+    50% { box-shadow: 0 8px 28px rgba(20, 22, 27, 0.55), 0 0 0 4px rgba(20, 22, 27, 0.12); }
 }
 
 .btn-pay-main.has-items {
@@ -577,7 +602,7 @@ tr:hover {
     flex: 1;
     padding: 0 !important;
     height: 52px;
-    background: linear-gradient(135deg, #1a2a6c, #b21f1f);
+    background: linear-gradient(135deg, #7a0a14, #b21f1f);
     color: white;
     border: none;
     border-radius: 14px !important;
@@ -649,13 +674,13 @@ tr:hover {
 
 .btn-invoice {
     background: transparent;
-    color: #ca8a04 !important;
+    color: #854d0e !important;
     border: 2px solid #fdbb2d !important;
 }
 
 .btn-invoice:hover {
-    background: linear-gradient(135deg, #fdbb2d, #f59e0b);
-    color: #1a2a6c;
+    background: linear-gradient(135deg, #9a5b00, #f59e0b);
+    color: #7a0a14;
     box-shadow: 0 4px 14px rgba(253, 187, 45, 0.4);
     transform: translateY(-2px);
 }
@@ -779,7 +804,7 @@ tr:hover {
 .form-group textarea:focus {
     outline: none;
     border-color: var(--primary-color);
-    box-shadow: 0 0 0 3px rgba(26, 42, 108, 0.1);
+    box-shadow: 0 0 0 3px rgba(20, 22, 27, 0.1);
 }
 
 .remove-item {
@@ -899,7 +924,7 @@ tr:hover {
 .customer-form input:focus {
     outline: none;
     border-color: var(--primary-color);
-    box-shadow: 0 0 0 2px rgba(26, 42, 108, 0.1);
+    box-shadow: 0 0 0 2px rgba(20, 22, 27, 0.1);
 }
 
 /* Cart Section - POS Style */
@@ -945,9 +970,9 @@ tr:hover {
     gap: 8px;
     padding: 8px 5px;
     border-bottom: 1px solid #f0f0f0;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
-    color: #777;
+    color: #5f6470;
     text-transform: uppercase;
     letter-spacing: 0.5px;
 }
@@ -968,8 +993,8 @@ tr:hover {
 }
 
 .cart-item-details {
-    font-size: 11px;
-    color: #888;
+    font-size: 12px;
+    color: #5f6470;
     font-family: monospace;
 }
 
@@ -980,7 +1005,7 @@ tr:hover {
 }
 
 .item-discount-badge {
-    font-size: 10px;
+    font-size: 12px;
     color: var(--danger-color);
     font-weight: 600;
 }
@@ -1017,14 +1042,14 @@ tr:hover {
     padding: 3px 5px;
     border: 1px solid #ddd;
     border-radius: 3px;
-    font-size: 11px;
+    font-size: 12px;
     text-align: center;
 }
 
 .promo-input.has-promo {
     border-color: #27ae60;
     background: #e8f8f5;
-    color: #27ae60;
+    color: #0d7441;
 }
 
 .delete-btn {
@@ -1059,7 +1084,7 @@ tr:hover {
 }
 
 .summary-row.total {
-    background: linear-gradient(135deg, #1a2a6c, #b21f1f);
+    background: linear-gradient(135deg, #7a0a14, #b21f1f);
     color: white;
     border-radius: 12px;
     padding: 12px 14px;
@@ -1068,7 +1093,7 @@ tr:hover {
     font-size: 17px;
     font-weight: 800;
     letter-spacing: 0.5px;
-    box-shadow: 0 4px 16px rgba(26, 42, 108, 0.22);
+    box-shadow: 0 4px 16px rgba(20, 22, 27, 0.22);
 }
 
 .summary-row.total span:last-child {
@@ -1085,7 +1110,7 @@ tr:hover {
 .pay-btn {
     flex: 1;
     padding: 14px;
-    background: #27ae60;
+    background: #0d7441;
     color: white;
     border: none;
     border-radius: 8px;
@@ -1109,7 +1134,7 @@ tr:hover {
 .btn {
     padding: 12px 2px;
     border: none;
-    font-size: 11px;
+    font-size: 12px;
     text-transform: uppercase;
     color: white;
     font-weight: 600;
@@ -1200,7 +1225,7 @@ footer {
 .search-bar input:focus {
     outline: none;
     border-color: var(--primary-color);
-    box-shadow: 0 0 0 3px rgba(26, 42, 108, 0.1);
+    box-shadow: 0 0 0 3px rgba(20, 22, 27, 0.1);
 }
 
 .search-bar button {
@@ -1363,7 +1388,7 @@ footer {
 .status-badge {
     padding: 2px 10px;
     border-radius: 50px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.5px;
@@ -1372,12 +1397,12 @@ footer {
     gap: 4px;
 }
 
-.status-draft { background: #f1f5f9; color: #64748b; }
-.status-sent { background: #e0f2fe; color: #0284c7; }
+.status-draft { background: #f1f5f9; color: #566176; }
+.status-sent { background: #e0f2fe; color: #075985; }
 .status-accepted, .status-paid, .status-active, .status-completed { background: #dcfce7; color: #166534; }
 .status-unpaid, .status-pending { background: #fef9c3; color: #854d0e; }
 .status-overdue, .status-inactive, .status-failed { background: #fee2e2; color: #991b1b; }
-.status-unknown { background: #f1f5f9; color: #64748b; }
+.status-unknown { background: #f1f5f9; color: #566176; }
 
 
 /* Invoice Items */
@@ -1525,8 +1550,8 @@ footer {
     .transactions-table td::before {
         content: attr(data-label);
         font-weight: 600;
-        font-size: 11px;
-        color: #888;
+        font-size: 12px;
+        color: #5f6470;
         text-transform: uppercase;
         letter-spacing: 0.5px;
         flex-shrink: 0;
@@ -1560,8 +1585,8 @@ footer {
     .tax-report-table td::before {
         content: attr(data-label);
         font-weight: 600;
-        font-size: 11px;
-        color: #888;
+        font-size: 12px;
+        color: #5f6470;
         text-transform: uppercase;
         letter-spacing: 0.5px;
         flex-shrink: 0;
@@ -1594,13 +1619,54 @@ footer {
     .proforma-table td::before {
         content: attr(data-label);
         font-weight: 600;
-        font-size: 11px;
-        color: #888;
+        font-size: 12px;
+        color: #5f6470;
         text-transform: uppercase;
         letter-spacing: 0.5px;
         flex-shrink: 0;
         min-width: 90px;
         margin-right: 10px;
+    }
+
+    /* Analytic Activity card-table layout */
+    .analytic-table thead { display: none !important; }
+    .analytic-table tbody tr {
+        display: block !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 10px !important;
+        margin-bottom: 12px !important;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.05) !important;
+        background: white !important;
+    }
+    .analytic-table tbody tr:last-child { border-bottom: 1px solid #e2e8f0 !important; }
+    .analytic-table td {
+        display: flex !important;
+        justify-content: space-between !important;
+        align-items: flex-start !important;
+        padding: 9px 14px !important;
+        border-bottom: 1px solid #f1f5f9 !important;
+        font-size: 13px !important;
+        word-break: break-word !important;
+        white-space: normal !important;
+        text-align: left !important;
+    }
+    .analytic-table td:last-child { border-bottom: none !important; }
+    .analytic-table td::before {
+        content: attr(data-label);
+        font-weight: 600 !important;
+        font-size: 12px !important;
+        color: #5f6470 !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.5px !important;
+        flex-shrink: 0 !important;
+        min-width: 90px !important;
+        margin-right: 10px !important;
+    }
+
+    /* Suppress horizontal scroll on all table wrappers in card mode */
+    .table-container,
+    div[style*="overflow-x"] {
+        overflow-x: hidden !important;
     }
 }
 
@@ -1700,7 +1766,7 @@ footer {
 
 .customer-search-item span {
     font-size: 12px;
-    color: #64748b;
+    color: #566176;
 }
 
 .credit-status-card {
@@ -1727,7 +1793,7 @@ footer {
 
 .credit-alert {
     background: #fff1f2;
-    color: #e11d48;
+    color: #be123c;
     padding: 10px;
     border-radius: 6px;
     font-size: 13px;
@@ -1743,7 +1809,7 @@ footer {
     bottom: 40px;
     left: 50%;
     transform: translateX(-50%) translateY(120px);
-    background: linear-gradient(135deg, rgba(26, 42, 108, 0.96), rgba(178, 31, 31, 0.96));
+    background: linear-gradient(135deg, rgba(20, 22, 27, 0.96), rgba(178, 31, 31, 0.96));
     backdrop-filter: blur(10px);
     color: white;
     padding: 18px 28px 16px;
@@ -1754,7 +1820,7 @@ footer {
     align-items: center;
     gap: 14px;
     box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.08);
-    transition: transform 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55), opacity 0.3s;
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s;
     opacity: 0;
     pointer-events: none;
     max-width: 420px;
@@ -1788,7 +1854,7 @@ footer {
 
 .at-btn-confirm {
     background: white;
-    color: #1a2a6c;
+    color: #7a0a14;
 }
 
 .at-btn-confirm:hover {
@@ -1822,11 +1888,23 @@ footer {
         grid-template-columns: 1fr !important;
     }
     .quick-dock {
-        flex-wrap: wrap;
+        display: grid !important;
+        grid-template-columns: repeat(3, 1fr) !important;
+        gap: 6px !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
     }
     .quick-dock .dock-btn {
-        flex: 1;
-        min-width: 100px;
+        width: 100% !important;
+        min-width: 0 !important;
+        padding: 9px 6px !important;
+        font-size: 12px !important;
+        justify-content: center !important;
+        gap: 4px !important;
+        text-align: center !important;
+    }
+    .quick-dock .dock-btn i {
+        font-size: 12px !important;
     }
     .table-container {
         max-width: 100%;
@@ -1840,17 +1918,36 @@ footer {
         overflow-x: hidden;
     }
 }
+
+@media (max-width: 380px) {
+    .quick-dock {
+        grid-template-columns: 1fr !important;
+        gap: 6px !important;
+    }
+    .quick-dock .dock-btn {
+        width: 100% !important;
+        padding: 10px !important;
+        font-size: 12px !important;
+    }
+}
 </style>
+    <script src="currency.js"></script>
+    <script src="telemetry-guard.js"></script>
+    <script src="instant-nav.js"></script>
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="brand.css">
+    <style>.table-scroll-wrapper, .table-container { padding: 8px; }</style>
+    <style>.btn-proforma:hover, .btn-proforma:hover * { color: #fff !important; }</style>
 </head>
 
-<body>
+<body class="pg-co">
     <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
 
     <!-- Sidebar -->
     <div class="sidebar">
         <div class="brand">
-            <img src="logo.png" alt="Novelty The Sparrow" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;">
-            
+            <img src="logo-mark.png" alt="Novelty The Sparrow">
+            <span class="sidebar-role-badge">Business Portal</span>
         </div>
         <div class="nav-links">
             <a href="#" class="nav-item active" data-tab="dashboard">
@@ -1879,12 +1976,14 @@ footer {
             </a>
         </div>
         <div class="user-profile">
-            <div class="user-avatar"><i class="fas fa-user"></i></div>
-            <div class="user-info">
-                <div style="font-weight: bold;" id="userName">Company User</div>
-                <div style="font-size: 12px; opacity: 0.7;" id="userRole">Administrator</div>
+            <div class="user-profile-row">
+                <div class="user-avatar"><i class="fas fa-building"></i></div>
+                <div class="user-info">
+                    <div id="userName">Company User</div>
+                    <div id="userRole">Corporate Client</div>
+                </div>
             </div>
-            <i class="fas fa-sign-out-alt" style="margin-left: auto; cursor: pointer;" onclick="logout()" title="Logout"></i>
+            <button class="sidebar-logout-btn" onclick="logout()" title="Logout" aria-label="Logout"><i class="fas fa-sign-out-alt"></i></button>
         </div>
     </div>
 
@@ -1901,7 +2000,7 @@ footer {
                         Operational Intelligence 
                         <i class="fas fa-chart-network" style="font-size: 14px; color: var(--primary-color); opacity: 0.5;"></i>
                     </h2>
-                    <p style="font-size: 12px; font-weight: 500; color: #64748b;">Enterprise Financial Health & Credit Risk Analytics</p>
+                    <p style="font-size: 12px; font-weight: 500; color: #566176;">Enterprise Financial Health & Credit Risk Analytics</p>
                     </div>
                 </div>
             </header>
@@ -1925,13 +2024,7 @@ footer {
                         REVENUE 
                         <i class="fas fa-sack-dollar"></i>
                     </div>
-                    <div class="kpi-value" id="totalRevenue">₵0.00</div>
-                    <svg class="sparkline-svg" viewBox="0 0 100 30">
-                        <path d="M0 25 L 10 20 L 20 28 L 30 15 L 40 22 L 50 10 L 60 18 L 70 5 L 80 12 L 90 2 L 100 8" />
-                    </svg>
-                    <div class="kpi-trend trend-up">
-                        <i class="fas fa-arrow-up"></i> 14.2% <span style="color:#64748b; font-weight:400; margin-left:4px;">vs last month</span>
-                    </div>
+                    <div class="kpi-value" id="totalRevenue">--</div>
                 </div>
 
                 <!-- KPI Card 2: Credit Owed -->
@@ -1940,13 +2033,7 @@ footer {
                         CREDIT EXPOSURE
                         <i class="fas fa-hand-holding-dollar"></i>
                     </div>
-                    <div class="kpi-value" id="totalCreditOwed">₵0.00</div>
-                    <svg class="sparkline-svg" viewBox="0 0 100 30" style="stroke: var(--danger-color);">
-                        <path d="M0 10 L 20 15 L 40 12 L 60 25 L 80 20 L 100 28" />
-                    </svg>
-                    <div class="kpi-trend trend-down">
-                        <i class="fas fa-arrow-down"></i> 2.1% <span style="color:#64748b; font-weight:400; margin-left:4px;">improvement</span>
-                    </div>
+                    <div class="kpi-value" id="totalCreditOwed">--</div>
                 </div>
 
                 <!-- KPI Card 3: Debtors -->
@@ -1956,7 +2043,7 @@ footer {
                         <i class="fas fa-user-tag"></i>
                     </div>
                     <div class="kpi-value" id="activeDebtors">0</div>
-                    <div style="margin-top: 15px; font-size: 11px; font-weight: 600; color: #64748b;">
+                    <div style="margin-top: 15px; font-size: 12px; font-weight: 600; color: #566176;">
                         CURRENT UTILIZATION
                         <div class="progress-container">
                             <div class="progress-fill" id="creditUsageBar" style="width: 0%"></div>
@@ -1976,7 +2063,7 @@ footer {
                     </div>
                     <div class="kpi-value" id="totalProforma">0</div>
                     <div style="margin-top: 15px; display: flex; gap: 4px; flex-wrap: wrap;">
-                        <span style="background: #f1f5f9; padding: 4px 8px; border-radius: 4px; font-size: 10px; font-weight: 700;">PAYMENTS: <span id="pendingPayments" style="color:var(--primary-color)">0</span></span>
+                        <span style="background: #f1f5f9; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 700;">PAYMENTS: <span id="pendingPayments" style="color:var(--primary-color)">0</span></span>
                     </div>
                 </div>
             </div>
@@ -1986,7 +2073,7 @@ footer {
                     <div class="section-title-v3">
                         TRANSACTION ACTIVITY LOG
                     </div>
-                    <button class="dock-btn" style="font-size: 10px; padding: 4px 10px;" onclick="document.querySelector('[data-tab=\'transactions\']').click()">
+                    <button class="dock-btn" style="font-size: 12px; padding: 4px 10px;" onclick="document.querySelector('[data-tab=\'transactions\']').click()">
                         FULL REPORT <i class="fas fa-external-link-alt"></i>
                     </button>
                 </div>
@@ -2003,7 +2090,7 @@ footer {
                         </thead>
                         <tbody id="analyticActivityBody">
                             <tr>
-                                <td colspan="5" style="text-align: center; padding: 40px; color: #94a3b8;">
+                                <td colspan="5" style="text-align: center; padding: 40px; color: #5f6470;">
                                     <i class="fas fa-spinner fa-spin"></i> Initializing data streams...
                                 </td>
                             </tr>
@@ -2039,7 +2126,7 @@ footer {
                     </div>
                     <div style="position: relative; width: 300px;">
                         <input type="text" id="proformaSearchInput" placeholder="Search by Proforma # or Client..." style="width: 100%; padding: 10px 15px 10px 40px; border: 1px solid #ddd; border-radius: 8px; outline: none; font-size: 14px; transition: border-color 0.3s;" onkeyup="filterProformaTable()">
-                        <i class="fas fa-search" style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #888;"></i>
+                        <i class="fas fa-search" style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #5f6470;"></i>
                     </div>
                 </div>
                 <div class="table-container">
@@ -2105,7 +2192,7 @@ footer {
                     </div>
                     <div style="position: relative; width: 300px;">
                         <input type="text" id="transactionsSearchInput" placeholder="Search by Description or Type..." style="width: 100%; padding: 10px 15px 10px 40px; border: 1px solid #ddd; border-radius: 8px; outline: none; font-size: 14px; transition: border-color 0.3s;" onkeyup="filterTransactionsTable()">
-                        <i class="fas fa-search" style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #888;"></i>
+                        <i class="fas fa-search" style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #5f6470;"></i>
                     </div>
                 </div>
                 <div class="table-container">
@@ -2223,11 +2310,11 @@ footer {
 
                         <div class="summary-row">
                             <span>Gross Amount</span>
-                            <span id="quickSubtotal">₵0.00</span>
+                            <span id="quickSubtotal">--</span>
                         </div>
                         <div class="summary-row" id="discountRow" style="display:none;color:var(--danger-color);">
                             <span>Discount</span>
-                            <span id="discountAmt">-₵0.00</span>
+                            <span id="discountAmt">---</span>
                         </div>
                         <!-- Detailed Tax Breakdown -->
                         <div id="quickTaxBreakdown" style="border-top: 1px solid #eee; margin-top: 5px; padding-top: 5px;"></div>
@@ -2236,7 +2323,7 @@ footer {
 
                         <div class="summary-row total">
                             <span>Total</span>
-                            <span id="quickTotal">₵0.00</span>
+                            <span id="quickTotal">--</span>
                         </div>
 
                         <div class="actions-row">
@@ -2375,7 +2462,7 @@ footer {
                         <h2 id="profileCompanyName" style="font-size: 28px; font-weight: 800; margin-bottom: 4px; letter-spacing: -0.5px;">Loading...</h2>
                         <p style="opacity: 0.85; font-size: 14px; margin-bottom: 8px;"><i class="fas fa-envelope" style="margin-right: 6px;"></i> <span id="profileEmail">—</span></p>
                         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                            <span id="profileStatusBadge" style="background: rgba(39,174,96,0.2); border: 1px solid rgba(39,174,96,0.4); color: #2ecc71; padding: 3px 12px; border-radius: 20px; font-size: 12px; font-weight: 600;">Active</span>
+                            <span id="profileStatusBadge" style="background: rgba(39,174,96,0.2); border: 1px solid rgba(39,174,96,0.4); color: #0d7441; padding: 3px 12px; border-radius: 20px; font-size: 12px; font-weight: 600;">Active</span>
                             <span style="background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); padding: 3px 12px; border-radius: 20px; font-size: 12px; font-weight: 600;"><i class="fas fa-briefcase" style="margin-right: 4px;"></i> Business Client</span>
                         </div>
                     </div>
@@ -2396,19 +2483,19 @@ footer {
                     <form id="profileContactForm">
                         <div style="display: flex; flex-direction: column; gap: 18px;">
                             <div class="form-group">
-                                <label style="font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Contact Person</label>
+                                <label style="font-size: 12px; font-weight: 700; color: #566176; text-transform: uppercase; letter-spacing: 0.5px;">Contact Person</label>
                                 <input type="text" id="profileContactPerson" placeholder="Full name of contact person">
                             </div>
                             <div class="form-group">
-                                <label style="font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Phone Number</label>
+                                <label style="font-size: 12px; font-weight: 700; color: #566176; text-transform: uppercase; letter-spacing: 0.5px;">Phone Number</label>
                                 <input type="tel" id="profilePhone" placeholder="+233-XX-XXX-XXXX">
                             </div>
                             <div class="form-group">
-                                <label style="font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Email Address</label>
+                                <label style="font-size: 12px; font-weight: 700; color: #566176; text-transform: uppercase; letter-spacing: 0.5px;">Email Address</label>
                                 <input type="email" id="profileEmailInput" placeholder="company@example.com" disabled style="background: #f8fafc; cursor: not-allowed;">
                             </div>
                             <div class="form-group">
-                                <label style="font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Business Address</label>
+                                <label style="font-size: 12px; font-weight: 700; color: #566176; text-transform: uppercase; letter-spacing: 0.5px;">Business Address</label>
                                 <textarea id="profileAddress" rows="3" style="resize: vertical;" placeholder="Street address, city, region"></textarea>
                             </div>
                         </div>
@@ -2419,27 +2506,27 @@ footer {
                 <div class="content-section">
                     <div class="section-header" style="border-bottom-color: #f0f0f0;">
                         <h3 class="section-title" style="display: flex; align-items: center; gap: 10px;">
-                            <span style="width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, #f39c12, #e67e22); display: flex; align-items: center; justify-content: center; color: white; font-size: 14px;"><i class="fas fa-id-badge"></i></span>
+                            <span style="width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, #9a5b00, #e67e22); display: flex; align-items: center; justify-content: center; color: white; font-size: 14px;"><i class="fas fa-id-badge"></i></span>
                             Business Details
                         </h3>
                     </div>
                     <form id="profileBusinessForm">
                         <div style="display: flex; flex-direction: column; gap: 18px;">
                             <div class="form-group">
-                                <label style="font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Company Name</label>
+                                <label style="font-size: 12px; font-weight: 700; color: #566176; text-transform: uppercase; letter-spacing: 0.5px;">Company Name</label>
                                 <input type="text" id="profileCompanyNameInput" placeholder="Your company name">
                             </div>
                             <div class="form-group">
-                                <label style="font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Tax ID / TIN</label>
+                                <label style="font-size: 12px; font-weight: 700; color: #566176; text-transform: uppercase; letter-spacing: 0.5px;">Tax ID / TIN</label>
                                 <input type="text" id="profileTaxId" placeholder="GH-XXXXXXXXX">
                             </div>
                             <div class="form-group">
-                                <label style="font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Registration Number</label>
+                                <label style="font-size: 12px; font-weight: 700; color: #566176; text-transform: uppercase; letter-spacing: 0.5px;">Registration Number</label>
                                 <input type="text" id="profileRegNumber" placeholder="REG-XXXX-XXX">
                             </div>
                             <div class="form-group">
-                                <label style="font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Account Status</label>
-                                <div id="profileStatusDisplay" style="padding: 12px 16px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; color: #16a34a; font-weight: 600; font-size: 14px;">
+                                <label style="font-size: 12px; font-weight: 700; color: #566176; text-transform: uppercase; letter-spacing: 0.5px;">Account Status</label>
+                                <div id="profileStatusDisplay" style="padding: 12px 16px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; color: #0d7441; font-weight: 600; font-size: 14px;">
                                     <i class="fas fa-check-circle" style="margin-right: 6px;"></i> Active
                                 </div>
                             </div>
@@ -2452,26 +2539,26 @@ footer {
             <div class="content-section" style="margin-top: 24px;">
                 <div class="section-header" style="border-bottom-color: #f0f0f0;">
                     <h3 class="section-title" style="display: flex; align-items: center; gap: 10px;">
-                        <span style="width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, #e74c3c, #c0392b); display: flex; align-items: center; justify-content: center; color: white; font-size: 14px;"><i class="fas fa-lock"></i></span>
+                        <span style="width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, #b3261e, #c0392b); display: flex; align-items: center; justify-content: center; color: white; font-size: 14px;"><i class="fas fa-lock"></i></span>
                         Security — Change Password
                     </h3>
                 </div>
                 <form id="profilePasswordForm" onsubmit="handleChangePassword(event)">
                     <div class="form-grid">
                         <div class="form-group">
-                            <label style="font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Current Password</label>
+                            <label style="font-size: 12px; font-weight: 700; color: #566176; text-transform: uppercase; letter-spacing: 0.5px;">Current Password</label>
                             <input type="password" id="profileCurrentPassword" placeholder="Enter current password" required>
                         </div>
                         <div class="form-group">
-                            <label style="font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">New Password</label>
+                            <label style="font-size: 12px; font-weight: 700; color: #566176; text-transform: uppercase; letter-spacing: 0.5px;">New Password</label>
                             <input type="password" id="profileNewPassword" placeholder="Minimum 6 characters" required minlength="6">
                         </div>
                         <div class="form-group">
-                            <label style="font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Confirm New Password</label>
+                            <label style="font-size: 12px; font-weight: 700; color: #566176; text-transform: uppercase; letter-spacing: 0.5px;">Confirm New Password</label>
                             <input type="password" id="profileConfirmPassword" placeholder="Re-enter new password" required minlength="6">
                         </div>
                     </div>
-                    <button type="submit" class="btn" style="background: linear-gradient(135deg, #e74c3c, #c0392b); color: white; margin-top: 10px;"><i class="fas fa-key"></i> Update Password</button>
+                    <button type="submit" class="btn" style="background: linear-gradient(135deg, #b3261e, #c0392b); color: white; margin-top: 10px;"><i class="fas fa-key"></i> Update Password</button>
                 </form>
             </div>
 
@@ -2513,7 +2600,7 @@ footer {
                             <input type="tel" id="settingPhone">
                         </div>
                         <div class="form-group">
-                            <label>Default Revenue Target (₵)</label>
+                            <label>Default Revenue Target</label>
                             <input type="number" id="settingRevenueTarget" placeholder="50000">
                         </div>
                     </div>
@@ -2580,7 +2667,7 @@ footer {
                         <button class="btn" style="background: #f1f5f9; color: #475569; flex: 1;" onclick="handleModalDone()">Done</button>
                         <button class="btn btn-primary" style="flex: 1;" onclick="handleModalDownload()">Download</button>
                     </div>
-                    <button class="btn" style="background: transparent; color: #64748b; font-size: 13px;" onclick="closePaymentTermsModal()">Cancel</button>
+                    <button class="btn" style="background: transparent; color: #566176; font-size: 13px;" onclick="closePaymentTermsModal()">Cancel</button>
                 </div>
             </div>
         </div>
@@ -2698,19 +2785,19 @@ footer {
                 <div class="total-section">
                     <div class="total-row">
                         <span>Subtotal:</span>
-                        <span id="proformaSubtotal">₵0.00</span>
+                        <span id="proformaSubtotal">--</span>
                     </div>
                     <div class="total-row">
                         <span>Discount:</span>
-                        <span id="proformaDiscount">-₵0.00</span>
+                        <span id="proformaDiscount">---</span>
                     </div>
                     <div class="total-row">
                         <span>Markup:</span>
-                        <span id="proformaMarkup">+₵0.00</span>
+                        <span id="proformaMarkup">+--</span>
                     </div>
                     <div class="total-row final">
                         <span>Total:</span>
-                        <span id="proformaTotal">₵0.00</span>
+                        <span id="proformaTotal">--</span>
                     </div>
                 </div>
 
@@ -2729,11 +2816,11 @@ footer {
     <div id="quickCreditModal" class="modal">
         <div class="modal-content" style="max-width: 450px;">
             <div class="modal-header">
-                <h2 style="color: #1a2a6c;"><i class="fas fa-credit-card"></i> Credit Sale Selection</h2>
+                <h2 style="color: #7a0a14;"><i class="fas fa-credit-card"></i> Credit Sale Selection</h2>
                 <button class="close-btn" onclick="closeQuickCreditModal()">&times;</button>
             </div>
             <div class="modal-body">
-                <p style="font-size: 14px; color: #64748b; margin-bottom: 15px;">Search and select a client to bill this sale to their credit account.</p>
+                <p style="font-size: 14px; color: #566176; margin-bottom: 15px;">Search and select a client to bill this sale to their credit account.</p>
                 
                 <div style="position: relative;">
                     <input type="text" id="quickCreditSearch" placeholder="Search by name or phone..." 
@@ -2745,22 +2832,22 @@ footer {
                 <div id="quickCreditResults" class="customer-search-list" style="display: none;"></div>
 
                 <div id="quickCreditStatus" class="credit-status-card">
-                    <h4 id="qcCustomerName" style="margin-bottom: 10px; color: var(--primary-color);">Customer Name</h4>
+                    <h3 id="qcCustomerName" style="margin-bottom: 10px; color: var(--primary-color);">Customer Name</h3>
                     <div class="credit-stat-row">
                         <span>Credit Limit:</span>
-                        <span id="qcLimit">₵0.00</span>
+                        <span id="qcLimit">--</span>
                     </div>
                     <div class="credit-stat-row">
                         <span>Current Debt:</span>
-                        <span id="qcDebt">₵0.00</span>
+                        <span id="qcDebt">--</span>
                     </div>
                     <div class="credit-stat-row">
                         <span>Total for this Sale:</span>
-                        <span id="qcSaleTotal" style="color: var(--primary-color);">₵0.00</span>
+                        <span id="qcSaleTotal" style="color: var(--primary-color);">--</span>
                     </div>
                     <div class="credit-stat-row">
                         <span>Remaining Balance:</span>
-                        <span id="qcRemaining">₵0.00</span>
+                        <span id="qcRemaining">--</span>
                     </div>
                 </div>
 
@@ -2771,7 +2858,7 @@ footer {
 
                 <div style="margin-top: 25px; display: flex; gap: 10px;">
                     <button class="btn" style="flex: 1; background: #f1f5f9; color: #475569;" onclick="closeQuickCreditModal()">Cancel</button>
-                    <button id="btnConfirmQuickCredit" class="btn" style="flex: 2; background: linear-gradient(135deg, #1a2a6c, #b21f1f); color: white;" disabled onclick="processQuickCreditSale()">
+                    <button id="btnConfirmQuickCredit" class="btn" style="flex: 2; background: linear-gradient(135deg, #7a0a14, #b21f1f); color: white;" disabled onclick="processQuickCreditSale()">
                         Select Client to Confirm
                     </button>
                 </div>
@@ -2833,14 +2920,14 @@ function renderTable(tabType) {
                 <td data-label="Client">${inv.client_name || (inv.notes && inv.notes.includes('Quick Document for') ? inv.notes.split('for ')[1] : 'N/A')}</td>
                 <td data-label="Issue Date">${new Date(inv.issue_date).toLocaleDateString()}</td>
                 <td data-label="Expiry Date">${new Date(inv.expiry_date).toLocaleDateString()}</td>
-                <td data-label="Amount">₵${parseFloat(inv.total_amount).toFixed(2)}</td>
+                <td data-label="Amount">${formatCurrency(inv.total_amount)}</td>
                 <td data-label="Status"><span class="status-badge status-${(inv.status || 'sent').toLowerCase()}">${inv.status || 'Sent'}</span></td>
                 <td data-label="Actions">
                     <div style="display: flex; gap: 6px; flex-wrap: wrap;">
                         <button class="btn-sm" onclick="viewProforma(${inv.id})" style="background: var(--primary-color); color: white; padding: 6px 10px;" title="View Proforma">
                             <i class="fas fa-eye"></i>
                         </button>
-                        <button class="btn-sm" onclick="sendProforma(${inv.id})" style="background: #f39c12; color: white; padding: 6px 10px;" title="Send to Customer">
+                        <button class="btn-sm" onclick="sendProforma(${inv.id})" style="background: #9a5b00; color: white; padding: 6px 10px;" title="Send to Customer">
                             <i class="fas fa-paper-plane"></i>
                         </button>
                         <button class="btn-sm" onclick="transferToQuickCart(${inv.id})" style="background: var(--success-color); color: white; padding: 6px 12px; font-weight: 600;" title="Transfer to Quick Sale Cart">
@@ -2864,7 +2951,7 @@ function renderTable(tabType) {
                 <td data-label="Date">${new Date(trx.created_at).toLocaleString()}</td>
                 <td data-label="Description">Invoice #${trx.invoice_number || 'N/A'}</td>
                 <td data-label="Type">${trx.transaction_type}</td>
-                <td data-label="Amount">₵${parseFloat(trx.amount).toFixed(2)}</td>
+                <td data-label="Amount">${formatCurrency(trx.amount)}</td>
                 <td data-label="Status"><span class="status-badge status-paid">Completed</span></td>
                 <td data-label="Actions">
                     <button onclick="viewTransaction(${JSON.stringify(trx).replace(/"/g, '&quot;')})" 
@@ -2933,32 +3020,17 @@ function changeLimit(tabType, newLimit) {
     renderTable(tabType);
 }
 
-// Authentication
+// Authentication & User Profile Populator
 function checkAuth() {
-    const token = localStorage.getItem('companyToken');
-    if (!token) {
-        window.location.href = 'login';
-        return;
-    }
-    fetch('/api/session', {
-        headers: { 'Authorization': `Bearer ${token}` }
-    })
-    .then(response => {
-        if (!response.ok) throw new Error('Unauthorized');
-        return response.json();
-    })
-    .then(data => {
-        if (data.user) {
-            currentUser = data.user;
-            document.getElementById('userName').textContent = currentUser.company_name || currentUser.name;
-        } else {
-            window.location.href = 'login';
+    const token = localStorage.getItem('companyToken') || localStorage.getItem('authToken');
+    if (!token) return;
+    try {
+        const user = JSON.parse(localStorage.getItem('companyUser') || localStorage.getItem('currentUser') || '{}');
+        if (user.company_name || user.name) {
+            const userNameEl = document.getElementById('userName');
+            if (userNameEl) userNameEl.textContent = user.company_name || user.name;
         }
-    })
-        .catch(error => {
-            console.error('Auth check error:', error);
-            window.location.href = 'login';
-        });
+    } catch(e) {}
 }
 
 // Mobile Sidebar Toggle
@@ -3057,8 +3129,8 @@ async function loadDashboard() {
         if (response.ok) {
             const data = await response.json();
             // Update Analytic KPIs (V3)
-            document.getElementById('totalRevenue').textContent = `₵${parseFloat(data.totalRevenue || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}`;
-            document.getElementById('totalCreditOwed').textContent = `₵${parseFloat(data.totalCreditOwed || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+            document.getElementById('totalRevenue').textContent = `${formatCurrency(data.totalRevenue || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+            document.getElementById('totalCreditOwed').textContent = `${formatCurrency(data.totalCreditOwed || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}`;
             document.getElementById('activeDebtors').textContent = data.activeDebtors || 0;
             document.getElementById('totalProforma').textContent = data.totalProforma || 0;
             document.getElementById('pendingPayments').textContent = data.pendingPayments || 0;
@@ -3076,22 +3148,22 @@ async function loadDashboard() {
                 if (data.recentActivity && data.recentActivity.length > 0) {
                     analyticBody.innerHTML = data.recentActivity.map(act => `
                         <tr>
-                            <td style="color: #64748b;">
+                            <td data-label="Timestamp" style="color: #566176;">
                                 ${new Date(act.date).toLocaleDateString()}
-                                <span style="font-size:10px; opacity:0.6; display:block;">${new Date(act.date).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</span>
+                                <span style="font-size:12px; opacity:0.6; display:block;">${new Date(act.date).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</span>
                             </td>
-                            <td style="font-family: 'Inter', monospace; font-size:12px; font-weight:600;">#${act.invoice_number}</td>
-                            <td><span style="font-weight:700; color:var(--primary-color);">${act.type}</span></td>
-                            <td style="font-weight:800;">₵${parseFloat(act.amount || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
-                            <td><span class="status-badge status-paid" style="font-size:10px; padding:1px 8px;">Completed</span></td>
+                            <td data-label="Reference" style="font-family: 'Jakarta', monospace; font-size:12px; font-weight:600;">#${act.invoice_number}</td>
+                            <td data-label="Type"><span style="font-weight:700; color:var(--primary-color);">${act.type}</span></td>
+                            <td data-label="Amount" style="font-weight:800;">${formatCurrency(act.amount || 0)}</td>
+                            <td data-label="Status"><span class="status-badge status-paid" style="font-size:12px; padding:1px 8px;">Completed</span></td>
                         </tr>
                     `).join('');
                 } else {
                     analyticBody.innerHTML = `
                         <tr>
-                            <td colspan="5" style="text-align: center; padding: 60px; color: #94a3b8;">
+                            <td colspan="5" style="text-align: center; padding: 60px; color: #5f6470;">
                                 <i class="fas fa-history" style="font-size: 32px; opacity: 0.2; margin-bottom: 15px; display: block;"></i>
-                                <h4 style="font-size: 14px; color: #64748b;">No recent operational data available</h4>
+                                <h4 style="font-size: 14px; color: #566176;">No recent operational data available</h4>
                             </td>
                         </tr>
                     `;
@@ -3114,9 +3186,9 @@ async function openQuickCreditModal() {
     document.getElementById('quickCreditSearch').focus();
     
     // Update the sale total in the modal
-    const totalRaw = document.getElementById('quickTotal').textContent.replace('₵', '').replace(/,/g, '');
+    const totalRaw = parseCurrency(document.getElementById('quickTotal').textContent);
     const total = parseFloat(totalRaw) || 0;
-    document.getElementById('qcSaleTotal').textContent = `₵${total.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+    document.getElementById('qcSaleTotal').textContent = `${formatCurrency(total)}`;
     
     // Reset modal state
     selectedQuickCreditCustomer = null;
@@ -3166,12 +3238,12 @@ function searchQuickCreditCustomers() {
         results.innerHTML = matches.map(c => `
             <div class="customer-search-item" onclick="selectQuickCreditCustomer(${c.id})">
                 <strong>${c.name}</strong>
-                <span>${c.phone || 'No phone'} | Limit: ₵${parseFloat(c.credit_limit).toFixed(2)}</span>
+                <span>${c.phone || 'No phone'} | Limit: ${formatCurrency(c.credit_limit)}</span>
             </div>
         `).join('');
         results.style.display = 'block';
     } else {
-        results.innerHTML = '<div style="padding: 10px; color: #64748b; font-size: 13px;">No clients found</div>';
+        results.innerHTML = '<div style="padding: 10px; color: #566176; font-size: 13px;">No clients found</div>';
         results.style.display = 'block';
     }
 }
@@ -3187,13 +3259,13 @@ function selectQuickCreditCustomer(id) {
     document.getElementById('qcCustomerName').textContent = selectedQuickCreditCustomer.name;
     const limit = parseFloat(selectedQuickCreditCustomer.credit_limit || 0);
     const debt = parseFloat(selectedQuickCreditCustomer.current_balance || 0);
-    const saleTotalRaw = document.getElementById('quickTotal').textContent.replace('₵', '').replace(/,/g, '');
+    const saleTotalRaw = parseCurrency(document.getElementById('quickTotal').textContent);
     const saleTotal = parseFloat(saleTotalRaw) || 0;
     const remaining = limit - debt - saleTotal;
     
-    document.getElementById('qcLimit').textContent = `₵${limit.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
-    document.getElementById('qcDebt').textContent = `₵${debt.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
-    document.getElementById('qcRemaining').textContent = `₵${remaining.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+    document.getElementById('qcLimit').textContent = `${formatCurrency(limit)}`;
+    document.getElementById('qcDebt').textContent = `${formatCurrency(debt)}`;
+    document.getElementById('qcRemaining').textContent = `${formatCurrency(remaining)}`;
     
     document.getElementById('quickCreditStatus').style.display = 'block';
     
@@ -3209,7 +3281,7 @@ function selectQuickCreditCustomer(id) {
     } else {
         alert.style.display = 'none';
         btn.disabled = false;
-        btn.style.background = 'linear-gradient(135deg, #1a2a6c, #b21f1f)'; // brand gradient
+        btn.style.background = 'linear-gradient(135deg, #7a0a14, #b21f1f)'; // brand gradient
         btn.textContent = "Confirm & Bill to Credit";
     }
 }
@@ -3269,11 +3341,11 @@ function addProformaItem() {
             <input type="number" name="quantity" min="0.01" step="0.01" required onchange="calculateProformaTotals()">
         </div>
         <div class="form-group">
-            <label>Unit Price (₵)</label>
+            <label>Unit Price</label>
             <input type="number" name="unitPrice" min="0" step="0.01" required onchange="calculateProformaTotals()">
         </div>
         <div class="form-group">
-            <label>Total (₵)</label>
+            <label>Total</label>
             <input type="number" name="lineTotal" readonly>
         </div>
         <button type="button" class="remove-item" onclick="removeItem(this)">&times;</button>
@@ -3309,10 +3381,10 @@ function calculateProformaTotals() {
     const discountAmount = discountType === 'percentage' ? ((subtotal + markupAmount) * discountValue / 100) : discountValue;
     const total = subtotal + markupAmount - discountAmount;
     
-    document.getElementById('proformaSubtotal').textContent = `₵${subtotal.toFixed(2)}`;
-    document.getElementById('proformaMarkup').textContent = `+₵${markupAmount.toFixed(2)}`;
-    document.getElementById('proformaDiscount').textContent = `-₵${discountAmount.toFixed(2)}`;
-    document.getElementById('proformaTotal').textContent = `₵${total.toFixed(2)}`;
+    document.getElementById('proformaSubtotal').textContent = `${formatCurrency(subtotal)}`;
+    document.getElementById('proformaMarkup').textContent = `+${formatCurrency(markupAmount)}`;
+    document.getElementById('proformaDiscount').textContent = '-' + `${formatCurrency(discountAmount)}`;
+    document.getElementById('proformaTotal').textContent = `${formatCurrency(total)}`;
 }
 
 function calculateSalesTotals() {
@@ -3336,10 +3408,10 @@ function calculateSalesTotals() {
     const discountAmount = discountType === 'percentage' ? ((subtotal + markupAmount) * discountValue / 100) : discountValue;
     const total = subtotal + markupAmount - discountAmount;
     
-    document.getElementById('salesSubtotal').textContent = `₵${subtotal.toFixed(2)}`;
-    document.getElementById('salesMarkup').textContent = `+₵${markupAmount.toFixed(2)}`;
-    document.getElementById('salesDiscount').textContent = `-₵${discountAmount.toFixed(2)}`;
-    document.getElementById('salesTotal').textContent = `₵${total.toFixed(2)}`;
+    document.getElementById('salesSubtotal').textContent = `${formatCurrency(subtotal)}`;
+    document.getElementById('salesMarkup').textContent = `+${formatCurrency(markupAmount)}`;
+    document.getElementById('salesDiscount').textContent = '-' + `${formatCurrency(discountAmount)}`;
+    document.getElementById('salesTotal').textContent = `${formatCurrency(total)}`;
 }
 
 let currentPrintDocumentId = null;
@@ -3526,7 +3598,7 @@ async function loadCompanyTransactions() {
 }
 
 async function recordPayment(id) {
-    const amount = prompt("Enter payment amount (₵):");
+    const amount = prompt("Enter payment amount:");
     if (!amount || isNaN(amount)) return;
     
     const token = localStorage.getItem('companyToken');
@@ -3586,8 +3658,7 @@ async function printDocument(data, type, terms = '..............................
 
     doc.setFont('times', 'normal');
     doc.setFontSize(9.5);
-    doc.text('H/NO. 49, Stadium Road, Amasaman | Phone: +233 24 512 2959', 14, 24); // Under the logo
-    doc.text('Location: Stadium Road, Amasaman, Ga West, Greater Accra.', 14, 28); // Under the logo
+    doc.text([systemSettings.address, systemSettings.phone && 'Phone: ' + systemSettings.phone].filter(Boolean).join(' | '), 14, 24);
 
     // Invoice details (right side)
     doc.setFontSize(10);
@@ -3774,7 +3845,7 @@ function displayProductsGrid() {
     grid.innerHTML = popularProducts.map(product => `
         <div class="product-card" onclick="addToQuickCart(${JSON.stringify(product).replace(/"/g, '&quot;')})">
             <h4>${product.name}</h4>
-            <div class="price">₵${parseFloat(product.price).toFixed(2)}</div>
+            <div class="price">${formatCurrency(product.price)}</div>
             <div class="stock">Stock: ${product.stock || 0}</div>
         </div>
     `).join('');
@@ -3845,7 +3916,7 @@ function showSuggestions(query) {
                 <div><strong>${product.name.replace(/</g, '&lt;')}</strong></div>
                 <div class="product-details">Barcode: ${product.barcode || 'N/A'} | Stock: ${product.stock || 0}</div>
             </div>
-            <div class="product-price">₵${parseFloat(product.price).toFixed(2)}</div>
+            <div class="product-price">${formatCurrency(product.price)}</div>
         </div>
     `).join('');
     
@@ -3984,8 +4055,8 @@ function updateQuickCart() {
                 </div>
                 <div class="cart-item-details">${item.barcode || 'N/A'}</div>
                 <div class="cart-item-price">
-                    ₵${item.price.toFixed(2)}
-                    ${item.discount ? `<div class="item-discount-badge">-₵${item.discount.toFixed(2)}</div>` : ''}
+                    ${formatCurrency(item.price)}
+                    ${item.discount ? `<div class="item-discount-badge">-${formatCurrency(item.discount)}</div>` : ''}
                 </div>
                 <div style="display:flex; align-items:center; justify-content: center; gap:3px;">
                     <button class="qty-btn" onclick="updateQuickQuantity(${index}, -1)">-</button>
@@ -4054,7 +4125,7 @@ function applyPromo() {
     const discount = subtotal * discountRate;
     
     document.getElementById('discountRow').style.display = 'flex';
-    document.getElementById('discountAmt').textContent = `-₵${discount.toFixed(2)}`;
+    document.getElementById('discountAmt').textContent = '-' + `${formatCurrency(discount)}`;
     
     updateQuickTotals();
 }
@@ -4071,7 +4142,7 @@ async function processQuickPayment(paymentMethod, shouldDownload = false, custom
 
     const subtotal = quickCart.reduce((sum, item) => sum + (item.finalPrice || item.price) * item.quantity, 0);
     const discountElement = document.getElementById('discountAmt');
-    const discount = discountElement ? parseFloat(discountElement.textContent.replace('₵', '').replace('-', '').replace(/,/g, '')) || 0 : 0;
+    const discount = discountElement ? parseCurrency(discountElement.textContent) : 0;
     
     // Tax-inclusive pricing: subtotal shows net amount, tax is added back
     const discountedSubtotal = subtotal - discount;
@@ -4184,7 +4255,7 @@ function removeFromQuickCart(index) {
 function updateQuickTotals() {
     const subtotal = quickCart.reduce((sum, item) => sum + (item.finalPrice || item.price) * item.quantity, 0);
     const discountElement = document.getElementById('discountAmt');
-    const discount = discountElement ? parseFloat(discountElement.textContent.replace('₵', '').replace('-', '')) || 0 : 0;
+    const discount = discountElement ? parseCurrency(discountElement.textContent) : 0;
     
     // Sum up the tax rates from the dynamic tax settings
     const totalTaxRate = activeTaxes.reduce((sum, t) => sum + parseFloat(t.rate || 0), 0);
@@ -4195,7 +4266,7 @@ function updateQuickTotals() {
     const netSubtotal = discountedSubtotal - totalTaxAmount; // Amount without tax
     const totalAmount = discountedSubtotal; // Customer pays full amount (net + tax)
     
-    document.getElementById('quickSubtotal').textContent = `₵${netSubtotal.toFixed(2)}`;
+    document.getElementById('quickSubtotal').textContent = `${formatCurrency(netSubtotal)}`;
     
     // Render detailed tax breakdown (e.g. NHIS, VAT)
     const breakdownContainer = document.getElementById('quickTaxBreakdown');
@@ -4205,13 +4276,13 @@ function updateQuickTotals() {
             return `
                 <div class="summary-row" style="font-size: 13px; color: #666; margin-bottom: 4px;">
                     <span>${tax.name} (${tax.rate}%)</span>
-                    <span>₵${amount.toFixed(2)}</span>
+                    <span>${formatCurrency(amount)}</span>
                 </div>
             `;
         }).join('');
     }
 
-    document.getElementById('quickTotal').textContent = `₵${totalAmount.toFixed(2)}`;
+    document.getElementById('quickTotal').textContent = `${formatCurrency(totalAmount)}`;
 }
 
 // Clear cart
@@ -4236,7 +4307,7 @@ async function processQuickDocument(docType, paymentMethod, shouldDownload = fal
     const customerName = document.getElementById('customerName').value.trim();
     const subtotal = quickCart.reduce((sum, item) => sum + (item.finalPrice || item.price) * item.quantity, 0);
     const discountElement = document.getElementById('discountAmt');
-    const discount = discountElement ? parseFloat(discountElement.textContent.replace('₵', '').replace('-', '')) || 0 : 0;
+    const discount = discountElement ? parseCurrency(discountElement.textContent) : 0;
     
     const totalTaxRate = activeTaxes.reduce((sum, t) => sum + parseFloat(t.rate || 0), 0);
     const discountedSubtotal = subtotal - discount;
@@ -4405,21 +4476,24 @@ window.addEventListener('keydown', function(e) {
 
 // Logout function
 async function logout() {
+    if (window.authGuard && typeof window.authGuard.logout === 'function') {
+        return window.authGuard.logout();
+    }
     try {
-        const response = await fetch('/api/company/logout', {
-            method: 'POST'
-        });
-        
-        if (response.ok) {
-            // Clear session and redirect to login
-            localStorage.clear();
-            window.location.href = 'login';
+        await fetch('/api/company/logout', { method: 'POST' }).catch(() => {});
+        const token = localStorage.getItem('authToken');
+        if (token) {
+            await fetch('/api/logout', {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${token}` }
+            }).catch(() => {});
         }
     } catch (error) {
         console.error('Logout error:', error);
-        // Even if error, redirect to login
+    } finally {
         localStorage.clear();
-        window.location.href = 'login';
+        sessionStorage.clear();
+        window.location.replace('/login?logout=true');
     }
 }
 
@@ -4580,9 +4654,9 @@ async function generateCompanyTaxReport() {
             tbody.innerHTML = data.map(row => `
                 <tr>
                     <td data-label="Period">${row.period}</td>
-                    <td data-label="Gross Sales" style="text-align:right;">₵${parseFloat(row.gross_sales).toLocaleString()}</td>
-                    <td data-label="Net Sales" style="text-align:right;">₵${parseFloat(row.net_sales).toLocaleString()}</td>
-                    <td data-label="Total Tax" style="text-align:right; font-weight:bold; color:var(--primary-color);">₵${parseFloat(row.total_tax).toLocaleString()}</td>
+                    <td data-label="Gross Sales" style="text-align:right;">${formatCurrency(row.gross_sales)}</td>
+                    <td data-label="Net Sales" style="text-align:right;">${formatCurrency(row.net_sales)}</td>
+                    <td data-label="Total Tax" style="text-align:right; font-weight:bold; color:var(--primary-color);">${formatCurrency(row.total_tax)}</td>
                 </tr>
             `).join('');
         }
@@ -4825,7 +4899,7 @@ function viewTransaction(trx) {
             </div>
             <div style="display: flex; justify-content: space-between; margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom: 10px;">
                 <span style="color: #666;">Amount:</span>
-                <span style="font-weight: 700; font-size: 18px; color: var(--primary-color);">₵${amount}</span>
+                <span style="font-weight: 700; font-size: 18px; color: var(--primary-color);">${formatCurrency(amount)}</span>
             </div>
             <div style="display: flex; justify-content: space-between; margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom: 10px;">
                 <span style="color: #666;">Status:</span>
@@ -4881,10 +4955,10 @@ function filterTransactionsTable() {
 <!-- ================== GLOBAL UX FIXES ================== -->
 <style>
 #custom-toast-container { position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
-.custom-toast { background: #1a2a6c; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Montserrat', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
+.custom-toast { background: #202223; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Jakarta', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
 .custom-toast.show { opacity: 1; transform: translateY(0); }
-.custom-toast.error { background: #e74c3c; border-left: 4px solid #c0392b; }
-.custom-toast.success { background: #27ae60; border-left: 4px solid #2ecc71; }
+.custom-toast.error { background: #b3261e; }
+.custom-toast.success { background: #0d7441; }
 </style>
 <script>
 (function() {
@@ -4925,17 +4999,7 @@ function filterTransactionsTable() {
             });
         });
     }
-    const tableObserver = new MutationObserver((mutations) => {
-        let shouldUpdate = false;
-        for (const m of mutations) {
-            if (m.addedNodes.length > 0) {
-                shouldUpdate = true;
-                break;
-            }
-        }
-        if (shouldUpdate) applyTableDataLabels();
-    });
-    tableObserver.observe(document.body, { childList: true, subtree: true });
+    /* Optimized: Global MutationObserver removed to prevent DOM thrashing */
     
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', applyTableDataLabels);

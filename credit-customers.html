@@ -1,27 +1,29 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script src="auth-guard.js"></script>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Novelty The Sparrow | Credit Clients</title>
     <link rel="icon" type="image/png" href="logo.png">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js" crossorigin="anonymous"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer crossorigin="anonymous"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js" defer crossorigin="anonymous"></script>
     <style>
-        :root { --primary-color: #1a2a6c; --secondary-color: #b21f1f; --accent-color: #fdbb2d; --text-color: #333; --gray-light: #f5f7fa; --sidebar-width: 260px; }
-        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+        :root { --primary-color: #7a0a14; --secondary-color: #5e0003; --accent-color: #7a0a14; --text-color: #202223; --text-secondary: #6d7175; --border-color: #e1e3e5; --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.05); --gray-light: #f6f6f7; --sidebar-width: 260px; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Jakarta', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
         body { background: var(--gray-light); display: flex; flex-direction: column; min-height: 100vh; }
         
         /* Sidebar */
         .sidebar { width: var(--sidebar-width); background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)); color: white; display: flex; flex-direction: column; position: fixed; height: 100vh; height: 100dvh; overflow-y: auto; z-index: 100; }
-        .brand { padding: 15px; font-size: 24px; font-weight: 700; letter-spacing: 1px; border-bottom: 1px solid rgba(255,255,255,0.1); font-family: 'Montserrat', sans-serif; display: flex; align-items: center; gap: 10px; }
+        .brand { padding: 15px; font-size: 24px; font-weight: 700; letter-spacing: 1px; border-bottom: 1px solid rgba(255,255,255,0.1); font-family: 'Jakarta', sans-serif; display: flex; align-items: center; gap: 10px; }
         .nav-links { flex: 1; padding-top: 5px; }
         .nav-item { display: flex; align-items: center; padding: 8px 25px; color: rgba(255,255,255,0.7); text-decoration: none; transition: 0.3s; }
-        .nav-item:hover, .nav-item.active { background: rgba(255,255,255,0.1); color: white; border-left: 4px solid var(--accent-color); }
+        .nav-item:hover, .nav-item.active { background: rgba(255,255,255,0.1); color: white; }
         .nav-item i { margin-right: 15px; width: 20px; text-align: center; }
         .nav-section { padding: 8px 25px 3px; font-size: 11px; font-weight: 600; color: rgba(255,255,255,0.5); letter-spacing: 1px; text-transform: uppercase; }
-        .user-profile { padding: 12px 20px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; }
+        .user-profile { padding: 12px 20px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 10px; }
         .user-avatar { width: 40px; height: 40px; background: var(--secondary-color); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-right: 10px; }
         
         /* Main Content */
@@ -30,8 +32,8 @@
         .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
         .page-header h2 { font-size: 24px; color: var(--primary-color); font-weight: 700; }
         
-        .btn-add { background: var(--primary-color); color: white; padding: 12px 24px; border-radius: 10px; text-decoration: none; border: none; cursor: pointer; display: flex; align-items: center; gap: 10px; font-weight: 600; transition: 0.2s; box-shadow: 0 4px 12px rgba(26, 42, 108, 0.2); }
-        .btn-add:hover { transform: translateY(-2px); box-shadow: 0 6px 15px rgba(26, 42, 108, 0.3); }
+        .btn-add { background: var(--primary-color); color: white; padding: 12px 24px; border-radius: 10px; text-decoration: none; border: none; cursor: pointer; display: flex; align-items: center; gap: 10px; font-weight: 600; transition: 0.2s; box-shadow: 0 4px 12px rgba(20, 22, 27, 0.2); }
+        .btn-add:hover { transform: translateY(-2px); box-shadow: 0 6px 15px rgba(20, 22, 27, 0.3); }
 
         /* Enhanced Cards */
         .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
@@ -39,33 +41,33 @@
         /* Search Bar */
         .search-container { background: white; padding: 15px; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.04); display: flex; gap: 15px; align-items: center; margin-bottom: 25px; }
         .search-input { border: 1px solid #eef2f6; background: #f8fafc; padding: 12px 20px; border-radius: 10px; width: 100%; transition: 0.3s; outline: none; font-size: 14px; }
-        .search-input:focus { background: white; border-color: var(--primary-color); box-shadow: 0 0 0 4px rgba(26, 42, 108, 0.1); }
+        .search-input:focus { background: white; border-color: var(--primary-color); box-shadow: 0 0 0 4px rgba(20, 22, 27, 0.1); }
         .filter-select { padding: 12px 20px; border: 1px solid #eef2f6; background: #f8fafc; border-radius: 10px; outline: none; cursor: pointer; font-size: 14px; color: #475569; font-weight: 500; }
 
         /* Modern Table */
         table { width: 100%; border-collapse: separate; border-spacing: 0; }
-        th { background: #f8fafc; color: #64748b; font-weight: 600; text-transform: uppercase; font-size: 12px; letter-spacing: 0.5px; padding: 16px 24px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+        th { background: #f8fafc; color: #566176; font-weight: 600; text-transform: uppercase; font-size: 12px; letter-spacing: 0.5px; padding: 16px 24px; border-bottom: 1px solid #e2e8f0; text-align: left; }
         td { border-bottom: 1px solid #f1f5f9; padding: 16px 24px; color: #334155; font-size: 14px; vertical-align: middle; }
         tr:last-child td { border-bottom: none; }
         tr:hover td { background: #f8fafc; }
         
-        .balance-positive { color: #dc2626; font-weight: 700; background: #fef2f2; padding: 4px 10px; border-radius: 6px; display: inline-block; }
-        .balance-zero { color: #16a34a; font-weight: 700; background: #f0fdf4; padding: 4px 10px; border-radius: 6px; display: inline-block; }
+        .balance-positive { color: #b3261e; font-weight: 700; background: #fef2f2; padding: 4px 10px; border-radius: 6px; display: inline-block; }
+        .balance-zero { color: #0d7441; font-weight: 700; background: #f0fdf4; padding: 4px 10px; border-radius: 6px; display: inline-block; }
         
         .status-badge { padding: 4px 10px; border-radius: 6px; font-weight: 600; font-size: 12px; display: inline-block; }
-        .status-active { background: #f0fdf4; color: #16a34a; }
-        .status-pending { background: #fff7ed; color: #ea580c; }
+        .status-active { background: #f0fdf4; color: #0d7441; }
+        .status-pending { background: #fff7ed; color: #b23c07; }
         
         /* Action Buttons */
         .btn-icon { width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; border: none; cursor: pointer; transition: 0.2s; margin-right: 5px; font-size: 14px; }
         .btn-icon:hover { transform: translateY(-2px); }
-        .btn-pay { background: #e0f2fe; color: #0284c7; }
-        .btn-pay:hover { background: #0284c7; color: white; }
-        .btn-limit { background: #f0fdf4; color: #16a34a; }
-        .btn-limit:hover { background: #16a34a; color: white; }
-        .btn-stmt { background: #fff7ed; color: #ea580c; }
-        .btn-stmt:hover { background: #ea580c; color: white; }
-        .btn-del { background: #fef2f2; color: #dc2626; }
+        .btn-pay { background: #e0f2fe; color: #075985; }
+        .btn-pay:hover { background: #075985; color: white; }
+        .btn-limit { background: #f0fdf4; color: #0d7441; }
+        .btn-limit:hover { background: #0d7441; color: white; }
+        .btn-stmt { background: #fff7ed; color: #b23c07; }
+        .btn-stmt:hover { background: #b23c07; color: white; }
+        .btn-del { background: #fef2f2; color: #b3261e; }
         .btn-del:hover { background: #dc2626; color: white; }
 
         /* Menu Grid */
@@ -75,11 +77,11 @@
             text-align: center; cursor: pointer; transition: all 0.3s ease; border: 1px solid transparent;
             display: flex; flex-direction: column; align-items: center; justify-content: center;
         }
-        .menu-card:hover { transform: translateY(-5px); box-shadow: 0 15px 30px rgba(0,0,0,0.1); border-color: rgba(26, 42, 108, 0.1); }
+        .menu-card:hover { transform: translateY(-5px); box-shadow: 0 15px 30px rgba(0,0,0,0.1); border-color: rgba(20, 22, 27, 0.1); }
         .menu-card i { font-size: 40px; color: var(--primary-color); margin-bottom: 20px; transition: 0.3s; }
         .menu-card:hover i { transform: scale(1.1); color: var(--secondary-color); }
         .menu-card h3 { font-size: 18px; font-weight: 600; margin-bottom: 10px; color: #333; }
-        .menu-card p { font-size: 13px; color: #777; line-height: 1.5; }
+        .menu-card p { font-size: 13px; color: #5f6470; line-height: 1.5; }
         
         /* Modals */
         .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); align-items: center; justify-content: center; z-index: 1000; backdrop-filter: blur(4px); }
@@ -89,15 +91,15 @@
         .form-group { margin-bottom: 20px; }
         .form-group label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: #475569; }
         .form-group input { width: 100%; padding: 12px 15px; border: 1px solid #e2e8f0; border-radius: 10px; outline: none; transition: 0.2s; font-size: 15px; }
-        .form-group input:focus { border-color: var(--primary-color); box-shadow: 0 0 0 3px rgba(26, 42, 108, 0.1); }
+        .form-group input:focus { border-color: var(--primary-color); box-shadow: 0 0 0 3px rgba(20, 22, 27, 0.1); }
         .modal-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 30px; }
         .btn-cancel { background: #f1f5f9; color: #475569; border: none; padding: 12px 24px; border-radius: 10px; cursor: pointer; font-weight: 600; transition: 0.2s; }
         .btn-cancel:hover { background: #e2e8f0; }
-        .btn-save { background: var(--primary-color); color: white; border: none; padding: 12px 24px; border-radius: 10px; cursor: pointer; font-weight: 600; transition: 0.2s; box-shadow: 0 4px 12px rgba(26, 42, 108, 0.2); }
-        .btn-save:hover { transform: translateY(-2px); box-shadow: 0 6px 15px rgba(26, 42, 108, 0.3); }
+        .btn-save { background: var(--primary-color); color: white; border: none; padding: 12px 24px; border-radius: 10px; cursor: pointer; font-weight: 600; transition: 0.2s; box-shadow: 0 4px 12px rgba(20, 22, 27, 0.2); }
+        .btn-save:hover { transform: translateY(-2px); box-shadow: 0 6px 15px rgba(20, 22, 27, 0.3); }
 
         /* Notification Toast */
-        .notification { position: fixed; top: 30px; left: 50%; transform: translateX(-50%) translateY(-20px); background-color: #1e293b; color: white; padding: 12px 30px; border-radius: 50px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); z-index: 2000; opacity: 0; transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55); pointer-events: none; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+        .notification { position: fixed; top: 30px; left: 50%; transform: translateX(-50%) translateY(-20px); background-color: #1e293b; color: white; padding: 12px 30px; border-radius: 50px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); z-index: 2000; opacity: 0; transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1); pointer-events: none; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
         .notification.show { opacity: 1; transform: translateX(-50%) translateY(0); }
         .notification.success { background-color: #10b981; }
         .notification.error { background-color: #ef4444; }
@@ -107,8 +109,8 @@
         @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
         @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
-        .back-link { display: inline-flex; align-items: center; gap: 8px; color: #64748b; background: white; padding: 10px 20px; border-radius: 50px; text-decoration: none; font-size: 14px; font-weight: 600; margin-bottom: 25px; cursor: pointer; transition: all 0.2s; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
-        .back-link:hover { color: var(--primary-color); transform: translateX(-5px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .back-link { display: inline-flex; align-items: center; gap: 8px; color: #566176; background: white; padding: 10px 20px; border-radius: 50px; text-decoration: none; font-size: 14px; font-weight: 600; margin-bottom: 20px; cursor: pointer; transition: all 0.2s ease; box-shadow: 0 2px 10px rgba(0,0,0,0.05); border: none; }
+        .back-link:hover { color: var(--primary-color, #7a0a14); transform: translateX(-5px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
 
         footer { margin-left: var(--sidebar-width); padding: 15px; text-align: center; color: white; font-size: 12px; background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)); }
 
@@ -165,7 +167,7 @@
                 content: attr(data-label);
                 font-weight: 600;
                 font-size: 11px;
-                color: #888;
+                color: #5f6470;
                 text-transform: uppercase;
                 letter-spacing: 0.5px;
                 flex-shrink: 0;
@@ -173,7 +175,16 @@
                 margin-right: 10px;
             }
         }
-    </style>
+    .user-profile-row { display: flex; align-items: center; gap: 10px; }
+        
+        .sidebar-logout-btn { margin-left: auto; flex-shrink: 0; background: none; border: none; color: rgba(255,255,255,0.65); cursor: pointer; padding: 7px; border-radius: 6px; font-size: 16px; line-height: 1; transition: color 0.2s ease, background 0.2s ease; } .sidebar-logout-btn:hover { color: white; background: rgba(220,53,69,0.6); }
+        </style>
+    <script src="currency.js"></script>
+    <script src="telemetry-guard.js"></script>
+    <script src="instant-nav.js"></script>
+    <link rel="stylesheet" href="sidebar.css">
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="brand.css">
 </head>
 <body>
     <button class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
@@ -181,7 +192,7 @@
 
     <div class="sidebar">
         <div class="brand" style="display: flex; flex-direction: column; align-items: center;">
-            <img src="logo.png" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;">
+            <img src="logo-mark.png" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;">
             
         </div>
         <div class="nav-links">
@@ -198,12 +209,14 @@
             <a href="settings" class="nav-item"><i class="fas fa-cog"></i> Settings</a>
         </div>
         <div class="user-profile">
-            <div class="user-avatar"><i class="fas fa-user"></i></div>
+            <div class="user-profile-row">
+                <div class="user-avatar"><i class="fas fa-user"></i></div>
             <div class="user-info">
                 <div style="font-weight: bold;" id="userName">...</div>
                 <div style="font-size: 12px; opacity: 0.7;" id="userRole">...</div>
             </div>
-            <i class="fas fa-sign-out-alt" style="margin-left: auto; cursor: pointer;" onclick="logout()" title="Logout"></i>
+            </div>
+            <button class="sidebar-logout-btn" onclick="logout()" title="Logout" aria-label="Logout"><i class="fas fa-sign-out-alt"></i></button>
         </div>
     </div>
 
@@ -238,7 +251,7 @@
         </div>
 
         <div class="search-container">
-            <i class="fas fa-search" style="color: #94a3b8;"></i>
+            <i class="fas fa-search" style="color: #5f6470;"></i>
             <input type="text" id="clientSearch" class="search-input" placeholder="Search by name, phone or email..." onkeyup="filterCustomers()">
             <select id="clientFilter" class="filter-select" onchange="filterCustomers()">
                 <option value="all">All Clients</option>
@@ -261,7 +274,7 @@
                     </tr>
                 </thead>
                 <tbody id="customerTable">
-                    <tr><td colspan="6" style="text-align:center; padding:40px; color: #64748b;">Loading client data...</td></tr>
+                    <tr><td colspan="6" style="text-align:center; padding:40px; color: #566176;">Loading client data...</td></tr>
                 </tbody>
             </table>
             <div class="pagination-controls" style="display: flex; justify-content: flex-end; padding: 15px; gap: 10px; align-items: center; border-top: 1px solid #eee;">
@@ -290,9 +303,9 @@
                 </p>
                 
                 <div id="activeCodeContainer" style="margin-bottom: 30px; display: none; background: #f8f9fa; padding: 20px; border-radius: 12px; border: 1px dashed #ccc;">
-                    <div style="font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px;">Active Code</div>
+                    <div style="font-size: 12px; color: #5f6470; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px;">Active Code</div>
                     <div id="displayAuthCode" style="font-size: 48px; font-weight: 700; color: var(--primary-color); letter-spacing: 8px; font-family: monospace;">------</div>
-                    <div id="displayAuthExpiry" style="font-size: 13px; color: #c62828; margin-top: 10px; font-weight: 500;"></div>
+                    <div id="displayAuthExpiry" style="font-size: 13px; color: #7a0a14; margin-top: 10px; font-weight: 500;"></div>
                 </div>
 
                 <button onclick="generateAuthCode()" class="btn-save" style="width: 100%; padding: 15px; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 10px;">
@@ -310,7 +323,7 @@
                 <div class="form-group"><label>Name</label><input id="cName" required></div>
                 <div class="form-group"><label>Phone</label><input id="cPhone" required></div>
                 <div class="form-group"><label>Email (Required for Alerts)</label><input id="cEmail" type="email" required></div>
-                <div class="form-group"><label>Credit Limit (₵)</label><input id="cLimit" type="number" step="0.01" required></div>
+                <div class="form-group"><label>Credit Limit</label><input id="cLimit" type="number" step="0.01" required></div>
                 <div class="modal-actions">
                     <button type="button" class="btn-cancel" onclick="closeModal('addModal')">Cancel</button>
                     <button type="submit" class="btn-save">Save</button>
@@ -326,7 +339,7 @@
             <p id="payCustomerName" style="margin-bottom:15px; color:#666;"></p>
             <form onsubmit="processPayment(event)">
                 <input type="hidden" id="payCustomerId">
-                <div class="form-group"><label>Amount (₵)</label><input id="payAmount" type="number" step="0.01" required></div>
+                <div class="form-group"><label>Amount</label><input id="payAmount" type="number" step="0.01" required></div>
                 <div style="margin-bottom: 15px; font-size: 12px; color: #666;"><i class="fas fa-envelope"></i> Receipt will be emailed to customer.</div>
                 <div class="modal-actions">
                     <button type="button" class="btn-cancel" onclick="closeModal('payModal')">Cancel</button>
@@ -347,7 +360,7 @@
                     <label>Current Limit: <span id="currentLimitDisplay" style="font-weight:bold; color:var(--primary-color);"></span></label>
                 </div>
                 <div class="form-group">
-                    <label>New Credit Limit (₵)</label>
+                    <label>New Credit Limit</label>
                     <input id="newLimit" type="number" step="0.01" required>
                 </div>
                 <div class="modal-actions">
@@ -372,7 +385,7 @@
             
             <div class="modal-actions">
                 <button type="button" class="btn-cancel" onclick="closeModal('statementModal')">Cancel</button>
-                <button type="button" class="btn-save" onclick="emailStatement()" style="background:#0284c7;">
+                <button type="button" class="btn-save" onclick="emailStatement()" style="background:#075985;">
                     <i class="fas fa-envelope"></i> Email Report
                 </button>
             </div>
@@ -382,12 +395,12 @@
     <!-- Delete Confirmation Modal -->
     <div id="deleteConfirmModal" class="modal">
         <div class="modal-content" style="text-align: center;">
-            <div style="font-size: 48px; color: #c62828; margin-bottom: 15px;"><i class="fas fa-exclamation-circle"></i></div>
+            <div style="font-size: 48px; color: #7a0a14; margin-bottom: 15px;"><i class="fas fa-exclamation-circle"></i></div>
             <h3>Confirm Deletion</h3>
             <p style="color: #666; margin-bottom: 25px;">Are you sure you want to delete this client?</p>
             <div class="modal-actions" style="justify-content: center;">
                 <button type="button" class="btn-cancel" onclick="closeDeleteConfirmModal()">Cancel</button>
-                <button type="button" class="btn-save" onclick="confirmDeleteCustomer()" style="background: #c62828;">Delete</button>
+                <button type="button" class="btn-save" onclick="confirmDeleteCustomer()" style="background: #7a0a14;">Delete</button>
             </div>
         </div>
     </div>
@@ -405,9 +418,9 @@
                  <div class="customer-detail-row" style="margin-bottom: 10px;"><span>Phone:</span> <span id="viewClientPhone" style="font-weight: 500;">-</span></div>
                  <div class="customer-detail-row"><span>Email:</span> <span id="viewClientEmail" style="font-weight: 500;">-</span></div>
                  <hr style="border:none; border-top: 1px dashed #e2e8f0; margin: 15px 0;">
-                 <div class="customer-detail-row"><span>Credit Limit:</span> <span id="viewClientLimit" style="font-weight: 600; color: #475569;">₵0.00</span></div>
-                 <div class="customer-detail-row"><span>Current Debt:</span> <span id="viewClientDebt" style="font-weight: 600; color: #dc2626;">₵0.00</span></div>
-                 <div class="customer-detail-row" style="font-weight: bold; margin-top: 10px; padding-top: 10px; border-top: 1px solid #e2e8f0;"><span>Available Credit:</span> <span id="viewClientAvailable" style="color: #16a34a;">₵0.00</span></div>
+                 <div class="customer-detail-row"><span>Credit Limit:</span> <span id="viewClientLimit" style="font-weight: 600; color: #475569;">--</span></div>
+                 <div class="customer-detail-row"><span>Current Debt:</span> <span id="viewClientDebt" style="font-weight: 600; color: #b3261e;">--</span></div>
+                 <div class="customer-detail-row" style="font-weight: bold; margin-top: 10px; padding-top: 10px; border-top: 1px solid #e2e8f0;"><span>Available Credit:</span> <span id="viewClientAvailable" style="color: #0d7441;">--</span></div>
             </div>
 
             <!-- Action Buttons -->
@@ -553,13 +566,13 @@
                         <td data-label="Client">
                             <div style="text-align:right;">
                                 <div style="font-weight: 600; color: #1e293b; font-size: 15px;">${c.name}</div>
-                                <div style="font-size: 12px; color: #94a3b8; margin-top: 2px;">${c.email || 'No email linked'}</div>
+                                <div style="font-size: 12px; color: #5f6470; margin-top: 2px;">${c.email || 'No email linked'}</div>
                             </div>
                         </td>
                         <td data-label="Contact" style="font-family: 'Courier New', monospace; letter-spacing: -0.5px;">${c.phone || '-'}</td>
-                        <td data-label="Credit Limit"><span style="background: #f1f5f9; padding: 4px 8px; border-radius: 6px; font-weight: 600; color: #475569;">₵${limit.toFixed(2)}</span></td>
-                        <td data-label="Current Debt"><span class="${balanceClass}">₵${balance.toFixed(2)}</span></td>
-                        <td data-label="Available"><span style="color: #059669; font-weight: 700;">₵${available.toFixed(2)}</span></td>
+                        <td data-label="Credit Limit"><span style="background: #f1f5f9; padding: 4px 8px; border-radius: 6px; font-weight: 600; color: #475569;">${formatCurrency(limit)}</span></td>
+                        <td data-label="Current Debt"><span class="${balanceClass}">${formatCurrency(balance)}</span></td>
+                        <td data-label="Available"><span style="color: #059669; font-weight: 700;">${formatCurrency(available)}</span></td>
                         <td data-label="Status"><span class="status-badge ${statusClass}">${status}</span></td>
                         <td data-label="Actions">
                             <button onclick="openViewModal(${c.id})" class="btn-icon" style="background: #f1f5f9; color: #475569; width: auto; padding: 0 15px; font-weight: 600; font-size: 13px; height: 36px;">
@@ -609,9 +622,9 @@
             document.getElementById('viewClientName').textContent = customer.name;
             document.getElementById('viewClientPhone').textContent = customer.phone || 'N/A';
             document.getElementById('viewClientEmail').textContent = customer.email || 'N/A';
-            document.getElementById('viewClientLimit').textContent = `₵${limit.toFixed(2)}`;
-            document.getElementById('viewClientDebt').textContent = `₵${balance.toFixed(2)}`;
-            document.getElementById('viewClientAvailable').textContent = `₵${available.toFixed(2)}`;
+            document.getElementById('viewClientLimit').textContent = formatCurrency(limit);
+            document.getElementById('viewClientDebt').textContent = formatCurrency(balance);
+            document.getElementById('viewClientAvailable').textContent = formatCurrency(available);
 
             // Wire up buttons
             const payBtn = document.getElementById('viewBtnPay');
@@ -696,7 +709,7 @@
         function openLimitModal(id, name, currentLimit) {
             document.getElementById('limitCustomerId').value = id;
             document.getElementById('limitCustomerName').textContent = `Client: ${name}`;
-            document.getElementById('currentLimitDisplay').textContent = `₵${parseFloat(currentLimit).toFixed(2)}`;
+            document.getElementById('currentLimitDisplay').textContent = formatCurrency(currentLimit);
             document.getElementById('newLimit').value = currentLimit;
             document.getElementById('increaseLimitModal').classList.add('active');
         }
@@ -979,7 +992,7 @@
                     codeEl.style.opacity = "0.5";
                 } else {
                     expiryEl.textContent = `Expires: ${expDate.toLocaleString()}`;
-                    expiryEl.style.color = "#c62828";
+                    expiryEl.style.color = "#7a0a14";
                     codeEl.style.textDecoration = "none";
                     codeEl.style.opacity = "1";
                 }
@@ -990,19 +1003,31 @@
         }
 
         async function logout() {
-            const token = localStorage.getItem('authToken');
-            await fetch('/api/logout', { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } });
-            window.location.href = '/login';
+            if (window.authGuard && typeof window.authGuard.logout === 'function') {
+                return window.authGuard.logout();
+            }
+            try {
+                const token = localStorage.getItem('authToken');
+                if (token) {
+                    await fetch('/api/logout', { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } }).catch(() => {});
+                }
+            } catch(e) {
+                console.error(e);
+            } finally {
+                localStorage.clear();
+                sessionStorage.clear();
+                window.location.replace('/login?logout=true');
+            }
         }
     </script>
 
 <!-- ================== GLOBAL UX FIXES ================== -->
 <style>
 #custom-toast-container { position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
-.custom-toast { background: #1a2a6c; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Montserrat', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
+.custom-toast { background: #7a0a14; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Jakarta', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
 .custom-toast.show { opacity: 1; transform: translateY(0); }
-.custom-toast.error { background: #e74c3c; border-left: 4px solid #c0392b; }
-.custom-toast.success { background: #27ae60; border-left: 4px solid #2ecc71; }
+.custom-toast.error { background: #b3261e; }
+.custom-toast.success { background: #0d7441; }
 </style>
 <script>
 (function() {
@@ -1043,17 +1068,7 @@
             });
         });
     }
-    const tableObserver = new MutationObserver((mutations) => {
-        let shouldUpdate = false;
-        for (const m of mutations) {
-            if (m.addedNodes.length > 0) {
-                shouldUpdate = true;
-                break;
-            }
-        }
-        if (shouldUpdate) applyTableDataLabels();
-    });
-    tableObserver.observe(document.body, { childList: true, subtree: true });
+    /* Optimized: Global MutationObserver removed to prevent DOM thrashing */
     
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', applyTableDataLabels);

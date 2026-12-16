@@ -1,0 +1,73 @@
+/**
+ * One place that says who may call what. Applied to every signed-in request.
+ * Keys are "METHOD /route/pattern" exactly as registered in server.js.
+ *
+ * - Writes are DENIED unless listed here. Add new write routes to this table.
+ * - Company (B2B) logins may call only /api/company/* and the few routes below.
+ * - Reads by staff are left to each route's own checks.
+ */
+const ADMINS = ['admin', 'ceo'];
+const MANAGERS = [...ADMINS, 'manager', 'store_manager'];
+const STAFF = [...MANAGERS, 'cashier', 'teller'];
+const COMPANY = ['company', 'business_client'];
+const ANYONE = [...STAFF, ...COMPANY];
+
+const WRITES = {};
+const allow = (roles, ...routes) => routes.forEach(r => { WRITES[r] = roles; });
+
+allow(ANYONE, 'POST /api/auth/revoke');
+
+// Till work
+allow(STAFF,
+    'POST /api/transactions', 'PUT /transactions/:id/finalize', 'POST /pay/momo',
+    'POST /api/shifts/open', 'POST /api/shifts/close', 'POST /api/verify-auth-code',
+    'POST /api/audit/log', 'POST /api/update-password');
+
+// Catalogue, stock, purchasing, promotions, customer credit
+allow(MANAGERS,
+    'POST /api/users', 'PUT /api/users/:id', 'DELETE /api/users/:id', 'POST /api/users/:id/reset-password',
+    'POST /api/products', 'POST /api/products/bulk', 'PUT /api/products/:id', 'PUT /api/products/:identifier',
+    'DELETE /products/:barcode', 'DELETE /api/products/:barcode',
+    'POST /api/categories', 'DELETE /api/categories/:id',
+    'POST /api/suppliers', 'PUT /api/suppliers/:id', 'DELETE /api/suppliers/:id',
+    'POST /api/promotions', 'DELETE /api/promotions/:code',
+    'POST /api/purchase-orders', 'POST /api/purchase-orders/:id/receive',
+    'POST /api/transfers', 'POST /api/transfers/:id/receive', 'POST /api/transfers/:id/confirm',
+    'POST /api/stock-take', 'POST /api/stock-takes', 'POST /api/stock-takes/:id/items',
+    'POST /api/stock-takes/:id/approve', 'POST /api/stock-adjustments', 'POST /api/batches',
+    'POST /api/reorder/check', 'POST /api/pos/sale/:barcode',
+    'POST /api/customers', 'PUT /api/customers/:id', 'DELETE /api/customers/:id',
+    'POST /api/customers/:id/payment', 'POST /api/customers/:id/email-statement',
+    'POST /api/settings', 'POST /api/settings/auth-code');
+
+// Business configuration and approvals
+allow(ADMINS,
+    'DELETE /api/settings/vat',
+    'POST /api/branches', 'PUT /api/branches/:id', 'DELETE /api/branches/:id', 'PATCH /api/branches/:id/set-main',
+    'POST /api/taxes', 'PUT /api/taxes/:id', 'DELETE /api/taxes/:id',
+    'POST /api/ceo/target',
+    'POST /api/ceo/approvals/credit-customers/:id/approve',
+    'POST /api/ceo/approvals/credit-customers/:id/reject');
+
+// What the company portal reads outside /api/company/
+const COMPANY_READS = ['/api/session', '/api/customers', '/api/products/full', '/api/settings'];
+
+// Fields that record who did something: always the signed-in user, never the browser's claim
+const ACTOR_FIELDS = ['user_id', 'approver_id', 'approved_by', 'created_by'];
+
+const isAllowed = (role, method, route) => {
+    const verb = method === 'HEAD' ? 'GET' : method;
+    if (route.startsWith('/api/company/')) return COMPANY.includes(role);
+    if (verb === 'GET') {
+        if (COMPANY.includes(role)) return COMPANY_READS.includes(route);
+        return STAFF.includes(role);
+    }
+    return (WRITES[`${verb} ${route}`] || []).includes(role);
+};
+
+const stampActor = (body, userId) => {
+    if (!body || typeof body !== 'object') return;
+    for (const field of ACTOR_FIELDS) body[field] = userId;
+};
+
+module.exports = { isAllowed, stampActor, WRITES, STAFF, MANAGERS, ADMINS };

@@ -29,11 +29,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     // 2. Check Authentication Token
-    const token = localStorage.getItem('authToken');
+    const token = localStorage.getItem('authToken') || localStorage.getItem('companyToken');
+    const isPublicPage = ['login', 'forgot-password', 'reset-password'].some(p => window.location.pathname.includes(p));
     
     if (!token) {
-        // If not logged in and not on login page, redirect
-        if (!window.location.pathname.includes('login')) {
+        // If not logged in and not on a public page, redirect
+        if (!isPublicPage) {
             window.location.href = '/login';
         }
         return;
@@ -92,19 +93,23 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 async function handleLogout() {
+    if (window.authGuard && typeof window.authGuard.logout === 'function') {
+        return window.authGuard.logout();
+    }
     try {
         const token = localStorage.getItem('authToken');
         if (token) {
             await fetch('/api/logout', { 
                 method: 'POST',
                 headers: { 'Authorization': `Bearer ${token}` }
-            });
+            }).catch(() => {});
         }
     } catch (e) {
         console.error('Logout API error', e);
     } finally {
         localStorage.clear();
-        window.location.href = '/login';
+        sessionStorage.clear();
+        window.location.replace('/login?logout=true');
     }
 }
 

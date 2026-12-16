@@ -3,25 +3,52 @@ const helmet = require('helmet');
 const { validationResult } = require('express-validator');
 
 // Security middleware
-// Helmet configuration with conditional HSTS (disable on localhost/dev)
-const isLocalhost = process.env.NODE_ENV !== 'production';
+const isProduction = process.env.NODE_ENV === 'production';
 
 exports.securityHeaders = helmet({
     contentSecurityPolicy: {
         directives: {
             defaultSrc: ["'self'"],
-            scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", 'https://cdn.jsdelivr.net', 'https://cdnjs.cloudflare.com', 'https://unpkg.com'],
+            scriptSrc: [
+                "'self'", 
+                "'unsafe-inline'", 
+                "'unsafe-eval'", 
+                'https://cdn.jsdelivr.net', 
+                'https://cdnjs.cloudflare.com', 
+                'https://unpkg.com', 
+                'https://cdn.sheetjs.com'
+            ],
             scriptSrcAttr: ["'unsafe-inline'"],
-            styleSrc: ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net', 'https://cdnjs.cloudflare.com', 'https://fonts.googleapis.com'],
+            styleSrc: [
+                "'self'", 
+                "'unsafe-inline'", 
+                'https://cdn.jsdelivr.net', 
+                'https://cdnjs.cloudflare.com', 
+                'https://fonts.googleapis.com'
+            ],
             imgSrc: ["'self'", "data:", "https:", "blob:"],
-            connectSrc: ["'self'", 'https://api.mtn.com', 'https://cdn.jsdelivr.net', 'https://cdnjs.cloudflare.com'],
-            fontSrc: ["'self'", 'https://cdnjs.cloudflare.com', 'https://fonts.gstatic.com'],
+            connectSrc: [
+                "'self'", 
+                'https://api.mtn.com', 
+                'https://cdn.jsdelivr.net', 
+                'https://cdnjs.cloudflare.com',
+                'https://cdn.sheetjs.com'
+            ],
+            fontSrc: [
+                "'self'", 
+                'https://cdnjs.cloudflare.com', 
+                'https://fonts.gstatic.com'
+            ],
+            frameAncestors: ["'self'"],
             workerSrc: ["'self'", "blob:"],
-            upgradeInsecureRequests: null
+            upgradeInsecureRequests: isProduction ? [] : null
         }
     },
-    // explicitly disable HSTS while testing LAN connections
-    hsts: false,
+    xFrameOptions: { action: 'sameorigin' },
+    xContentTypeOptions: true,
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    dnsPrefetchControl: { allow: true },
+    hsts: isProduction ? { maxAge: 31536000, includeSubDomains: true } : false,
     crossOriginResourcePolicy: { policy: "cross-origin" },
     crossOriginEmbedderPolicy: false
 });

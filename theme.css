@@ -1,0 +1,35 @@
+/* Novelty design system: font, tokens and shared controls. Documented in DESIGN.md */
+:root {
+  --bg: #f2f3f5; --surface: #ffffff; --surface-2: #f8f9fa; --line: #e2e4e9; --line-strong: #c9ccd4;
+  --ink: #14161b; --ink-2: #474c58; --ink-3: #676d7a;
+  --brand: #7a0a14; --brand-dark: #5e0003; --brand-tint: #f8ebec;
+  --ok: #0d7441; --ok-dark: #095c33; --ok-tint: #e5f5ec;
+  --warn: #8a5200; --warn-tint: #fff3dc; --danger: #b3261e;
+  --r-sm: 8px; --r: 12px; --r-lg: 18px;
+  --shadow: 0 1px 2px rgb(20 22 27 / .06), 0 4px 16px rgb(20 22 27 / .05);
+  --shadow-lg: 0 24px 64px rgb(20 22 27 / .24);
+  --font: 'Jakarta', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --primary: var(--brand); --secondary: var(--ink-2); --border: var(--line); /* names older scripts use */
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font); color: var(--ink); background: var(--bg); line-height: 1.45; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; }
+button:disabled { cursor: not-allowed; opacity: .5; }
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+h2, h3, h4 { letter-spacing: -.015em; line-height: 1.2; }
+
+.ui-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 18px;
+  border-radius: var(--r); border: 1px solid var(--line-strong); background: var(--surface); font-weight: 700; font-size: 14px; transition: background .15s, transform .08s; }
+.ui-btn:hover:not(:disabled) { background: var(--surface-2); }
+.ui-btn:active:not(:disabled) { transform: scale(.98); }
+.ui-btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+.ui-btn.primary:hover:not(:disabled) { background: var(--brand-dark); }
+.ui-btn.ok { background: var(--ok); border-color: var(--ok); color: #fff; }
+.ui-btn.ok:hover:not(:disabled) { background: var(--ok-dark); }
+
+.ui-input { width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface); font-size: 15px; }
+.ui-input:focus { border-color: var(--brand); outline: 3px solid var(--brand-tint); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

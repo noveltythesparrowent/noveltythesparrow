@@ -1,0 +1,40 @@
+/**
+ * Serves ONLY the browser files listed here. Everything else in the project
+ * folder (server code, seed scripts, SQL, docs, node_modules, .env) is private.
+ * The raw request path is matched exactly and never decoded, so encoded tricks
+ * such as /server%2Ejs cannot reach a file. Add new pages/assets to these lists.
+ */
+const path = require('path');
+
+const PAGES = [
+    'bulk-upload', 'categories', 'ceo-portal', 'close-shift', 'company-portal',
+    'credit-customers', 'customer-display', 'customers', 'dashboard', 'forgot-password',
+    'help', 'inventory', 'locations', 'login', 'negative-stock', 'open-shift', 'payment',
+    'pos-register', 'pos', 'privacy', 'profile', 'profitability', 'promotions',
+    'purchase-orders', 'receipt', 'reports', 'reset-password', 'sales-dashboard',
+    'settings', 'suppliers', 'tax-management', 'terms', 'transactions'
+];
+
+const ASSETS = [
+    'auth-guard.js', 'currency.js', 'instant-nav.js', 'offline-queue.js',
+    'sw.js', 'telemetry-guard.js', 'user-session.js', 'sidebar.css', 'logo.png', 'logo-mark.png',
+    'theme.css', 'fonts.css', 'brand.css', 'auth.css', 'auth-motion.js', 'pages.css', 'portals.css', 'sidebar-theme.css', 'pos.css', 'fonts/jakarta-latin.woff2', 'fonts/jakarta-latin-ext.woff2'
+];
+
+const PUBLIC_FILES = new Map([
+    ...PAGES.map(page => [`/${page}`, `${page}.html`]),
+    ...ASSETS.map(file => [`/${file}`, file])
+]);
+
+module.exports = (root, { production = false } = {}) => (req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+
+    const file = PUBLIC_FILES.get(req.path);
+    if (!file) return next();
+
+    const options = { maxAge: production ? '1d' : 0 };
+    if (file.endsWith('.png')) options.headers = { 'Cache-Control': 'public, max-age=86400, immutable' };
+    if (options.headers) options.cacheControl = false;
+
+    res.sendFile(path.join(root, file), options, err => { if (err) next(err); });
+};

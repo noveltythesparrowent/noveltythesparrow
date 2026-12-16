@@ -1,0 +1,16 @@
+@import url(sidebar-theme.css);
+@import url(pages.css);
+@import url(portals.css);
+/* Shared brand layer for pages that keep their own layout */
+:root { --p-sidebar-bg: #4a0002 !important; --p-sidebar-surface: #5e0003; --p-sidebar-active: #7a0a14; --p-sidebar-border: #6d1a21; --p-sidebar-text: #fbeeee; --p-sidebar-text-muted: #f0d6d9; --p-sidebar-text-subdued: #e2c0c4; --p-color-primary: #7a0a14; --p-color-primary-hover: #5e0003; --p-font-family: 'Jakarta', system-ui, sans-serif; }
+body, button, input, select, textarea, * { font-family: 'Jakarta', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+body > header, .showcase-brand, .mobile-brand-header, .header-brand, .sidebar .brand { background: linear-gradient(180deg, #7a0a14, #5e0003) !important; }
+body > header { color: #fff !important; }
+body > header :is(.user-menu, #dateTime, .nav-link) { color: #fbeeee !important; }
+.showcase-brand, .mobile-brand-header, .header-brand { padding: 12px 18px !important; border-radius: 12px; }
+.header-brand { display: inline-flex; align-items: center; }
+img[src="logo-mark.png"] { object-fit: contain; filter: drop-shadow(0 2px 2px rgb(0 0 0 / .45)); }
+/* wine is too dark to read on wine or black */
+.showcase-headline span { color: #f08a93 !important; }
+.showcase-badge { color: #ffd9dc !important; background: rgb(255 255 255 / .12) !important; border-color: rgb(255 255 255 / .25) !important; }
+.sidebar :is(.nav-section-title, .nav-section, .user-role) { color: #e2c0c4 !important; opacity: 1 !important; }

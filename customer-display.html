@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script src="auth-guard.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Novelty The Sparrow | Customer View</title>
@@ -8,7 +9,7 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
         :root {
-            --primary: #1a2a6c;
+            --primary: #7a0a14;
             --secondary: #b21f1f;
             --accent: #fdbb2d;
             --bg: #f5f7fa;
@@ -17,7 +18,7 @@
             --card-bg: #ffffff;
         }
         
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Poppins', sans-serif; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Jakarta', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
         
         body {
             background: var(--bg);
@@ -67,7 +68,7 @@
             box-shadow: 0 4px 20px rgba(0,0,0,0.1);
             flex-shrink: 0;
         }
-        .brand { font-size: 28px; font-weight: 700; letter-spacing: 2px; font-family: 'Montserrat', sans-serif; display: flex; align-items: center; gap: 10px; }
+        .brand { font-size: 28px; font-weight: 700; letter-spacing: 2px; font-family: 'Jakarta', sans-serif; display: flex; align-items: center; gap: 10px; }
 
         /* ACTIVE TRANSACTION LAYOUT */
         .container {
@@ -129,11 +130,11 @@
         }
         .cart-item.last-added {
             background: #f0f7ff; /* Highlight last added */
-            border-left: 4px solid var(--primary);
+            border: 1px solid var(--primary);
         }
         .item-details { flex: 1; min-width: 0; }
         .item-name { font-size: 16px; font-weight: 600; color: #222; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .item-meta { font-size: 13px; color: #777; }
+        .item-meta { font-size: 13px; color: #5f6470; }
         .item-price { font-size: 16px; font-weight: 700; color: var(--primary); margin-left: 15px; }
     
     @keyframes slideIn {
@@ -192,7 +193,7 @@
 
         .promo-box {
             margin-top: 20px;
-            background: linear-gradient(135deg, #27ae60, #43a047);
+            background: linear-gradient(135deg, #095c33, #0d7441);
             border-radius: 10px;
             padding: 20px;
             color: white;
@@ -215,7 +216,7 @@
             background: var(--primary);
             overflow: hidden;
             box-sizing: content-box;
-            border-top: 4px solid var(--accent);
+            border-top: 1px solid var(--accent);
             flex-shrink: 0;
             z-index: 2000; /* Ensure visibility over idle screen */
             position: relative;
@@ -244,6 +245,12 @@
             100% { transform: translate3d(-100%, 0, 0); }
         }
     </style>
+    <script src="currency.js"></script>
+    <script src="telemetry-guard.js"></script>
+    <script src="instant-nav.js"></script>
+    <link rel="stylesheet" href="sidebar.css">
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="brand.css">
 </head>
 <body>
 
@@ -257,7 +264,7 @@
     </div>
 
     <header>
-        <div class="brand"><img src="logo.png" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;"></div>
+        <div class="brand"><img src="logo-mark.png" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;"></div>
     </header>
 
     <!-- ACTIVE TRANSACTION -->
@@ -286,15 +293,15 @@
             <div class="breakdown">
                 <div class="summary-row">
                     <span class="label">Subtotal</span>
-                    <span class="value" id="subtotal">₵0.00</span>
+                    <span class="value" id="subtotal">--</span>
                 </div>
                 <div class="summary-row discount" id="discountRow" style="display:none;">
                     <span class="label">Savings</span>
-                    <span class="value" id="discount">-₵0.00</span>
+                    <span class="value" id="discount">---</span>
                 </div>
                 <div class="summary-row" id="vatRow">
                     <span class="label" id="vatLabel">VAT</span>
-                    <span class="value" id="vat">₵0.00</span>
+                    <span class="value" id="vat">--</span>
                 </div>
             </div>
             
@@ -302,7 +309,7 @@
 
             <div class="total-section">
                 <span class="total-label">Total to Pay</span>
-                <span class="total-amount" id="grandTotal">₵0.00</span>
+                <span class="total-amount" id="grandTotal">--</span>
             </div>
 
             <div class="promo-box" id="thankYouBox">
@@ -360,9 +367,9 @@
                 <div class="cart-item ${idx === data.cart.length - 1 ? 'last-added' : ''}">
                     <div class="item-details">
                         <div class="item-name">${item.name}</div>
-            <div class="item-meta">${item.qty} x ₵${parseFloat(item.price).toFixed(2)}</div>
+            <div class="item-meta">${item.qty} x ${formatCurrency(item.price)}</div>
                     </div>
-                    <div class="item-price">₵${(item.price * item.qty).toFixed(2)}</div>
+                    <div class="item-price">${formatCurrency(item.price * item.qty)}</div>
                 </div>
             `).join('');
             
@@ -380,11 +387,11 @@
             }, 50);
 
             // Update Totals
-            document.getElementById('subtotal').textContent = `₵${data.subtotal.toFixed(2)}`;
+            document.getElementById('subtotal').textContent = `${formatCurrency(data.subtotal)}`;
             
             const vatEl = document.getElementById('vat');
             const vatRow = document.getElementById('vatRow');
-            vatEl.textContent = `₵${data.vat.toFixed(2)}`;
+            vatEl.textContent = `${formatCurrency(data.vat)}`;
             
             // Only show VAT row if there's actual VAT
             if (data.vat > 0) {
@@ -396,12 +403,12 @@
             } else {
                 vatRow.style.display = 'none';
             }
-            document.getElementById('grandTotal').textContent = `₵${data.total.toFixed(2)}`;
+            document.getElementById('grandTotal').textContent = `${formatCurrency(data.total)}`;
             
             const discRow = document.getElementById('discountRow');
             if (data.discount > 0) {
                 discRow.style.display = 'flex';
-                document.getElementById('discount').textContent = `-₵${data.discount.toFixed(2)}`;
+                document.getElementById('discount').textContent = '-' + `${formatCurrency(data.discount)}`;
             } else {
                 discRow.style.display = 'none';
             }
@@ -414,9 +421,9 @@
         function resetDisplay() {
             idleScreen.classList.remove('hidden');
             itemsList.innerHTML = '';
-            document.getElementById('grandTotal').textContent = '₵0.00';
-            document.getElementById('subtotal').textContent = '₵0.00';
-            document.getElementById('vat').textContent = '₵0.00';
+            document.getElementById('grandTotal').textContent = '--';
+            document.getElementById('subtotal').textContent = '--';
+            document.getElementById('vat').textContent = '--';
             document.getElementById('vatLabel').textContent = 'VAT';
             document.getElementById('vatRow').style.display = 'none';
             document.getElementById('itemCount').textContent = '0 Items';
@@ -437,10 +444,10 @@
 <!-- ================== GLOBAL UX FIXES ================== -->
 <style>
 #custom-toast-container { position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
-.custom-toast { background: #1a2a6c; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Montserrat', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
+.custom-toast { background: #7a0a14; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Jakarta', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
 .custom-toast.show { opacity: 1; transform: translateY(0); }
-.custom-toast.error { background: #e74c3c; border-left: 4px solid #c0392b; }
-.custom-toast.success { background: #27ae60; border-left: 4px solid #2ecc71; }
+.custom-toast.error { background: #b3261e; }
+.custom-toast.success { background: #0d7441; }
 </style>
 <script>
 (function() {
@@ -481,17 +488,7 @@
             });
         });
     }
-    const tableObserver = new MutationObserver((mutations) => {
-        let shouldUpdate = false;
-        for (const m of mutations) {
-            if (m.addedNodes.length > 0) {
-                shouldUpdate = true;
-                break;
-            }
-        }
-        if (shouldUpdate) applyTableDataLabels();
-    });
-    tableObserver.observe(document.body, { childList: true, subtree: true });
+    /* Optimized: Global MutationObserver removed to prevent DOM thrashing */
     
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', applyTableDataLabels);

@@ -1,322 +1,249 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Novelty The Sparrow | Login</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Novelty The Sparrow | Sign In</title>
     <link rel="icon" type="image/png" href="logo.png">
 
-<style>
-:root {
-    --primary-color: #1a2a6c;
-    --secondary-color: #b21f1f;
-    --accent-color: #fdbb2d;
-    --text-color: #333;
-    --light-text: #fff;
-    --gray-light: #f5f7fa;
-    --transition: all 0.3s ease;
-}
+    <!-- Google Fonts: Inter -->
 
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-    font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
-}
+    <!-- Guard Scripts -->
+    <script src="auth-guard.js"></script>
+    <script src="telemetry-guard.js"></script>
+    <script src="instant-nav.js"></script>
 
-body {
-    min-height: 100vh;
-    background: var(--gray-light);
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-}
-
-/* LEFT BRAND AREA */
-.brand-section {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    padding: 40px;
-}
-
-.brand-center {
-    text-align: center;
-    max-width: 440px;
-    position: relative;
-    z-index: 2;
-}
-
-.brand-center h1 {
-    font-size: 48px;
-    font-weight: 700;
-    background: linear-gradient(
-        135deg,
-        var(--primary-color),
-        var(--secondary-color)
-    );
-    background-clip: text;
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-}
-
-.brand-center p {
-    margin-top: 18px;
-    font-size: 16px;
-    color: #555;
-}
-
-/* Floating accents */
-.float {
-    position: absolute;
-    font-size: 48px;
-    opacity: 0.5;
-    animation: float 6s ease-in-out infinite;
-}
-
-.float.one { top: 25%; left: 20%; animation-delay: 0s; }
-.float.two { top: 55%; left: 15%; animation-delay: 1.5s; }
-.float.three { top: 40%; left: 60%; animation-delay: 3s; }
-.float.four { top: 75%; left: 75%; animation-delay: 4.5s; }
-.float.five { top: 15%; left: 80%; animation-delay: 2s; }
-
-@keyframes float {
-    0% { transform: translateY(0); }
-    50% { transform: translateY(-12px); }
-    100% { transform: translateY(0); }
-}
-
-/* RIGHT LOGIN PANEL */
-.login-panel {
-    background: white;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: -10px 0 30px rgba(0,0,0,0.08);
-}
-
-.login-card {
-    width: 100%;
-    max-width: 420px;
-}
-
-.login-card h2 {
-    font-size: 22px;
-    margin-bottom: 6px;
-    color: var(--primary-color);
-}
-
-.login-card span {
-    font-size: 14px;
-    color: #666;
-}
-
-.form-group {
-    margin-top: 22px;
-}
-
-.form-group label {
-    display: block;
-    margin-bottom: 6px;
-    font-weight: 500;
-}
-
-.form-group input {
-    width: 100%;
-    padding: 12px;
-    border-radius: 8px;
-    border: 1px solid #ddd;
-    font-size: 15px;
-}
-
-.form-group input:focus {
-    outline: none;
-    border-color: var(--primary-color);
-}
-
-.password-wrapper {
-    position: relative;
-}
-
-.toggle-password {
-    position: absolute;
-    right: 12px;
-    top: 50%;
-    transform: translateY(-50%);
-    cursor: pointer;
-    user-select: none;
-}
-
-/* Hide default password toggle in Edge/IE */
-input[type="password"]::-ms-reveal,
-input[type="password"]::-ms-clear {
-    display: none;
-}
-
-button {
-    width: 100%;
-    margin-top: 26px;
-    padding: 14px;
-    background: linear-gradient(
-        135deg,
-        var(--primary-color),
-        var(--secondary-color)
-    );
-    color: white;
-    border: none;
-    border-radius: 8px;
-    font-size: 16px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: var(--transition);
-}
-
-button:disabled {
-    opacity: 0.7;
-    cursor: not-allowed;
-}
-
-button:hover:not(:disabled) {
-    opacity: 0.95;
-}
-
-.message {
-    margin-top: 16px;
-    font-size: 13px;
-    text-align: center;
-    display: none;
-}
-
-.message.error {
-    color: #b21f1f;
-}
-
-.message.success {
-    color: #1a7f37;
-}
-
-.security {
-    margin-top: 18px;
-    font-size: 12px;
-    text-align: center;
-    color: #777;
-}
-.brand-logo {
-    width: 100%;
-    max-width: 250px;
-    height: auto;
-    object-fit: contain;
-    margin-bottom: 10px;
-}
-
-/* Mobile Responsiveness */
-@media (max-width: 768px) {
-    body {
-        grid-template-columns: 1fr;
-    }
-    .brand-section {
-        display: none;
-    }
-    .login-panel {
-        padding: 20px;
-    }
-}
-</style>
+    <link rel="stylesheet" href="auth.css">
+    <link rel="stylesheet" href="fonts.css">
 </head>
 
 <body>
 
-<!-- LEFT BRAND -->
-<div class="brand-section">
-    <div class="brand-center">
-        <h1 style="white-space: nowrap; font-size: 24px;">NOVELTY THE SPARROW</h1>
-        <p>
-            A unified retail platform for managing sales,
-            inventory, and operations across all store locations.
-        </p>
+<div class="auth-split-layout">
+    <!-- LEFT HALF: Professional Enterprise Retail Showcase -->
+    <div class="auth-showcase-panel">
+        <div></div>
+        <div class="showcase-hero">
+            <img src="logo-mark.png" alt="Novelty The Sparrow">
+            <p>Sales, stock and shifts for the shop, in one place.</p>
+        </div>
+        <div class="showcase-footer">
+            <nav><a href="help">Help</a><a href="privacy">Privacy</a><a href="terms">Terms</a></nav>
+            <span>&copy; 2026 Novelty The Sparrow</span>
+        </div>
     </div>
 
-    <div class="float one">🏬</div>
-    <div class="float two">📦</div>
-    <div class="float three">📊</div>
-    <div class="float four">🛒</div>
-    <div class="float five">💳</div>
-</div>
-
-<!-- RIGHT LOGIN -->
-<div class="login-panel">
-    <div class="login-card">
-        <div style="text-align: center; margin-bottom: 20px; margin-top: 40px;">
-            <img src="logo.png" alt="Novelty The Sparrow" style="width: 100%; max-width: 250px; height: auto; object-fit: contain; margin: 0 auto;">
-        </div>
-        <h2>Sign in</h2>
-        <span>Access your Novelty The Sparrow account</span>
-
-        <div class="form-group">
-            <label>Email</label>
-            <input id="email" type="email" required>
-        </div>
-
-        <div class="form-group">
-            <label>Password</label>
-            <div class="password-wrapper">
-                <input id="password" type="password" required style="padding-right: 40px;">
-                <span class="toggle-password" onclick="toggleVisibility('password')">👁️</span>
+    <!-- RIGHT HALF: Shopify Polaris Login Form Panel -->
+    <div class="auth-form-panel">
+        <div class="auth-form-container">
+            <!-- Mobile Brand Header -->
+            <div class="mobile-brand-header">
+                <img src="logo-mark.png" alt="Novelty The Sparrow">
             </div>
-        </div>
 
-        <div style="text-align: right; margin-top: 10px;">
-            <a href="forgot-password" style="color: var(--primary-color); text-decoration: none; font-size: 13px; font-weight: 500;">Forgot password?</a>
-        </div>
+            <!-- Main Auth Card -->
+            <div class="auth-card">
+                <h1 class="auth-title">Sign in</h1>
+                <p class="auth-subtitle">Use your staff email and password.</p>
 
-        <button id="loginBtn">Sign In</button>
+                <!-- Login Form -->
+                <form id="loginForm" onsubmit="return false;">
+                    <!-- Email Field -->
+                    <div class="form-group">
+                        <div class="form-label-row">
+                            <label for="email" class="form-label">Email</label>
+                        </div>
+                        <div class="input-wrapper">
+                            <span class="input-icon">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                                    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+                                </svg>
+                            </span>
+                            <input 
+                                id="email" 
+                                type="email" 
+                                class="form-input" 
+                                placeholder="name@noveltythesparrow.com" 
+                                autocomplete="username email" 
+                                required 
+                                autofocus
+                            >
+                        </div>
+                    </div>
 
-        <div id="msg" class="message"></div>
+                    <!-- Password Field -->
+                    <div class="form-group">
+                        <div class="form-label-row">
+                            <label for="password" class="form-label">Password</label>
+                            <a href="forgot-password" class="forgot-link">Forgot password?</a>
+                        </div>
+                        <div class="input-wrapper">
+                            <span class="input-icon">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                                </svg>
+                            </span>
+                            <input 
+                                id="password" 
+                                type="password" 
+                                class="form-input password-input" 
+                                placeholder="••••••••••••" 
+                                autocomplete="current-password" 
+                                required
+                            >
+                            <button 
+                                type="button" 
+                                id="togglePasswordBtn" 
+                                class="toggle-password-btn" 
+                                onclick="toggleVisibility('password')" 
+                                aria-label="Toggle password visibility"
+                            >
+                                <!-- Eye icon -->
+                                <svg id="eyeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                </svg>
+                                <!-- Eye-off icon (hidden by default) -->
+                                <svg id="eyeOffIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;">
+                                    <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path>
+                                    <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path>
+                                    <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path>
+                                    <line x1="2" y1="2" x2="22" y2="22"></line>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
 
-        <div class="security">
-            🔒 Secure enterprise authentication
+                    <!-- Submit Button -->
+                    <button type="submit" id="loginBtn" class="submit-btn">
+                        <span class="btn-spinner" id="btnSpinner"></span>
+                        <span id="btnText">Sign in</span>
+                    </button>
+                </form>
+
+                <!-- Status Alert Box -->
+                <div id="msg" class="alert-box" role="alert">
+                    <span class="alert-icon" id="alertIcon"></span>
+                    <span id="alertText"></span>
+                </div>
+            </div>
         </div>
     </div>
 </div>
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('loginBtn').addEventListener('click', login);
-    
-    // Allow pressing Enter to login
+    // Clear any stale violation messages on login view
+    sessionStorage.removeItem('rbac_violation');
+
+    const loginBtn = document.getElementById('loginBtn');
+    const loginForm = document.getElementById('loginForm');
+
+    if (loginBtn) {
+        loginBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            login();
+        });
+    }
+
+    if (loginForm) {
+        loginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            login();
+        });
+    }
+
+    // Allow pressing Enter anywhere inside inputs
     document.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') login();
+        if (e.key === 'Enter') {
+            const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+            if (activeTag === 'input') {
+                e.preventDefault();
+                login();
+            }
+        }
     });
 });
 
 function toggleVisibility(fieldId) {
     const field = document.getElementById(fieldId);
-    const type = field.getAttribute('type') === 'password' ? 'text' : 'password';
-    field.setAttribute('type', type);
+    if (!field) return;
+
+    const eyeIcon = document.getElementById('eyeIcon');
+    const eyeOffIcon = document.getElementById('eyeOffIcon');
+    const isPassword = field.getAttribute('type') === 'password';
+
+    field.setAttribute('type', isPassword ? 'text' : 'password');
+
+    if (eyeIcon && eyeOffIcon) {
+        eyeIcon.style.display = isPassword ? 'none' : 'block';
+        eyeOffIcon.style.display = isPassword ? 'block' : 'none';
+    }
+}
+
+function showAlert(text, type) {
+    const msg = document.getElementById("msg");
+    const alertText = document.getElementById("alertText");
+    const alertIcon = document.getElementById("alertIcon");
+
+    if (!msg || !alertText || !alertIcon) return;
+
+    alertText.textContent = text;
+    msg.className = `alert-box ${type}`;
+    msg.style.display = ''; // hideAlert leaves it at none
+
+    if (type === 'error') {
+        alertIcon.innerHTML = `
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+        `;
+    } else if (type === 'success') {
+        alertIcon.innerHTML = `
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+        `;
+    }
+}
+
+function hideAlert() {
+    const msg = document.getElementById("msg");
+    if (msg) {
+        msg.style.display = "none";
+        msg.className = "alert-box";
+    }
 }
 
 async function login() {
-    const email = document.getElementById("email").value.trim();
-    const password = document.getElementById("password").value.trim();
-    const msg = document.getElementById("msg");
+    const emailInput = document.getElementById("email");
+    const passwordInput = document.getElementById("password");
+    const email = emailInput ? emailInput.value.trim() : '';
+    const password = passwordInput ? passwordInput.value.trim() : '';
     const btn = document.getElementById("loginBtn");
+    const btnText = document.getElementById("btnText");
+    const btnSpinner = document.getElementById("btnSpinner");
 
-    msg.style.display = "none";
-    msg.className = "message";
+    hideAlert();
 
     if (!email || !password) {
-        msg.textContent = "Please enter your email and password.";
-        msg.classList.add("error");
-        msg.style.display = "block";
+        showAlert("Please enter your email and password.", "error");
+        if (!email && emailInput) emailInput.focus();
+        else if (passwordInput) passwordInput.focus();
         return;
     }
 
-    btn.disabled = true;
-    btn.textContent = "Signing in...";
+    if (btn) btn.disabled = true;
+    if (btnSpinner) btnSpinner.style.display = "inline-block";
+    if (btnText) btnText.textContent = "Signing in...";
 
     try {
-        // Try staff login first, then fall back to company login
-        const staffRes = await fetch('/login', {
+        const response = await fetch('/login', {
             method: "POST",
             headers: { 
                 "Content-Type": "application/json",
@@ -326,90 +253,95 @@ async function login() {
             credentials: 'include'
         });
 
-        const staffData = await staffRes.json();
+        const data = await response.json();
 
-        if (staffRes.ok) {
-            // Staff login successful
-            handleSuccessfulLogin(staffData, 'staff');
+        if (response.ok && data.success) {
+            handleSuccessfulLogin(data, data.user?.role === 'company' ? 'company' : 'staff');
             return;
         }
 
-        // Staff login failed — try company login
-        const companyRes = await fetch('/api/company/login', {
-            method: "POST",
-            headers: { 
-                "Content-Type": "application/json",
-                "Accept": "application/json"
-            },
-            body: JSON.stringify({ email, password }),
-            credentials: 'include'
-        });
-
-        const companyData = await companyRes.json();
-
-        if (companyRes.ok) {
-            // Company login successful
-            handleSuccessfulLogin(companyData, 'company');
-            return;
-        }
-
-        // Both failed
-        throw new Error(companyData.message || staffData.message || "Invalid credentials");
+        throw new Error(data.message || "Invalid credentials");
 
     } catch (err) {
         console.error('Login error:', err);
-        msg.textContent = err.message || "Cannot connect to server.";
-        msg.classList.add("error");
-        msg.style.display = "block";
+        showAlert(err.message || "Cannot connect to authentication server.", "error");
     }
 
-    btn.disabled = false;
-    btn.textContent = "Sign In";
+    if (btn) btn.disabled = false;
+    if (btnSpinner) btnSpinner.style.display = "none";
+    if (btnText) btnText.textContent = "Sign in";
 }
 
 function handleSuccessfulLogin(data, userType) {
-    const msg = document.getElementById("msg");
-    
-    msg.textContent = "Login successful. Redirecting…";
-    msg.classList.add("success");
-    msg.style.display = "block";
+    showAlert("Authentication successful. Redirecting to workspace…", "success");
+
+    // Clean up any stale violation prompts so they do not bleed into the authenticated session
+    sessionStorage.removeItem('rbac_violation');
 
     // Store user info and token in localStorage
     if (data.user) {
-        const storageKey = userType === 'company' ? 'companyUser' : 'currentUser';
-        localStorage.setItem(storageKey, JSON.stringify(data.user));
-        if (data.token) localStorage.setItem(userType === 'company' ? 'companyToken' : 'authToken', data.token);
+        const isCompany = userType === 'company' || data.user.role === 'company' || data.user.role === 'business_client' || data.user.type === 'company' || !!data.user.company_id;
+        localStorage.setItem(isCompany ? 'companyUser' : 'currentUser', JSON.stringify(data.user));
+        if (data.token) {
+            localStorage.setItem('authToken', data.token);
+            if (isCompany) localStorage.setItem('companyToken', data.token);
+        }
     }
 
     // Redirect based on user type and server response
     setTimeout(() => {
         if (data.redirectTo) {
             const redirectUrl = data.redirectTo.startsWith('/') 
-                ? data.redirectTo.substring(1) 
-                : data.redirectTo;
+                ? data.redirectTo 
+                : '/' + data.redirectTo;
             window.location.href = redirectUrl;
-        } else if (userType === 'company') {
-            window.location.href = 'company-portal';
+        } else if (userType === 'company' || data.user?.role === 'company' || data.user?.type === 'company' || !!data.user?.company_id) {
+            window.location.href = '/company-portal';
         } else {
             const role = data.user ? data.user.role : 'cashier';
-            window.location.href = role === 'admin' ? 'dashboard' : 'open-shift';
+            window.location.href = role === 'admin' ? '/dashboard' : '/open-shift';
         }
-    }, 500);
+    }, 280);
 }
 </script>
 
-
-<!-- ================== GLOBAL UX FIXES ================== -->
+<!-- Custom Toast Notifications Container -->
 <style>
-#custom-toast-container { position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
-.custom-toast { background: #1a2a6c; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Montserrat', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
+#custom-toast-container { 
+    position: fixed; 
+    top: 20px; 
+    right: 20px; 
+    z-index: 999999; 
+    display: flex; 
+    flex-direction: column; 
+    gap: 10px; 
+    pointer-events: none; 
+}
+.custom-toast { 
+    background: #202223; 
+    color: white; 
+    padding: 12px 18px; 
+    border-radius: 8px; 
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15); 
+    font-size: 13.5px; 
+    font-weight: 500;
+    opacity: 0; 
+    transform: translateY(-8px); 
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1); 
+    pointer-events: auto; 
+    max-width: 360px; 
+    word-wrap: break-word; 
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
 .custom-toast.show { opacity: 1; transform: translateY(0); }
-.custom-toast.error { background: #e74c3c; border-left: 4px solid #c0392b; }
-.custom-toast.success { background: #27ae60; border-left: 4px solid #2ecc71; }
+.custom-toast.error { background: #c42b1c; }
+.custom-toast.success { background: #108043; }
 </style>
 <script>
 (function() {
-    // 1. Toast Notification Override
     const container = document.createElement('div');
     container.id = 'custom-toast-container';
     document.body.appendChild(container);
@@ -424,47 +356,15 @@ function handleSuccessfulLogin(data, userType) {
         }
         toast.textContent = message;
         container.appendChild(toast);
-        toast.offsetHeight; // trigger reflow
+        toast.offsetHeight;
         toast.classList.add('show');
         setTimeout(() => {
             toast.classList.remove('show');
-            setTimeout(() => toast.remove(), 300);
-        }, 4000);
+            setTimeout(() => toast.remove(), 250);
+        }, 3500);
     };
-
-    // 2. Mobile Table Auto-Labeler
-    function applyTableDataLabels() {
-        document.querySelectorAll('.card-table').forEach(table => {
-            const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
-            if (headers.length === 0) return;
-            table.querySelectorAll('tbody tr').forEach(tr => {
-                tr.querySelectorAll('td').forEach((td, index) => {
-                    if (headers[index] && !td.hasAttribute('data-label')) {
-                        td.setAttribute('data-label', headers[index]);
-                    }
-                });
-            });
-        });
-    }
-    const tableObserver = new MutationObserver((mutations) => {
-        let shouldUpdate = false;
-        for (const m of mutations) {
-            if (m.addedNodes.length > 0) {
-                shouldUpdate = true;
-                break;
-            }
-        }
-        if (shouldUpdate) applyTableDataLabels();
-    });
-    tableObserver.observe(document.body, { childList: true, subtree: true });
-    
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', applyTableDataLabels);
-    } else {
-        applyTableDataLabels();
-    }
 })();
 </script>
-<!-- ====================================================== -->
+<script src="auth-motion.js"></script>
 </body>
 </html>

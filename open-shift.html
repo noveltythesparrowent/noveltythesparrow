@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script src="auth-guard.js"></script>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Novelty The Sparrow | Open Shift</title>
@@ -8,11 +10,11 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
         :root {
-            --primary-color: #1a2a6c;
-            --secondary-color: #b21f1f;
-            --gray-light: #f5f7fa;
+            --primary-color: #7a0a14;
+            --secondary-color: #5e0003;
+            --gray-light: #f6f6f7;
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Poppins', sans-serif; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Jakarta', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
         body { background: var(--gray-light); min-height: 100vh; display: flex; flex-direction: column; visibility: hidden; }
 
         /* Header */
@@ -26,7 +28,7 @@
             color: white;
             box-shadow: 0 4px 20px rgba(0,0,0,0.1);
         }
-        .brand { font-size: 18px; font-weight: 700; letter-spacing: 1px; font-family: 'Montserrat', sans-serif; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+        .brand { font-size: 18px; font-weight: 700; letter-spacing: 1px; font-family: 'Jakarta', sans-serif; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
         .user-info { font-size: 14px; opacity: 0.9; }
 
         /* Container */
@@ -77,22 +79,27 @@
             .user-info { font-size: 12px; }
         }
     </style>
+    <script src="currency.js"></script>
+    <script src="telemetry-guard.js"></script>
+    <script src="instant-nav.js"></script>
+    <link rel="stylesheet" href="sidebar.css">
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="brand.css">
 </head>
-<body>
+<body class="pg-shift">
 
     <header>
-        <div class="brand"><img src="logo.png" style="width: 100%; max-width: 160px; height: auto; object-fit: contain;"></div>
+        <div class="brand"><img src="logo-mark.png" style="width: 100%; max-width: 160px; height: auto; object-fit: contain;"></div>
         <div class="user-info" id="userName">Teller</div>
     </header>
 
     <div class="container">
-        <div style="font-size: 48px; margin-bottom: 20px;">☀️</div>
-        <h2>Start Your Shift</h2>
-        <p>Enter your opening cash amount to begin sales.</p>
+        <h2>Open your shift</h2>
+        <p>Count the cash in the drawer and enter it here.</p>
 
         <form onsubmit="openShift(event)">
             <div class="form-group">
-                <label>Opening Cash Amount (₵)</label>
+                <label>Opening Cash Amount</label>
                 <input type="number" id="startCash" class="input-field" placeholder="0.00" step="0.01" required>
             </div>
             <div class="form-group">
@@ -219,10 +226,10 @@
 <!-- ================== GLOBAL UX FIXES ================== -->
 <style>
 #custom-toast-container { position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
-.custom-toast { background: #1a2a6c; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Montserrat', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
+.custom-toast { background: #7a0a14; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Jakarta', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
 .custom-toast.show { opacity: 1; transform: translateY(0); }
-.custom-toast.error { background: #e74c3c; border-left: 4px solid #c0392b; }
-.custom-toast.success { background: #27ae60; border-left: 4px solid #2ecc71; }
+.custom-toast.error { background: #b3261e; }
+.custom-toast.success { background: #0d7441; }
 </style>
 <script>
 (function() {
@@ -263,17 +270,7 @@
             });
         });
     }
-    const tableObserver = new MutationObserver((mutations) => {
-        let shouldUpdate = false;
-        for (const m of mutations) {
-            if (m.addedNodes.length > 0) {
-                shouldUpdate = true;
-                break;
-            }
-        }
-        if (shouldUpdate) applyTableDataLabels();
-    });
-    tableObserver.observe(document.body, { childList: true, subtree: true });
+    /* Optimized: Global MutationObserver removed to prevent DOM thrashing */
     
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', applyTableDataLabels);

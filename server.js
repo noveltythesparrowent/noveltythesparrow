@@ -35,6 +35,11 @@ const rateLimit = require('express-rate-limit');
 const { body, validationResult } = require('express-validator');
 const crypto = require('crypto');
 const security = require('./security');
+const serveBrowserFiles = require('./static-files');
+const sales = require('./sales');
+const { isAllowed, stampActor, ADMINS } = require('./permissions');
+const { createTenantIsolation } = require('./tenant-isolation');
+const { createUserAccess, canAssign, canManage, isSelf, validPassword, MIN_PASSWORD } = require('./user-access');
 const multer = require('multer');
 const xlsx = require('xlsx');
 const { AsyncLocalStorage } = require('async_hooks');
@@ -44,6 +49,8 @@ const tenantContext = new AsyncLocalStorage();
 const faviconPath = path.join(__dirname, 'logo.png');
 
 const app = express();
+const compression = require('compression');
+app.use(compression());
 // Override port 5000 to 5001 to avoid macOS AirPlay conflict
 const port = (process.env.PORT && process.env.PORT !== '5000') ? process.env.PORT : 5008;
 
@@ -76,7 +83,10 @@ try {
             password: process.env.PGPASSWORD || undefined,
             database: process.env.PGDATABASE || undefined,
             port: process.env.PGPORT ? parseInt(process.env.PGPORT) : undefined,
-            ssl
+            ssl,
+            statement_timeout: 5000,
+            idleTimeoutMillis: 30000,
+            connectionTimeoutMillis: 5000
         };
         console.log('Using individual PG env vars for connection (masked).');
         pool = new Pool(poolConfig);
@@ -98,7 +108,13 @@ try {
         try {
             console.log('Using DATABASE_URL (masked):', cleanConnStr.replace(/:(.*)@/, ':*****@'));
         } catch (e) { console.log('Using DATABASE_URL (masked)'); }
-        pool = new Pool({ connectionString: cleanConnStr, ssl });
+        pool = new Pool({ 
+            connectionString: cleanConnStr, 
+            ssl,
+            statement_timeout: 5000,
+            idleTimeoutMillis: 30000,
+            connectionTimeoutMillis: 5000
+        });
     } else {
         throw new Error('No database configuration found in environment. Set DATABASE_URL or PGHOST/PGUSER/PGPASSWORD/PGDATABASE.');
     }
@@ -112,36 +128,22 @@ try {
     throw err;
 }
 
-// SaaS RLS Wrapper: Automatically inject `tenant_id` sandbox into all DB queries executed by Node.
+// Every checkout is scoped to the signed-in user's business (see tenant-isolation.js)
+const tenantIsolation = createTenantIsolation();
 const originalPoolConnect = pool.connect.bind(pool);
 pool.connect = async function() {
+    const ctx = tenantContext.getStore();
     const client = await originalPoolConnect();
-    
-    // Safely wrap the client just once per lifecycle
-    if (!client.__saas_patched) {
-        const originalClientQuery = client.query.bind(client);
-        client.query = async function(...args) {
-            const tenantId = tenantContext.getStore();
-            const configSet = tenantId !== undefined && tenantId !== null && tenantId !== '';
-            
-            if (configSet) {
-                await originalClientQuery(`SELECT set_config('app.current_tenant', $1, false)`, [tenantId.toString()]);
-            }
-            
-            try {
-                return await originalClientQuery(...args);
-            } finally {
-                if (configSet) {
-                    await originalClientQuery(`SELECT set_config('app.current_tenant', '', false)`);
-                }
-            }
-        };
-        client.__saas_patched = true;
+    try {
+        await tenantIsolation.apply(client, ctx ? ctx.tenantId : null);
+    } catch (err) {
+        client.release(err);
+        throw err;
     }
     return client;
 };
 
-// Also patch the direct pool.query fallback which behaves independently in older `pg` versions
+// Direct pool.query wrapper
 const originalPoolQuery = pool.query.bind(pool);
 pool.query = async function(...args) {
     const client = await pool.connect();
@@ -164,6 +166,57 @@ async function logActivity(req, action, details = {}) {
     } catch (err) {
         console.error('Audit Log Error:', err.message);
     }
+}
+
+// Helper to resolve stock for a branch with exact, case-insensitive, and fuzzy alias matching (consistent with CEO portal)
+function resolveBranchStockFromLevels(levels, candidates) {
+    if (!levels) return 0;
+    let levelsObj = levels;
+    if (typeof levels === 'string') {
+        try { levelsObj = JSON.parse(levels || '{}'); } catch(e) { return 0; }
+    }
+    if (typeof levelsObj !== 'object' || levelsObj === null) return 0;
+
+    const candList = (Array.isArray(candidates) ? candidates : [candidates]).filter(Boolean);
+    if (candList.length === 0) return 0;
+
+    const keys = Object.keys(levelsObj);
+    if (keys.length === 0) return 0;
+
+    let stockVal = null;
+
+    for (const cand of candList) {
+        if (!cand) continue;
+        const candTrim = String(cand).trim();
+        const candLower = candTrim.toLowerCase();
+
+        // 1. Exact match
+        let key = keys.find(k => k === candTrim);
+        // 2. Case-insensitive exact match
+        if (!key) key = keys.find(k => k.trim().toLowerCase() === candLower);
+        // 3. Substring/fuzzy fallback (e.g. 'Novelty The Sparrow Ent Dzorwulu' <-> 'Dzorwulu')
+        if (!key) key = keys.find(k => {
+            const kl = k.trim().toLowerCase();
+            return kl.includes(candLower) || candLower.includes(kl);
+        });
+
+        if (key !== undefined && levelsObj[key] !== undefined && levelsObj[key] !== null) {
+            const val = Number(levelsObj[key]);
+            if (!isNaN(val)) {
+                if (stockVal === null) {
+                    stockVal = val;
+                } else if (stockVal === 0 && val !== 0) {
+                    stockVal = val;
+                } else if (val < 0) {
+                    stockVal = val; // Prioritize negative stock
+                } else if (val > stockVal && stockVal >= 0) {
+                    stockVal = val;
+                }
+            }
+        }
+    }
+
+    return stockVal !== null ? stockVal : 0;
 }
 
 // Initialize/Migrate Database Schema
@@ -210,6 +263,10 @@ async function initDb() {
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
         `);
+
+        // Databases built from migrations/003 lack these two columns
+        await pool.query('ALTER TABLE company_users ADD COLUMN IF NOT EXISTS company_id INTEGER REFERENCES companies(id)');
+        await pool.query("ALTER TABLE company_users ADD COLUMN IF NOT EXISTS role VARCHAR(50) DEFAULT 'business_client'");
 
         await pool.query(`
             CREATE TABLE IF NOT EXISTS proforma_invoices (
@@ -666,11 +723,13 @@ async function initDb() {
             ALTER TABLE system_settings ADD COLUMN IF NOT EXISTS momo_name VARCHAR(255);
             
             -- Add credit_auth_code to system_settings
-            ALTER TABLE system_settings ADD COLUMN IF NOT EXISTS credit_auth_code VARCHAR(50) DEFAULT '123456';
+            ALTER TABLE system_settings ADD COLUMN IF NOT EXISTS credit_auth_code VARCHAR(50);
+            ALTER TABLE system_settings ALTER COLUMN credit_auth_code DROP DEFAULT;
             ALTER TABLE system_settings ADD COLUMN IF NOT EXISTS credit_auth_code_expiry TIMESTAMP;
             
             -- Add monthly_target to system_settings
             ALTER TABLE system_settings ADD COLUMN IF NOT EXISTS monthly_target DECIMAL(12,2) DEFAULT 50000.00;
+            ALTER TABLE system_settings ADD COLUMN IF NOT EXISTS address TEXT;
 
             -- Ensure unique constraint on branch_id
             DO $$ BEGIN
@@ -728,7 +787,10 @@ async function initDb() {
             ALTER TABLE suppliers     ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
             ALTER TABLE customers     ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
             ALTER TABLE branches      ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+            ALTER TABLE branches      ADD COLUMN IF NOT EXISTS is_main BOOLEAN DEFAULT FALSE;
             ALTER TABLE promotions    ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+            -- Ensure branch 1 is the main branch if no main branch is set yet
+            UPDATE branches SET is_main = TRUE WHERE id = 1 AND NOT EXISTS (SELECT 1 FROM branches WHERE is_main = TRUE);
 
             -- Partial unique indexes: uniqueness ONLY enforced on active (non-deleted) records.
             -- This allows re-creation of the same email/barcode/code after a soft delete.
@@ -984,46 +1046,24 @@ async function initDb() {
 
 
 
-        // SaaS MULTI-TENANT ARCHITECTURE LOOP
-        // Natively inject tenant_id global sandboxes across all 28 operational tables
-        const saasTables = [
-            'proforma_invoices', 'proforma_invoice_items', 'company_transactions',
-            'sales_invoices', 'sales_invoice_items', 'product_batches', 'transactions',
-            'refunds', 'customers', 'shifts', 'customer_payments', 'expenses',
-            'activity_logs', 'system_settings', 'customer_ledger', 'shelf_inventory',
-            'shelf_movements', 'stock_adjustments', 'stock_takes', 'stock_take_items',
-            'reorder_alerts', 'inventory_audit_log', 'goods_received', 'stock_transfers',
-            'stock_transfer_items', 'price_lists', 'price_list_items', 'tax_rules'
+        // Composite Indexes for Enterprise Multitenancy and Scalability
+        const compositeIndexes = [
+            `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(100),
+                ADD COLUMN IF NOT EXISTS stock_applied BOOLEAN,
+                ADD COLUMN IF NOT EXISTS payment_reference VARCHAR(255),
+                ADD COLUMN IF NOT EXISTS promo_code VARCHAR(50),
+                ADD COLUMN IF NOT EXISTS discount_amount DECIMAL(12, 2)`,
+            `CREATE UNIQUE INDEX IF NOT EXISTS transactions_idempotency_idx ON transactions (tenant_id, idempotency_key) WHERE idempotency_key IS NOT NULL`,
+            `CREATE INDEX IF NOT EXISTS idx_sales_tenant_created ON sales (tenant_id, created_at DESC)`,
+            `CREATE INDEX IF NOT EXISTS idx_transactions_tenant_created ON transactions (tenant_id, created_at DESC)`,
+            `CREATE INDEX IF NOT EXISTS idx_customers_tenant_phone ON customers (tenant_id, phone)`,
+            `CREATE INDEX IF NOT EXISTS idx_activity_logs_tenant_created ON activity_logs (tenant_id, created_at DESC)`
         ];
-        
-        for (const table of saasTables) {
+        for (const idxQuery of compositeIndexes) {
             try {
-                // Ensure table structure exists and forcefully map sandbox parameter
-                await pool.query(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS tenant_id INT REFERENCES tenants(id) DEFAULT 1;`);
-                await pool.query(`UPDATE ${table} SET tenant_id = 1 WHERE tenant_id IS NULL;`);
-                
-                // RLS: Natively lock the database table to the current Express Session context mathematically
-                await pool.query(`ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY;`);
-                await pool.query(`DROP POLICY IF EXISTS tenant_isolation_policy ON ${table};`);
-                await pool.query(`
-                    CREATE POLICY tenant_isolation_policy ON ${table}
-                    FOR ALL
-                    USING (
-                        NULLIF(current_setting('app.current_tenant', true), '') IS NULL 
-                        OR tenant_id = NULLIF(current_setting('app.current_tenant', true), '')::int
-                    );
-                `);
-                
-                // Magic Mechanism: Missing API INSERT structures automatically inherit the Sandbox Default!
-                await pool.query(`
-                    ALTER TABLE ${table} ALTER COLUMN tenant_id 
-                    SET DEFAULT COALESCE(NULLIF(current_setting('app.current_tenant', true), '')::int, 1);
-                `);
-            } catch (err) {
-                // If the table doesn't exist yet, we can gracefully skip
-                if (err.code !== '42P01') { 
-                    console.error(`Error enforcing tenant_id on sandbox table ${table}:`, err.message);
-                }
+                await pool.query(idxQuery);
+            } catch (idxErr) {
+                // Graceful skip if table not created yet
             }
         }
 
@@ -1032,7 +1072,7 @@ async function initDb() {
         console.error('DB Init Error:', err);
     }
 }
-initDb();
+initDb().then(() => tenantIsolation.setup(pool));
 console.log('initDb() called');
 
 // Security middleware
@@ -1092,6 +1132,12 @@ app.options(/.*/, cors(corsOptions)); // Enable pre-flight for all routes
 app.use(express.json({ limit: '50mb' })); // Limit JSON body size to allow PDF attachments
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
+// Enterprise Token Blacklist & Session Revocation
+const tokenBlacklist = new Set();
+setInterval(() => {
+    if (tokenBlacklist.size > 20000) tokenBlacklist.clear();
+}, 6 * 60 * 60 * 1000);
+
 // Middleware to verify JWT token or Session (Hybrid approach)
 const authenticateToken = (req, res, next) => {
     const authHeader = req.headers['authorization'];
@@ -1106,16 +1152,22 @@ const authenticateToken = (req, res, next) => {
         if (userPayload.role) userPayload.role = userPayload.role.toLowerCase();
         req.user = userPayload;
 
-        // CEOs and System Admins bypass the sandbox (Empty String Sandbox Bypass Native SQL mapped)
-        const activeTenantSandbox = (userPayload.role === 'ceo' || userPayload.role === 'admin') 
-            ? '' 
-            : (userPayload.tenant_id ? userPayload.tenant_id.toString() : '1');
+        // req.route.path is the matched pattern, so letter case or slashes cannot dodge it
+        if (!isAllowed(userPayload.role, req.method, req.route.path)) {
+            return res.status(403).json({ message: 'Unauthorized' });
+        }
+        stampActor(req.body, userPayload.id);
+
+        const tenantId = userPayload.tenant_id ? userPayload.tenant_id.toString() : '1';
             
         // Engulf the remaining endpoint execution inside the Postgres RLS interceptor
-        tenantContext.run(activeTenantSandbox, () => next());
+        tenantContext.run({ tenantId }, () => next());
     };
 
     if (token) {
+        if (tokenBlacklist.has(token)) {
+            return res.status(401).json({ message: 'Session has been revoked. Please log in again.' });
+        }
         jwt.verify(token, JWT_SECRET, (err, user) => {
             if (err) return res.status(403).json({ message: 'Invalid or expired token' });
             enforceSaaSBoundary(user);
@@ -1129,109 +1181,126 @@ const authenticateToken = (req, res, next) => {
     }
 };
 
+// Session Revocation Endpoint
+app.post('/api/auth/revoke', authenticateToken, (req, res) => {
+    const authHeader = req.headers['authorization'];
+    const token = authHeader && authHeader.split(' ')[1];
+    if (token) tokenBlacklist.add(token);
+    if (req.session) {
+        req.session.destroy(() => {});
+    }
+    res.json({ success: true, message: 'Session revoked successfully' });
+});
+
+// Guessing the manager override code must be slow
+const overrideLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 30,
+    skip: req => !req.path.includes('verify-auth-code') && !req.body?.overrideCode,
+    message: { message: 'Too many attempts. Try again later.' }
+});
+
 // Root Route - Redirect to login
 app.get('/', (req, res) => {
     res.redirect('/login');
 });
 
-// Redirect trailing slash requests (e.g. /inventory/ -> /inventory)
+// Normalize multiple slashes and redirect .html requests to clean canonical routes
 app.use((req, res, next) => {
-    if (req.path.substr(-1) === '/' && req.path.length > 1) {
-        const query = req.url.slice(req.path.length);
-        res.redirect(301, req.path.slice(0, -1) + query);
-    } else {
-        next();
+    let cleanPath = req.path.replace(/\/+/g, '/');
+    if (cleanPath.endsWith('.html')) {
+        cleanPath = cleanPath.slice(0, -5);
     }
+    if (cleanPath.length > 1 && cleanPath.endsWith('/')) {
+        cleanPath = cleanPath.slice(0, -1);
+    }
+    if (cleanPath !== req.path) {
+        const query = req.url.slice(req.path.length);
+        return res.redirect(301, cleanPath + query);
+    }
+    next();
 });
 
-// Explicitly serve HTML pages to avoid directory conflicts
-app.get('/inventory', (req, res) => {
-    res.sendFile(path.join(__dirname, 'inventory.html'));
-});
-app.get('/promotions', (req, res) => {
-    res.sendFile(path.join(__dirname, 'promotions.html'));
-});
+// Server-side Route Guard Middleware for HTML page endpoints (Defense-in-depth)
+const PAGE_ROLES = {
+    CEO_ONLY: ['ceo', 'admin'],
+    MANAGERS: ['admin', 'manager', 'store_manager'],
+    STAFF_ALL: ['admin', 'manager', 'store_manager', 'cashier', 'teller'],
+    COMPANY: ['company', 'business_client'],
+    ALL_USERS: ['ceo', 'admin', 'manager', 'store_manager', 'cashier', 'teller', 'company', 'business_client']
+};
+
+const guardPageRoute = (allowedRoles, htmlFile) => (req, res) => {
+    const sessionUser = req.session && (req.session.user || req.session.companyUser);
+    if (sessionUser && sessionUser.role) {
+        const role = (sessionUser.role || '').toLowerCase();
+        if (Array.isArray(allowedRoles) && !allowedRoles.includes(role)) {
+            // Unauthorized access attempt: Destroy session and redirect to /login
+            if (req.session) {
+                req.session.destroy(() => {});
+            }
+            return res.redirect('/login?unauthorized=true');
+        }
+    }
+    res.sendFile(path.join(__dirname, htmlFile));
+};
+
+// Explicitly serve HTML pages with role authorization guards
 app.get('/login', (req, res) => {
     res.sendFile(path.join(__dirname, 'login.html'));
-});
-app.get('/dashboard', (req, res) => {
-    res.sendFile(path.join(__dirname, 'dashboard.html'));
-});
-app.get('/ceo-portal', (req, res) => {
-    res.sendFile(path.join(__dirname, 'ceo-portal.html'));
-});
-app.get('/company-portal', (req, res) => {
-    res.sendFile(path.join(__dirname, 'company-portal.html'));
-});
-app.get('/tax-management', (req, res) => {
-    res.sendFile(path.join(__dirname, 'tax-management.html'));
-});
-app.get('/open-shift', (req, res) => {
-    res.sendFile(path.join(__dirname, 'open-shift.html'));
-});
-app.get('/sales-dashboard', (req, res) => {
-    res.sendFile(path.join(__dirname, 'sales-dashboard.html'));
-});
-app.get('/profitability', (req, res) => {
-    res.sendFile(path.join(__dirname, 'profitability.html'));
-});
-app.get('/pos-register', (req, res) => {
-    res.sendFile(path.join(__dirname, 'pos-register.html'));
-});
-app.get('/credit-customers', (req, res) => {
-    res.sendFile(path.join(__dirname, 'credit-customers.html'));
-});
-app.get('/reports', (req, res) => {
-    res.sendFile(path.join(__dirname, 'reports.html'));
-});
-app.get('/settings', (req, res) => {
-    res.sendFile(path.join(__dirname, 'settings.html'));
-});
-app.get('/bulk-upload', (req, res) => {
-    res.sendFile(path.join(__dirname, 'bulk-upload.html'));
-});
-app.get('/categories', (req, res) => {
-    res.sendFile(path.join(__dirname, 'categories.html'));
-});
-app.get('/close-shift', (req, res) => {
-    res.sendFile(path.join(__dirname, 'close-shift.html'));
-});
-app.get('/customer-display', (req, res) => {
-    res.sendFile(path.join(__dirname, 'customer-display.html'));
-});
-app.get('/customers', (req, res) => {
-    res.sendFile(path.join(__dirname, 'customers.html'));
 });
 app.get('/forgot-password', (req, res) => {
     res.sendFile(path.join(__dirname, 'forgot-password.html'));
 });
-app.get('/locations', (req, res) => {
-    res.sendFile(path.join(__dirname, 'locations.html'));
-});
-app.get('/payment', (req, res) => {
-    res.sendFile(path.join(__dirname, 'payment.html'));
-});
-app.get('/pos', (req, res) => {
-    res.sendFile(path.join(__dirname, 'pos.html'));
-});
-app.get('/profile', (req, res) => {
-    res.sendFile(path.join(__dirname, 'profile.html'));
-});
-app.get('/purchase-orders', (req, res) => {
-    res.sendFile(path.join(__dirname, 'purchase-orders.html'));
-});
-app.get('/receipt', (req, res) => {
-    res.sendFile(path.join(__dirname, 'receipt.html'));
-});
 app.get('/reset-password', (req, res) => {
     res.sendFile(path.join(__dirname, 'reset-password.html'));
 });
-app.get('/suppliers', (req, res) => {
-    res.sendFile(path.join(__dirname, 'suppliers.html'));
+app.get('/help', (req, res) => {
+    res.sendFile(path.join(__dirname, 'help.html'));
 });
-app.get('/transactions', (req, res) => {
-    res.sendFile(path.join(__dirname, 'transactions.html'));
+app.get('/privacy', (req, res) => {
+    res.sendFile(path.join(__dirname, 'privacy.html'));
 });
+app.get('/terms', (req, res) => {
+    res.sendFile(path.join(__dirname, 'terms.html'));
+});
+
+// CEO & Admin Portal
+app.get('/ceo-portal', guardPageRoute(PAGE_ROLES.CEO_ONLY, 'ceo-portal.html'));
+app.get('/tax-management', guardPageRoute(PAGE_ROLES.CEO_ONLY, 'tax-management.html'));
+app.get('/settings', guardPageRoute(PAGE_ROLES.CEO_ONLY, 'settings.html'));
+app.get('/locations', guardPageRoute(PAGE_ROLES.CEO_ONLY, 'locations.html'));
+
+// Management & Executive Portals
+app.get('/dashboard', guardPageRoute(PAGE_ROLES.MANAGERS, 'dashboard.html'));
+app.get('/inventory', guardPageRoute(PAGE_ROLES.MANAGERS, 'inventory.html'));
+app.get('/reports', guardPageRoute(PAGE_ROLES.MANAGERS, 'reports.html'));
+app.get('/sales-dashboard', guardPageRoute(PAGE_ROLES.MANAGERS, 'sales-dashboard.html'));
+app.get('/profitability', guardPageRoute(PAGE_ROLES.MANAGERS, 'profitability.html'));
+app.get('/bulk-upload', guardPageRoute(PAGE_ROLES.MANAGERS, 'bulk-upload.html'));
+app.get('/categories', guardPageRoute(PAGE_ROLES.MANAGERS, 'categories.html'));
+app.get('/negative-stock', guardPageRoute(PAGE_ROLES.MANAGERS, 'negative-stock.html'));
+app.get('/promotions', guardPageRoute(PAGE_ROLES.MANAGERS, 'promotions.html'));
+app.get('/transactions', guardPageRoute(PAGE_ROLES.STAFF_ALL, 'transactions.html'));
+app.get('/credit-customers', guardPageRoute(PAGE_ROLES.MANAGERS, 'credit-customers.html'));
+app.get('/purchase-orders', guardPageRoute(PAGE_ROLES.MANAGERS, 'purchase-orders.html'));
+app.get('/suppliers', guardPageRoute(PAGE_ROLES.MANAGERS, 'suppliers.html'));
+
+// POS & Staff Operations
+app.get('/pos', guardPageRoute(PAGE_ROLES.STAFF_ALL, 'pos.html'));
+app.get('/pos-register', guardPageRoute(PAGE_ROLES.MANAGERS, 'pos-register.html'));
+app.get('/open-shift', guardPageRoute(PAGE_ROLES.STAFF_ALL, 'open-shift.html'));
+app.get('/close-shift', guardPageRoute(PAGE_ROLES.STAFF_ALL, 'close-shift.html'));
+app.get('/payment', guardPageRoute(PAGE_ROLES.STAFF_ALL, 'payment.html'));
+app.get('/receipt', guardPageRoute(PAGE_ROLES.STAFF_ALL, 'receipt.html'));
+app.get('/customers', guardPageRoute(PAGE_ROLES.STAFF_ALL, 'customers.html'));
+app.get('/customer-display', guardPageRoute(PAGE_ROLES.STAFF_ALL, 'customer-display.html'));
+
+// Corporate B2B Client Portal
+app.get('/company-portal', guardPageRoute(PAGE_ROLES.COMPANY, 'company-portal.html'));
+
+// Profile & Account
+app.get('/profile', guardPageRoute(PAGE_ROLES.ALL_USERS, 'profile.html'));
 
 // Forgot Password Endpoint
 app.post('/forgot-password', async (req, res) => {
@@ -1320,6 +1389,36 @@ app.post('/login', loginLimiter, [
         );
 
         if (userResult.rows.length === 0) {
+            // Check company_users fallback
+            const companyRes = await pool.query(
+                'SELECT id, company_id, company_name, email, password, contact_person, phone, address, status, tenant_id FROM company_users WHERE LOWER(email) = LOWER($1)',
+                [email]
+            );
+            if (companyRes.rows.length > 0) {
+                const compUser = companyRes.rows[0];
+                if (compUser.status !== 'Active') {
+                    return res.status(403).json({ success: false, message: 'Company account is inactive.' });
+                }
+                const validPass = await bcrypt.compare(password, compUser.password);
+                if (validPass) {
+                    req.session.companyUser = {
+                        id: compUser.id,
+                        company_id: compUser.company_id,
+                        company_name: compUser.company_name,
+                        email: compUser.email,
+                        role: 'company',
+                        tenant_id: compUser.tenant_id || 1
+                    };
+                    const token = jwt.sign(req.session.companyUser, JWT_SECRET, { expiresIn: '8h' });
+                    return res.json({
+                        success: true,
+                        message: 'Login successful',
+                        user: req.session.companyUser,
+                        token,
+                        redirectTo: '/company-portal'
+                    });
+                }
+            }
             return res.status(401).json({
                 success: false,
                 message: 'Invalid credentials'
@@ -1469,6 +1568,7 @@ app.post('/api/company/login', [
             phone: user.phone,
             address: user.address,
             store_id: user.id + 1000, // Use a unique offset to avoid collision with physical branches
+            role: 'company',
             type: 'company'
         };
 
@@ -1486,6 +1586,7 @@ app.post('/api/company/login', [
                 phone: user.phone,
                 address: user.address,
                 store_id: user.id + 1000,
+                role: 'company',
                 type: 'company'
             }
         });
@@ -1612,19 +1713,22 @@ app.post('/api/company/change-password', authenticateToken, async (req, res) => 
 // ============ USER MANAGEMENT ENDPOINTS ============
 
 // Get all users
-app.get('/api/users', authenticateToken, async (req, res) => {
+// `pool` is looked up per call so the tenant-aware pool.query wrapper applies
+const { requireUserManager, loadTarget } = createUserAccess({ query: (...args) => pool.query(...args) });
+
+app.get('/api/users', authenticateToken, requireUserManager, async (req, res) => {
     try {
         let query = `
             SELECT id, username, name as "fullName", employee_id as "employeeId", 
                    phone, email, role, store_location as store, status, created_at 
             FROM users 
-            WHERE deleted_at IS NULL
+            WHERE deleted_at IS NULL AND COALESCE(tenant_id, 1) = $1
         `;
-        const params = [];
+        const params = [req.actor.tenant_id];
 
-        if (req.user.role !== 'admin' && req.user.role !== 'ceo' && req.user.store_location) {
-            query += ` AND store_location = $1`;
-            params.push(req.user.store_location);
+        if (req.actor.role !== 'admin' && req.actor.role !== 'ceo' && req.actor.store_location) {
+            query += ` AND store_location = $2`;
+            params.push(req.actor.store_location);
         }
 
         query += ` ORDER BY created_at DESC`;
@@ -1638,17 +1742,17 @@ app.get('/api/users', authenticateToken, async (req, res) => {
 });
 
 // Create user
-app.post('/api/users', authenticateToken, async (req, res) => {
+app.post('/api/users', authenticateToken, requireUserManager, async (req, res) => {
     const { username, fullName, employeeId, phone, email, role, store, password } = req.body;
 
     try {
-        const userRole = req.user.role;
-        if (userRole !== 'admin' && userRole !== 'manager' && userRole !== 'ceo') return res.status(403).json({ message: 'Unauthorized' });
+        if (!canAssign(req.actor, role)) return res.status(403).json({ message: 'You cannot create a user with that role' });
+        if (!validPassword(password)) return res.status(400).json({ message: `Password must be at least ${MIN_PASSWORD} characters` });
 
         // Resolve store_id from branches table to ensure correct settings/VAT linkage
         let storeId = null;
         if (store) {
-            const branchRes = await pool.query('SELECT id FROM branches WHERE location = $1 OR name = $1', [store]);
+            const branchRes = await pool.query('SELECT id FROM branches WHERE (location = $1 OR name = $1) AND COALESCE(tenant_id, 1) = $2', [store, req.actor.tenant_id]);
             if (branchRes.rows.length > 0) storeId = branchRes.rows[0].id;
         }
 
@@ -1657,9 +1761,9 @@ app.post('/api/users', authenticateToken, async (req, res) => {
         const hashedPassword = await bcrypt.hash(password, salt);
 
         await pool.query(`
-            INSERT INTO users (username, name, employee_id, phone, email, role, store_location, store_id, password, status)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'Active')
-        `, [username, fullName, employeeId, phone, email.toLowerCase(), role.toLowerCase(), store, storeId, hashedPassword]);
+            INSERT INTO users (username, name, employee_id, phone, email, role, store_location, store_id, password, status, tenant_id)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'Active', $10)
+        `, [username, fullName, employeeId, phone, email.toLowerCase(), role.toLowerCase(), store, storeId, hashedPassword, req.actor.tenant_id]);
 
         await logActivity(req, 'CREATE_USER', { username, role, store });
 
@@ -1675,23 +1779,26 @@ app.post('/api/users', authenticateToken, async (req, res) => {
 });
 
 // Update user
-app.put('/api/users/:id', authenticateToken, async (req, res) => {
+app.put('/api/users/:id', authenticateToken, requireUserManager, loadTarget, async (req, res) => {
     const { id } = req.params;
-    const userRole = req.user.role;
-    if (userRole !== 'admin' && userRole !== 'manager' && userRole !== 'ceo') return res.status(403).json({ message: 'Unauthorized' });
     const { fullName, username, email, phone, role, store, status } = req.body;
+
+    const keepsRole = String(role || '').toLowerCase() === String(req.targetUser.role).toLowerCase();
+    const allowed = isSelf(req)
+        ? keepsRole || canAssign(req.actor, role)
+        : canManage(req.actor, req.targetUser) && canAssign(req.actor, role);
+    if (!allowed) return res.status(403).json({ message: 'You cannot make that change to this user' });
 
     try {
         // Resolve store_id
         let storeId = null;
         if (store) {
-            const branchRes = await pool.query('SELECT id FROM branches WHERE location = $1 OR name = $1', [store]);
+            const branchRes = await pool.query('SELECT id FROM branches WHERE (location = $1 OR name = $1) AND COALESCE(tenant_id, 1) = $2', [store, req.actor.tenant_id]);
             if (branchRes.rows.length > 0) storeId = branchRes.rows[0].id;
         }
 
-        // Fetch current status to determine action type
-        const userRes = await pool.query('SELECT status FROM users WHERE id = $1', [id]);
-        const currentStatus = userRes.rows[0]?.status;
+        // Current status determines the action type
+        const currentStatus = req.targetUser.status;
 
         // Convert empty strings to null to prevent unique constraint violations on ''
         const dbUsername = username && username.trim() !== '' ? username.trim() : null;
@@ -1722,8 +1829,10 @@ app.put('/api/users/:id', authenticateToken, async (req, res) => {
 });
 
 // Delete user (Permanent delete)
-app.delete('/api/users/:id', authenticateToken, async (req, res) => {
+app.delete('/api/users/:id', authenticateToken, requireUserManager, loadTarget, async (req, res) => {
     const { id } = req.params;
+    if (isSelf(req)) return res.status(400).json({ message: 'You cannot delete your own account' });
+    if (!canManage(req.actor, req.targetUser)) return res.status(403).json({ message: 'You cannot delete this user' });
     try {
         // Soft delete: mark as deleted, revoke access — record kept for data retention
         await pool.query(
@@ -1739,9 +1848,11 @@ app.delete('/api/users/:id', authenticateToken, async (req, res) => {
 });
 
 // Reset Password
-app.post('/api/users/:id/reset-password', authenticateToken, async (req, res) => {
+app.post('/api/users/:id/reset-password', authenticateToken, requireUserManager, loadTarget, async (req, res) => {
     const { id } = req.params;
     const { password } = req.body;
+    if (!isSelf(req) && !canManage(req.actor, req.targetUser)) return res.status(403).json({ message: "You cannot reset this user's password" });
+    if (!validPassword(password)) return res.status(400).json({ message: `Password must be at least ${MIN_PASSWORD} characters` });
 
     try {
         const salt = await bcrypt.genSalt(10);
@@ -1831,9 +1942,7 @@ app.get('/api/dashboard', authenticateToken, async (req, res) => {
             );
             const branchRow = branchLookup.rows[0];
 
-            const aliases = new Set(
-                [storeLocation, branchRow?.name, branchRow?.location].filter(Boolean)
-            );
+            const candidates = [storeLocation, branchRow?.name, branchRow?.location].filter(Boolean);
 
             const productsRes = await pool.query(
                 'SELECT stock_levels, reorder_level FROM products WHERE tenant_id = $1',
@@ -1841,13 +1950,7 @@ app.get('/api/dashboard', authenticateToken, async (req, res) => {
             );
 
             for (const product of productsRes.rows) {
-                const levels = typeof product.stock_levels === 'string'
-                    ? JSON.parse(product.stock_levels || '{}')
-                    : (product.stock_levels || {});
-                let branchStock = 0;
-                for (const alias of aliases) {
-                    branchStock += parseInt(levels[alias]) || 0;
-                }
+                const branchStock = resolveBranchStockFromLevels(product.stock_levels, candidates);
                 const reorder = product.reorder_level ?? 10;
                 if (branchStock <= 0) outOfStockCount++;
                 else if (branchStock <= reorder) lowStockCount++;
@@ -2406,10 +2509,25 @@ app.get('/api/products/full', authenticateToken, async (req, res) => {
         let userBranch = dbUser.store_location || req.user.store_location || 'Main Warehouse';
         const isRestricted = req.user.role !== 'admin' && req.user.role !== 'ceo';
 
-        // Core mapping: Always link external company portals directly to the primary warehouse
+        // Core mapping: Always link external company portals directly to the primary/main warehouse
         if (req.user.role === 'business_client' || req.user.type === 'company') {
-            userBranch = process.env.MAIN_BRANCH_LOCATION || 'Amasaman';
+            // Resolve main branch name from DB so it matches actual stock_levels keys
+            try {
+                const mainBranchRes = await pool.query(
+                    `SELECT name, location FROM branches WHERE is_main = TRUE AND deleted_at IS NULL LIMIT 1`
+                );
+                if (mainBranchRes.rows.length > 0) {
+                    userBranch = mainBranchRes.rows[0].name || mainBranchRes.rows[0].location;
+                } else {
+                    // Fallback: use branch id=1
+                    const fallbackRes = await pool.query('SELECT name, location FROM branches WHERE id = 1 LIMIT 1');
+                    userBranch = fallbackRes.rows[0]?.name || process.env.MAIN_BRANCH_LOCATION || 'Main Branch';
+                }
+            } catch (branchErr) {
+                userBranch = process.env.MAIN_BRANCH_LOCATION || 'Main Branch';
+            }
         }
+
 
         // Ensure all products have stock_levels initialized
         await pool.query(`
@@ -2477,21 +2595,11 @@ app.get('/api/products/full', authenticateToken, async (req, res) => {
         const branchRow = branchRes.rows[0];
         const branchStockKey = branchRow?.name || userBranch;
 
-        // Build generic alias set: userBranch + canonical name + canonical location
-        // This covers all known key variants without hardcoding branch names
-        const branchKeySet = new Set(
-            [userBranch, branchStockKey, branchRow?.location].filter(Boolean)
-        );
+        // Build candidate list for branch stock resolution (exact, case-insensitive, and fuzzy)
+        const branchCandidates = [userBranch, branchStockKey, branchRow?.location].filter(Boolean);
 
         const rows = result.rows.map(p => {
-            const levels = p.stock_levels || {};
-            const levelsObj = typeof levels === 'string' ? JSON.parse(levels) : levels;
-
-            // Sum stock across ALL known key aliases for this branch
-            let branchStock = 0;
-            for (const key of branchKeySet) {
-                branchStock += parseInt(levelsObj[key]) || 0;
-            }
+            const branchStock = resolveBranchStockFromLevels(p.stock_levels, branchCandidates);
 
             // Add stock_for_branch field for frontend
             p.stock_for_branch = branchStock;
@@ -2515,19 +2623,22 @@ app.get('/api/products/full', authenticateToken, async (req, res) => {
         let finalTotal = totalItems;
 
         if (lowStockOnly || outOfStockOnly) {
-            // Filter for either low stock (>0 and <=reorder) or out of stock (<=0)
+            // Use p.stock — already correctly set:
+            //   - branch stock for restricted/business_client users
+            //   - total stock for admin/CEO
+            // This ensures the filter matches exactly what is displayed in the table.
             const filteredSet = rows.filter(p => {
-                const s = (p.stock_for_branch !== undefined && p.stock_for_branch !== null)
-                    ? p.stock_for_branch
-                    : (p.stock || 0);
+                const s = Number(p.stock ?? 0);
                 const reorder = (p.reorder_level !== null && p.reorder_level !== undefined)
-                    ? p.reorder_level
+                    ? Number(p.reorder_level)
                     : 10;
-                
-                if (outOfStockOnly) {
-                    return s <= 0;
+
+                if (outOfStockOnly && lowStockOnly) {
+                    return s <= reorder;              // Both checked: all at or below reorder
+                } else if (outOfStockOnly) {
+                    return s <= 0;                    // Strictly zero or negative
                 } else if (lowStockOnly) {
-                    return s > 0 && s <= reorder;
+                    return s > 0 && s <= reorder;    // Positive but at or below reorder level
                 }
                 return true;
             });
@@ -2536,6 +2647,7 @@ app.get('/api/products/full', authenticateToken, async (req, res) => {
             const startIdx = (page - 1) * (requestedLimit || finalTotal);
             finalRows = requestedLimit ? filteredSet.slice(startIdx, startIdx + requestedLimit) : filteredSet;
         }
+
 
         // Set header with branch key for frontend reference
         res.setHeader('X-Branch-Stock-Key', branchStockKey);
@@ -3213,15 +3325,6 @@ app.get('/api/categories', authenticateToken, async (req, res) => {
             params.push(req.user.store_id);
         }
         query += ' ORDER BY name';
-
-        // Auto-create table if not exists (for ease of setup)
-        await pool.query(`CREATE TABLE IF NOT EXISTS categories (
-            id SERIAL PRIMARY KEY,
-            name VARCHAR(100) NOT NULL,
-            description TEXT,
-            branch_id INT,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )`);
 
         const result = await pool.query(query, params);
         res.json(result.rows);
@@ -3992,14 +4095,9 @@ app.get('/api/inventory/negative-analysis', authenticateToken, async (req, res) 
             const levels = typeof row.stock_levels === 'string' ? JSON.parse(row.stock_levels) : (row.stock_levels || {});
             let checkStock = 0;
 
-            if (isCompany) {
-                // Dynamically resolve stock for this branch — no hardcoded names
-                const matchKey = Object.keys(levels).find(k => k.toLowerCase() === (branchStockKey || '').toLowerCase())
-                    || Object.keys(levels).find(k => k.toLowerCase() === (userBranch || '').toLowerCase());
-                checkStock = parseInt(matchKey ? levels[matchKey] : 0);
-            } else if (!isAdmin) {
-                const manualFallback = req.user && req.user.store_location ? req.user.store_location : 'Main Warehouse';
-                checkStock = parseInt(levels[branchStockKey] !== undefined ? levels[branchStockKey] : levels[manualFallback] !== undefined ? levels[manualFallback] : 0);
+            if (isCompany || !isAdmin) {
+                const candidates = [userBranch, branchStockKey, branchRes.rows[0]?.location].filter(Boolean);
+                checkStock = resolveBranchStockFromLevels(levels, candidates);
             } else {
                 checkStock = parseInt(row.stock || 0); // Admins check global stock
             }
@@ -4256,66 +4354,15 @@ app.get('/transactions/:id', authenticateToken, async (req, res) => {
 });
 
 // Finalize Transaction Endpoint
-app.put('/transactions/:id/finalize', authenticateToken, async (req, res) => {
-    if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
-
-    const { id } = req.params;
-    const { paymentMethod, receiptNumber, customerId } = req.body;
-
-    // Convert customerId to integer if provided
-    const parsedCustomerId = customerId ? parseInt(customerId) : null;
-
+app.put('/transactions/:id/finalize', authenticateToken, overrideLimiter, async (req, res) => {
     try {
-        const client = await pool.connect();
-        try {
-            await client.query('BEGIN');
-
-            let customerName = null;
-            // If paying by credit, update customer balance and get customer name
-            if (paymentMethod === 'credit' && parsedCustomerId) {
-                const txnRes = await client.query('SELECT total_amount, receipt_number, is_return FROM transactions WHERE id = $1', [id]);
-                const total = parseFloat(txnRes.rows[0].total_amount);
-                const isReturn = txnRes.rows[0].is_return || false;
-                const receiptNum = receiptNumber || txnRes.rows[0].receipt_number || ('RCP' + Date.now());
-
-                // Get customer details
-                const custDetailRes = await client.query('SELECT name, current_balance, credit_limit FROM customers WHERE id = $1 AND deleted_at IS NULL', [parsedCustomerId]);
-                if (custDetailRes.rows.length === 0) throw new Error('Customer not found');
-
-                customerName = custDetailRes.rows[0].name;
-
-                // For returns, subtract from balance (reduce debt). For sales, add to balance.
-                const balanceChange = isReturn ? -total : total;
-
-                const custRes = await client.query(
-                    'UPDATE customers SET current_balance = current_balance + $1 WHERE id = $2 RETURNING current_balance',
-                    [balanceChange, parsedCustomerId]
-                );
-                const newBalance = custRes.rows[0].current_balance;
-
-                // Add to Ledger (Part 2)
-                const ledgerDesc = isReturn ? `Credit Return - ${receiptNum}` : `Credit Sale - ${receiptNum}`;
-                const ledgerType = isReturn ? 'RETURN' : 'SALE';
-
-                await client.query(
-                    `INSERT INTO customer_ledger (customer_id, date, description, type, debit, credit, balance, transaction_id) 
-                     VALUES ($1, NOW(), $2, $3, $4, $5, $6, $7)`,
-                    [parsedCustomerId, ledgerDesc, ledgerType, isReturn ? 0 : total, isReturn ? total : 0, newBalance, id]
-                );
-            }
-
-            await client.query(
-                "UPDATE transactions SET payment_method = $1, receipt_number = $2, customer_id = $3, customer_name = $4, status = 'completed' WHERE id = $5",
-                [paymentMethod, receiptNumber, parsedCustomerId || null, customerName, id]
-            );
-            await client.query('COMMIT');
-        } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
-
-        await logActivity(req, 'FINALIZE_TRANSACTION', { id, paymentMethod, receiptNumber });
+        const result = await inTransaction(client => sales.finalizeSale(client, req.user, req.params.id, req.body || {}));
+        if (!result.alreadyDone) {
+            await logActivity(req, 'FINALIZE_TRANSACTION', { id: req.params.id, paymentMethod: req.body.paymentMethod });
+        }
         res.json({ success: true });
     } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: 'Server error' });
+        saleFailure(res, err, 'payment');
     }
 });
 
@@ -4589,49 +4636,6 @@ app.get('/api/branch-mapping', authenticateToken, async (req, res) => {
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Server error' });
-    }
-});
-
-// --- DEBUG: Role Emulator / Switcher ---
-app.post('/api/debug/switch-role', authenticateToken, async (req, res) => {
-    const { role } = req.body;
-    try {
-        let targetRole = role.toLowerCase();
-        if (targetRole === 'teller') targetRole = 'cashier';
-
-        // Find a user with this role
-        let result = await pool.query("SELECT * FROM users WHERE role = $1 LIMIT 1", [targetRole]);
-
-        // Fallback for Manager -> Admin if no manager exists
-        if (result.rows.length === 0 && targetRole === 'manager') {
-            result = await pool.query("SELECT * FROM users WHERE role = 'admin' LIMIT 1");
-        }
-
-        if (result.rows.length === 0) {
-            return res.status(404).json({ message: `No user found for role: ${targetRole}` });
-        }
-
-        const user = result.rows[0];
-        req.session.user = {
-            id: user.id,
-            email: user.email,
-            name: user.name,
-            role: user.role,
-            store_id: user.store_id,
-            store_location: user.store_location
-        };
-
-        let redirectTo = '/open-shift';
-        if (user.role === 'admin' || user.role === 'manager') redirectTo = '/dashboard';
-        if (user.role === 'ceo') redirectTo = '/ceo-portal';
-
-        const token = jwt.sign(req.session.user, JWT_SECRET, { expiresIn: '8h' });
-        await logActivity(req, 'DEBUG_SWITCH_ROLE', { targetRole });
-
-        res.json({ success: true, token, redirectTo: redirectTo.replace(/^\//, ''), user: req.session.user });
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: 'Error switching role' });
     }
 });
 
@@ -5213,215 +5217,55 @@ app.get('/api/ceo/branch-performance', authenticateToken, async (req, res) => {
     } catch (e) { console.error(e); res.status(500).json({ message: 'Server error' }); }
 });
 
-// Create Transaction Endpoint
-app.post('/api/transactions', authenticateToken, async (req, res) => {
-    if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
-    if (!req.body) return res.status(400).json({ message: 'Invalid request: No body provided' });
+// Run sales work in one database transaction
+async function inTransaction(work) {
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+        const result = await work(client);
+        await client.query('COMMIT');
+        return result;
+    } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+    } finally {
+        client.release();
+    }
+}
 
-    const { items, total, refundAmount, paymentMethod, promoCode, discount, customerId, taxBreakdown, status, isReturn, originalTransactionId, returnItems } = req.body;
+const saleFailure = (res, err, what) => {
+    if (err instanceof sales.SaleError) return res.status(err.status).json({ message: err.message });
+    console.error(`${what} error:`, err);
+    res.status(500).json({ message: `Error processing ${what}` });
+};
+
+// Create a sale or a return (prices and refunds are worked out in sales.js)
+app.post('/api/transactions', authenticateToken, async (req, res) => {
+    if (!req.body) return res.status(400).json({ message: 'Invalid request: No body provided' });
+    const key = String(req.headers['x-idempotency-key'] || req.body.idempotencyKey || '').slice(0, 100) || null;
+    const replay = async () => key && (await pool.query(
+        'SELECT id, receipt_number FROM transactions WHERE idempotency_key = $1', [key])).rows[0];
+    const sendReplay = row => res.json({ success: true, isReplay: true, transactionId: row.id, receiptNumber: row.receipt_number });
 
     try {
-        const client = await pool.connect();
-        try {
-            await client.query('BEGIN');
+        const existing = await replay();
+        if (existing) return sendReplay(existing);
 
-            // Convert customerId to integer if provided
-            const parsedCustomerId = customerId ? parseInt(customerId) : null;
+        const result = await inTransaction(client => req.body.isReturn
+            ? sales.createReturn(client, req.user, req.body, key)
+            : sales.createSale(client, req.user, req.body, key));
 
-            // Fetch customer name if ID is provided (Ensures data consistency)
-            let customerName = null;
-            if (parsedCustomerId) {
-                const cRes = await client.query('SELECT name FROM customers WHERE id = $1 AND deleted_at IS NULL', [parsedCustomerId]);
-                if (cRes.rows.length > 0) customerName = cRes.rows[0].name;
-            }
-
-            // 1. Verify products exist (but allow negative stock)
-            for (const item of items) {
-                const res = await client.query('SELECT name FROM products WHERE barcode = $1 AND tenant_id = $2', [item.barcode, req.user.tenant_id]);
-                if (res.rows.length === 0) throw new Error(`Product ${item.barcode} not found`);
-            }
-
-            // Create transaction
-            const receiptNumber = (isReturn ? 'REF' : 'RCP') + Date.now();
-            const txnRes = await client.query(
-                `INSERT INTO transactions
-                (user_id, store_location, total_amount, original_total, current_total, payment_method, receipt_number, items, created_at, customer_id, customer_name, status, tax_breakdown, is_return, original_transaction_id, return_items)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
-                [req.user.id, req.user.store_location, total, isReturn ? 0 : total, total, paymentMethod, receiptNumber, JSON.stringify(items), parsedCustomerId, customerName, status || 'pending', JSON.stringify(taxBreakdown || []), isReturn || false, originalTransactionId || null, JSON.stringify(returnItems || [])]
-            );
-
-            // Handle Stock Management (Deduction for sales, Restoration for returns)
-            if (isReturn) {
-                if (originalTransactionId) {
-                    // Update original transaction totals
-                    const origTxn = await client.query('SELECT total_amount, receipt_number FROM transactions WHERE id = $1', [originalTransactionId]);
-                    const originalTotal = parseFloat(origTxn.rows[0].total_amount);
-                    const newTotal = originalTotal - refundAmount;
-
-                    await client.query(
-                        'UPDATE transactions SET has_returns = TRUE, original_total = $1, current_total = $2 WHERE id = $3',
-                        [originalTotal, newTotal, originalTransactionId]
-                    );
-
-                    // Record entry in refunds table
-                    await client.query(
-                        `INSERT INTO refunds (transaction_id, original_receipt_number, refund_receipt_number, refund_amount, payment_method, processed_by)
-                         VALUES ($1, $2, $3, $4, $5, $6)`,
-                        [originalTransactionId, origTxn.rows[0].receipt_number, receiptNumber, refundAmount, paymentMethod, req.user.id]
-                    );
-                }
-
-                // For returns, we need to ADD back stock (reverse the original sale)
-                for (const item of items) {
-                    // Resolve canonical branch name from user's store_location
-                    let storeLoc = req.user.store_location || 'Main Warehouse';
-                    const branchRes = await client.query('SELECT name FROM branches WHERE name = $1 OR location = $1', [storeLoc]);
-                    if (branchRes.rows.length > 0) {
-                        storeLoc = branchRes.rows[0].name;
-                    }
-
-                    // Get product ID - use item.id if available, otherwise lookup by barcode
-                    let productId = item.id;
-                    if (!productId && item.barcode) {
-                        const prodRes = await client.query('SELECT id FROM products WHERE barcode = $1 AND tenant_id = $2 LIMIT 1', [item.barcode, req.user.tenant_id]);
-                        if (prodRes.rows.length > 0) {
-                            productId = prodRes.rows[0].id;
-                        }
-                    }
-
-                    if (!productId) {
-                        console.error(`[RETURN] Cannot restore stock: No product ID or barcode for item ${item.name}`);
-                        continue; // Skip this item
-                    }
-
-                    const updateRes = await client.query(`
-                        UPDATE products 
-                        SET stock = COALESCE(stock, 0) + $1,
-                            stock_levels = jsonb_set(
-                                COALESCE(stock_levels, '{}'::jsonb), 
-                                ARRAY[$3::text], 
-                                to_jsonb(COALESCE((stock_levels->>$3::text)::int, 0) + $1)
-                            )
-                        WHERE id = $2
-                        RETURNING id, name, stock
-                    `, [item.qty, productId, storeLoc]);
-
-                    if (updateRes.rows.length > 0) {
-                    } else {
-                        console.error(`[RETURN] Failed to update stock for product ID ${productId}`);
-                    }
-
-                    const batches = await client.query(
-                        'SELECT * FROM product_batches WHERE product_barcode = $1 ORDER BY expiry_date ASC FOR UPDATE',
-                        [item.barcode]
-                    );
-
-                    let remainingQty = item.qty;
-                    for (const batch of batches.rows) {
-                        if (remainingQty <= 0) break;
-
-                        const addQty = Math.min(remainingQty, 999999); // Add to first available batch
-                        await client.query(
-                            'UPDATE product_batches SET quantity = quantity + $1 WHERE id = $2',
-                            [addQty, batch.id]
-                        );
-                        remainingQty -= addQty;
-                    }
-                }
-
-            } else {
-                // Normal sale - deduct stock
-                // Resolve canonical branch name for POS user
-                let storeLoc = req.user.store_location || 'Main Warehouse';
-                const branchRes = await client.query('SELECT id, name FROM branches WHERE name = $1 OR location = $1', [storeLoc]);
-                let branchId = req.user.store_id || 1;
-
-                if (branchRes.rows.length > 0) {
-                    storeLoc = branchRes.rows[0].name;
-                    branchId = branchRes.rows[0].id;
-                }
-
-                // Update stock and batches
-                for (const item of items) {
-                    // Deduct from total stock and specific location using product ID (not barcode)
-                    // This prevents affecting other products sharing the same barcode
-
-                    await client.query(`
-                        UPDATE products 
-                        SET stock = COALESCE(stock, 0) - $1,
-                            stock_levels = jsonb_set(
-                                COALESCE(stock_levels, '{}'::jsonb), 
-                                ARRAY[$3::text], 
-                                to_jsonb(COALESCE((stock_levels->>$3::text)::int, 0) - $1)
-                            )
-                        WHERE id = $2
-                    `, [item.qty, item.id, storeLoc]);
-
-                    // FIFO/FEFO Batch Deduction
-                    // Get batches ordered by expiry (FEFO)
-                    const batches = await client.query(
-                        'SELECT * FROM product_batches WHERE product_barcode = $1 AND quantity > 0 ORDER BY expiry_date ASC FOR UPDATE',
-                        [item.barcode]
-                    );
-
-                    let remainingQty = item.qty;
-                    for (const batch of batches.rows) {
-                        if (remainingQty <= 0) break;
-                        const deduct = Math.min(remainingQty, batch.quantity);
-                        await client.query(
-                            'UPDATE product_batches SET quantity = quantity - $1 WHERE id = $2',
-                            [deduct, batch.id]
-                        );
-                        remainingQty -= deduct;
-                    }
-
-                    // Log audit for each item sold (using product id for accurate lookup)
-                    await client.query(`
-                        INSERT INTO inventory_audit_log (action_type, product_barcode, quantity_before, quantity_after, reference_id, reference_type, user_id, branch_id)
-                        SELECT 'Sale', $1, stock + $2, stock, $3, 'Transaction', $4, $5 FROM products WHERE id = $6
-                    `, [item.barcode, item.qty, txnRes.rows[0].id, req.user.id, branchId, item.id]);
-                }
-            }
-
-            // Update Promotion Usage (for both sales and returns)
-            if (promoCode && discount > 0) {
-                const discountChange = isReturn ? -discount : discount;
-
-                // Update global total
-                await client.query(
-                    'UPDATE promotions SET total_discounted = COALESCE(total_discounted, 0) + $1 WHERE code = $2',
-                    [discountChange, promoCode]
-                );
-
-                // Update branch specific usage
-                const branchId = req.user.store_id || 1;
-                await client.query(`
-                    INSERT INTO promotion_usage (promotion_code, branch_id, total_discounted)
-                    VALUES ($1, $2, $3)
-                    ON CONFLICT (promotion_code, branch_id)
-                    DO UPDATE SET total_discounted = promotion_usage.total_discounted + $3
-                `, [promoCode, branchId, discountChange]);
-            }
-
-            await client.query('COMMIT');
-
-            // Log appropriate activity
-            if (isReturn) {
-                await logActivity(req, 'RETURN_SALE', { total: -total, receiptNumber, itemCount: items.length, originalTransactionId });
-            } else {
-                await logActivity(req, 'POS_SALE', { total, receiptNumber, itemCount: items.length });
-            }
-
-            res.json({ success: true, receiptNumber, transactionId: txnRes.rows[0].id });
-        } catch (e) {
-            await client.query('ROLLBACK');
-            throw e;
-        } finally {
-            client.release();
-        }
+        await logActivity(req, result.isReturn ? 'RETURN_SALE' : 'POS_SALE', {
+            total: result.total, receiptNumber: result.receiptNumber, itemCount: result.itemCount
+        });
+        res.json({ success: true, ...result });
     } catch (err) {
-        console.error('Transaction error:', err);
-        res.status(500).json({ message: 'Error processing transaction' });
+        // Two identical requests at once: the database lets only one in
+        if (err.code === '23505' && key) {
+            const winner = await replay();
+            if (winner) return sendReplay(winner);
+        }
+        saleFailure(res, err, 'transaction');
     }
 });
 
@@ -5959,7 +5803,9 @@ app.get('/api/settings', authenticateToken, async (req, res) => {
             result = await pool.query('SELECT * FROM system_settings WHERE branch_id = 1');
         }
 
-        res.json(result.rows[0] || {});
+        // the manager approval code is only served by /api/settings/auth-code
+        const { credit_auth_code, credit_auth_code_expiry, ...settings } = result.rows[0] || {};
+        res.json(settings);
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Server error' });
@@ -5968,22 +5814,23 @@ app.get('/api/settings', authenticateToken, async (req, res) => {
 
 
 app.post('/api/settings', authenticateToken, async (req, res) => {
-    // Allow admin, ceo, or company users
-    if (req.user.role !== 'admin' && req.user.role !== 'ceo' && req.user.type !== 'company') {
+    // Allow admin, ceo, manager, store_manager, or company users
+    const userRole = (req.user.role || '').toLowerCase();
+    if (userRole !== 'admin' && userRole !== 'ceo' && req.user.type !== 'company' && userRole !== 'manager' && userRole !== 'store_manager') {
         return res.status(403).json({ message: 'Unauthorized. Only authorized users can change settings.' });
     }
 
     const {
         storeName, currencySymbol, vatRate, receiptFooter, taxId, phone, monthlyTarget,
-        bankName, bankAccountName, bankAccountNumber, bankBranch, momoNumber, momoName
+        bankName, bankAccountName, bankAccountNumber, bankBranch, momoNumber, momoName, address
     } = req.body;
     // Company portal users always manage the master settings (branch_id=1)
     const branchId = req.user.type === 'company' ? 1 : (req.user.store_id || 1);
 
     try {
         await pool.query(`
-            INSERT INTO system_settings (id, branch_id, store_name, currency_symbol, vat_rate, receipt_footer, tax_id, phone, monthly_target, bank_name, bank_account_name, bank_account_number, bank_branch, momo_number, momo_name, updated_at)
-            VALUES ($1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, CURRENT_TIMESTAMP)
+            INSERT INTO system_settings (id, branch_id, store_name, currency_symbol, vat_rate, receipt_footer, tax_id, phone, monthly_target, bank_name, bank_account_name, bank_account_number, bank_branch, momo_number, momo_name, address, updated_at)
+            VALUES ($1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, CURRENT_TIMESTAMP)
             ON CONFLICT (id) DO UPDATE SET 
                 store_name = COALESCE($2, system_settings.store_name), 
                 currency_symbol = COALESCE($3, system_settings.currency_symbol), 
@@ -5998,8 +5845,9 @@ app.post('/api/settings', authenticateToken, async (req, res) => {
                 bank_branch = COALESCE($12, system_settings.bank_branch),
                 momo_number = COALESCE($13, system_settings.momo_number),
                 momo_name = COALESCE($14, system_settings.momo_name),
+                address = COALESCE($15, system_settings.address),
                 updated_at = CURRENT_TIMESTAMP
-        `, [branchId, storeName || null, currencySymbol || null, vatRate || null, receiptFooter || null, taxId || null, phone || null, monthlyTarget || null, bankName || null, bankAccountName || null, bankAccountNumber || null, bankBranch || null, momoNumber || null, momoName || null]);
+        `, [branchId, storeName || null, currencySymbol || null, vatRate || null, receiptFooter ?? null, taxId || null, phone ?? null, monthlyTarget || null, bankName || null, bankAccountName || null, bankAccountNumber || null, bankBranch || null, momoNumber || null, momoName || null, address ?? null]);
         await logActivity(req, 'UPDATE_SETTINGS', { storeName, vatRate });
         res.json({ success: true });
     } catch (err) {
@@ -6032,7 +5880,7 @@ app.get('/api/branches', authenticateToken, async (req, res) => {
     try {
         // Join with system_settings to get VAT
         const result = await pool.query(`
-            SELECT b.*, COALESCE(ss.vat_rate, 0.00) as vat_rate 
+            SELECT b.*, COALESCE(ss.vat_rate, 0.00) as vat_rate, COALESCE(b.is_main, FALSE) as is_main 
             FROM branches b
             LEFT JOIN system_settings ss ON b.id = ss.branch_id
             WHERE b.deleted_at IS NULL
@@ -6116,16 +5964,23 @@ app.delete('/api/branches/:id', authenticateToken, async (req, res) => {
     try {
         await client.query('BEGIN');
         
-        // Ensure this branch belongs to the user's tenant
-        const checkBranch = await client.query('SELECT name FROM branches WHERE id = $1 AND tenant_id = $2', [branchId, req.user.tenant_id]);
+        const tenantId = req.user.tenant_id || 1;
+        
+        // Ensure this branch belongs to the user's tenant (or tenant_id is null)
+        const checkBranch = await client.query('SELECT name FROM branches WHERE id = $1 AND (tenant_id = $2 OR tenant_id IS NULL)', [branchId, tenantId]);
         if (checkBranch.rows.length === 0) {
             await client.query('ROLLBACK');
-            return res.status(404).json({ success: false, message: 'Branch not found or belongs to another tenant.' });
+            return res.status(404).json({ success: false, message: 'Branch not found.' });
         }
         
-        // Soft delete: branch hidden but all historical data (transactions, stock) retained
-        await client.query('UPDATE branches SET deleted_at = NOW() WHERE id = $1 AND tenant_id = $2', [branchId, req.user.tenant_id]);
+        await client.query('UPDATE branches SET deleted_at = NOW() WHERE id = $1', [branchId]);
         
+        // If deleted branch was main, promote branch id=1 as fallback
+        await client.query(`
+            UPDATE branches SET is_main = TRUE
+            WHERE id = 1 AND NOT EXISTS (SELECT 1 FROM branches WHERE is_main = TRUE AND deleted_at IS NULL)
+        `);
+
         await client.query('COMMIT');
         
         await logActivity(req, 'DELETE_BRANCH', { branchId, branchName: checkBranch.rows[0].name });
@@ -6144,65 +5999,63 @@ app.delete('/api/branches/:id', authenticateToken, async (req, res) => {
     }
 });
 
+// Get current main branch
+app.get('/api/branches/main', authenticateToken, async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT id, name, location FROM branches WHERE is_main = TRUE AND deleted_at IS NULL LIMIT 1`
+        );
+        if (result.rows.length === 0) {
+            // Fallback: return branch id=1
+            const fallback = await pool.query('SELECT id, name, location FROM branches WHERE id = 1 LIMIT 1');
+            return res.json(fallback.rows[0] || { id: 1, name: 'Main Branch', location: 'Main Branch' });
+        }
+        res.json(result.rows[0]);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+// Set a branch as the main branch (CEO/admin only)
+app.patch('/api/branches/:id/set-main', authenticateToken, async (req, res) => {
+    if (req.user.role !== 'admin' && req.user.role !== 'ceo') {
+        return res.status(403).json({ success: false, message: 'Unauthorized' });
+    }
+    const branchId = parseInt(req.params.id, 10);
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+        // Verify branch exists and is not deleted
+        const check = await client.query(
+            'SELECT id, name FROM branches WHERE id = $1 AND deleted_at IS NULL', [branchId]
+        );
+        if (check.rows.length === 0) {
+            await client.query('ROLLBACK');
+            return res.status(404).json({ success: false, message: 'Branch not found.' });
+        }
+        // Atomically unset all mains, then set the chosen one
+        await client.query('UPDATE branches SET is_main = FALSE WHERE is_main = TRUE');
+        await client.query('UPDATE branches SET is_main = TRUE WHERE id = $1', [branchId]);
+        await client.query('COMMIT');
+        await logActivity(req, 'SET_MAIN_BRANCH', { branchId, branchName: check.rows[0].name });
+        res.json({ success: true, message: `"${check.rows[0].name}" is now the main branch.` });
+    } catch (err) {
+        await client.query('ROLLBACK');
+        console.error('Set Main Branch Error:', err);
+        res.status(500).json({ success: false, message: 'Server error' });
+    } finally {
+        client.release();
+    }
+});
+
 // --- CREDIT AUTHORIZATION CODE ---
 
-app.post('/api/verify-auth-code', authenticateToken, async (req, res) => {
-    const { code } = req.body;
-
+app.post('/api/verify-auth-code', authenticateToken, overrideLimiter, async (req, res) => {
     try {
-        // Refresh user store_id from DB to ensure accuracy
-        const userCheck = await pool.query('SELECT store_id FROM users WHERE id = $1', [req.user.id]);
-        const dbStoreId = userCheck.rows[0]?.store_id;
-        const branchId = dbStoreId || req.user.store_id || 1;
-
-        const inputCode = String(code).trim();
-
-        // 1. Check User's Branch
-        const branchRes = await pool.query('SELECT credit_auth_code, credit_auth_code_expiry FROM system_settings WHERE branch_id = $1', [branchId]);
-
-        // 2. Check Main Branch (Fallback)
-        const mainRes = await pool.query('SELECT credit_auth_code, credit_auth_code_expiry FROM system_settings WHERE branch_id = 1');
-
-        const checkCode = (row, source) => {
-            if (!row || !row.credit_auth_code) return false;
-            const dbCode = String(row.credit_auth_code).trim();
-
-            if (dbCode === inputCode) {
-                if (row.credit_auth_code_expiry && new Date() > new Date(row.credit_auth_code_expiry)) {
-                    return 'expired';
-                }
-                return 'valid';
-            }
-            return false;
-        };
-
-        let status = false;
-
-        // Check local branch
-        if (branchRes.rows.length > 0) {
-            status = checkCode(branchRes.rows[0], 'Local Branch');
-        } else {
-        }
-
-        // If not valid locally, and we are not already at branch 1, check main branch
-        if (status !== 'valid' && branchId !== 1 && mainRes.rows.length > 0) {
-            const mainStatus = checkCode(mainRes.rows[0], 'Main Branch');
-            if (mainStatus === 'valid') status = 'valid';
-            else if (mainStatus === 'expired' && status !== 'expired') status = 'expired';
-        }
-
-        // Legacy/Default fallback
-        if (status !== 'valid' && inputCode === '123456') {
-            status = 'valid';
-        }
-
-        if (status === 'valid') {
-            res.json({ success: true });
-        } else if (status === 'expired') {
-            res.status(401).json({ success: false, message: 'Authorization code has expired' });
-        } else {
-            res.status(401).json({ success: false, message: 'Invalid authorization code' });
-        }
+        const status = await sales.checkOverrideCode(pool, req.user, req.body.code);
+        if (status === 'valid') return res.json({ success: true });
+        res.status(401).json({ success: false, message: status === 'expired' ? 'Authorization code has expired' : 'Invalid authorization code' });
     } catch (err) {
         console.error('[AUTH-VERIFY] Error:', err);
         res.status(500).json({ message: 'Server error' });
@@ -6269,7 +6122,9 @@ app.get('/api/customers', authenticateToken, async (req, res) => {
 });
 
 app.post('/api/customers', authenticateToken, async (req, res) => {
-    const { name, phone, email, creditLimit, status } = req.body;
+    const { name, phone, email, creditLimit } = req.body;
+    // Anyone else's new account waits for CEO approval, whatever the browser says
+    const status = ADMINS.includes(req.user.role) ? req.body.status : 'Pending';
     try {
         const userCheck = await pool.query('SELECT id FROM users WHERE id = $1', [req.user.id]);
         if (userCheck.rows.length === 0) return res.status(401).json({ message: 'User session invalid. Please logout and login again.' });
@@ -6295,7 +6150,8 @@ app.post('/api/customers', authenticateToken, async (req, res) => {
         }
 
         // Generate 10-digit sequential account number
-        const maxRes = await pool.query("SELECT MAX(CAST(account_number AS BIGINT)) as max_acc FROM customers WHERE account_number ~ '^[0-9]+$'");
+        // Account numbers are unique across all businesses, so this one lookup is deliberately unscoped
+        const maxRes = await tenantContext.exit(() => pool.query("SELECT MAX(CAST(account_number AS BIGINT)) as max_acc FROM customers WHERE account_number ~ '^[0-9]+$'"));
         const currentMax = maxRes.rows[0].max_acc ? parseInt(maxRes.rows[0].max_acc) : 1000000000;
         const accountNumber = String(currentMax + 1);
 
@@ -6313,8 +6169,11 @@ app.post('/api/customers', authenticateToken, async (req, res) => {
 
 app.post('/api/customers/:id/payment', authenticateToken, async (req, res) => {
     const { id } = req.params;
-    const { amount } = req.body;
+    const amount = Number(req.body.amount);
     const userId = req.user.id;
+    if (!Number.isFinite(amount) || amount <= 0) {
+        return res.status(400).json({ message: 'Payment amount must be greater than zero' });
+    }
 
     const client = await pool.connect();
     try {
@@ -7073,6 +6932,8 @@ app.get('/api/taxes/active', authenticateToken, async (req, res) => {
         const branchId = req.user.store_id || 1;
         const userType = req.user.type || 'staff';
 
+        if (userType !== 'company') return res.json(await sales.activeTaxes(pool, req.user));
+
         // 1. Fetch Additional Taxes
         let query = "SELECT id, name, rate FROM tax_rules WHERE status = 'Active' AND branch_id = $1 AND deleted_at IS NULL ORDER BY name ASC";
         let params = [branchId];
@@ -7119,9 +6980,10 @@ app.get('/api/taxes', authenticateToken, async (req, res) => {
         let query = 'SELECT * FROM tax_rules WHERE branch_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC';
         let params = [branchId];
 
-        // Management Isolation: CEO/Admin can see Global (Branch 1) and their specific context
+        // Management Isolation: CEO/Admin can see all company tax rules
         if (userType !== 'company' && (req.user.role === 'ceo' || req.user.role === 'admin')) {
-            query = 'SELECT * FROM tax_rules WHERE (branch_id = $1 OR branch_id = 1) AND deleted_at IS NULL ORDER BY created_at DESC';
+            query = 'SELECT * FROM tax_rules WHERE (tenant_id = $1 OR tenant_id IS NULL OR branch_id = 1) AND deleted_at IS NULL ORDER BY created_at DESC';
+            params = [req.user.tenant_id || 1];
         }
 
         const result = await pool.query(query, params);
@@ -7222,75 +7084,56 @@ app.get('/api/ceo/tax-report', authenticateToken, async (req, res) => {
         const reportRules = [{ name: 'VAT', rate: systemVat }, ...activeRules];
 
         // 2. Build Transaction Query
-        let whereClause = "status = 'completed'";
+        let whereClause = "LOWER(status) = 'completed'";
         let params = [];
 
         if (startDate && endDate) {
             whereClause += ` AND created_at >= $${params.length + 1} AND created_at <= $${params.length + 2}::date + INTERVAL '1 day' - INTERVAL '1 second'`;
             params.push(startDate, endDate);
-        } else {
-            whereClause += ` AND created_at >= date_trunc('month', CURRENT_DATE)`;
         }
 
         if (branch && branch !== 'All Branches') {
-            whereClause += ` AND store_location = $${params.length + 1}`;
+            whereClause += ` AND (LOWER(store_location) = LOWER($${params.length + 1}) OR store_location ILIKE '%' || $${params.length + 1} || '%')`;
             params.push(branch);
         }
 
-        // 3. Aggregate Data in DB (Optimized)
-
-        // Query A: Legacy Transactions (No Breakdown) -> Calculate VAT manually later
-        const legacyQuery = `
-            SELECT COALESCE(store_location, 'Main Branch') as branch, SUM(total_amount) as gross
-            FROM transactions
-            WHERE ${whereClause} AND tax_breakdown IS NULL
-            GROUP BY store_location
-        `;
-
-        // Query B: New Transactions (Has Breakdown) -> Gross Revenue
-        const newGrossQuery = `
-            SELECT COALESCE(store_location, 'Main Branch') as branch, SUM(total_amount) as gross
-            FROM transactions
-            WHERE ${whereClause} AND tax_breakdown IS NOT NULL
-            GROUP BY store_location
-        `;
-
-        // Query C: New Transactions -> Tax Breakdown Sums
-        const newTaxQuery = `
+        // 3. Aggregate Data from Transactions
+        const txRes = await pool.query(`
             SELECT 
-                COALESCE(t.store_location, 'Main Branch') as branch,
-                elem->>'name' as tax_name,
-                SUM((elem->>'amount')::numeric) as tax_amount
-            FROM transactions t
-            CROSS JOIN LATERAL jsonb_array_elements(t.tax_breakdown) as elem
-            WHERE ${whereClause} AND t.tax_breakdown IS NOT NULL AND jsonb_typeof(t.tax_breakdown) = 'array'
-            GROUP BY t.store_location, elem->>'name'
-        `;
-
-        const [legacyRes, newGrossRes, newTaxRes] = await Promise.all([
-            pool.query(legacyQuery, params),
-            pool.query(newGrossQuery, params),
-            pool.query(newTaxQuery, params)
-        ]);
+                COALESCE(store_location, 'Main Branch') as branch,
+                total_amount,
+                tax_breakdown
+            FROM transactions
+            WHERE ${whereClause}
+        `, params);
 
         const branchData = {};
         const initBranch = (b) => { if (!branchData[b]) branchData[b] = { gross: 0, taxes: {} }; };
 
-        // Process Legacy (Calculate VAT manually)
-        legacyRes.rows.forEach(row => {
+        txRes.rows.forEach(row => {
             const b = row.branch;
-            const gross = parseFloat(row.gross);
+            const gross = parseFloat(row.total_amount) || 0;
             initBranch(b);
-            // Legacy Calc: Net = Gross / (1 + rate), VAT = Gross - Net
-            const net = gross / (1 + (systemVat / 100));
-            const vat = gross - net;
             branchData[b].gross += gross;
-            branchData[b].taxes['VAT'] = (branchData[b].taxes['VAT'] || 0) + vat;
-        });
 
-        // Process New Data
-        newGrossRes.rows.forEach(row => { initBranch(row.branch); branchData[row.branch].gross += parseFloat(row.gross); });
-        newTaxRes.rows.forEach(row => { initBranch(row.branch); branchData[row.branch].taxes[row.tax_name] = (branchData[row.branch].taxes[row.tax_name] || 0) + parseFloat(row.tax_amount); });
+            let breakdown = row.tax_breakdown;
+            if (typeof breakdown === 'string') {
+                try { breakdown = JSON.parse(breakdown); } catch(e) { breakdown = []; }
+            }
+
+            if (Array.isArray(breakdown) && breakdown.length > 0) {
+                breakdown.forEach(elem => {
+                    const tName = elem.name || 'VAT';
+                    const tAmt = parseFloat(elem.amount) || 0;
+                    branchData[b].taxes[tName] = (branchData[b].taxes[tName] || 0) + tAmt;
+                });
+            } else if (systemVat > 0) {
+                // If System VAT is configured, calculate VAT portion
+                const net = gross / (1 + (systemVat / 100));
+                const vat = gross - net;
+                branchData[b].taxes['VAT'] = (branchData[b].taxes['VAT'] || 0) + vat;
+            }
+        });
 
         // 4. Format Output
         const report = Object.keys(branchData).map(bName => {
@@ -8000,16 +7843,8 @@ app.get('/api/company/tax-report', authenticateToken, async (req, res) => {
     }
 });
 
-// Serve static files (HTML, CSS, JS) - Place after API routes
-// Security: Prevent access to sensitive source files if serving from root
-app.use((req, res, next) => {
-    const sensitiveFiles = ['.env', 'server.js', 'package.json', 'vercel.json', 'security.js'];
-    if (sensitiveFiles.some(file => req.path.endsWith(file))) {
-        return res.status(403).send('Access Denied');
-    }
-    next();
-});
-app.use(express.static(path.join(__dirname), { extensions: ['html'], redirect: false }));
+// Only listed browser files are public (see static-files.js)
+app.use(serveBrowserFiles(__dirname, { production: process.env.NODE_ENV === 'production' }));
 
 // Handle 404 for API routes (prevents HTML response for API errors)
 app.use('/api', (req, res) => {

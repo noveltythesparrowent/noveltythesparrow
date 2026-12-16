@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script src="auth-guard.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NOVELTY THE SPARROW | Receipt</title>
@@ -35,17 +36,17 @@
             height: 60px; 
             border-radius: 8px; 
             object-fit: contain;
-            border: 2px solid #1a2a6c;
+            border: 2px solid #7a0a14;
         }
         .store-name { 
             font-size: 20px; 
             font-weight: bold; 
             text-transform: uppercase; 
             margin-bottom: 5px;
-            color: #1a2a6c;
+            color: #7a0a14;
         }
         .store-info { 
-            font-size: 11px; 
+            font-size: 12px; 
             font-weight: bold;
             color: #555; 
             margin-bottom: 2px;
@@ -65,7 +66,7 @@
             border-radius: 5px;
         }
         .barcode-label {
-            font-size: 10px;
+            font-size: 12px;
             font-weight: bold;
             color: #666;
             margin-bottom: 5px;
@@ -98,11 +99,11 @@
         }
         .items-table th { 
             text-align: left; 
-            border-bottom: 2px solid #1a2a6c; 
+            border-bottom: 2px solid #7a0a14; 
             padding-bottom: 8px;
             font-weight: bold;
-            color: #1a2a6c;
-            font-size: 11px;
+            color: #7a0a14;
+            font-size: 12px;
             text-transform: uppercase;
         }
         .items-table td { 
@@ -127,7 +128,7 @@
             text-align: right; 
             white-space: nowrap;
             font-weight: bold;
-            color: #1a2a6c;
+            color: #7a0a14;
         }
         
         .totals-section { 
@@ -148,14 +149,14 @@
             font-size: 18px; 
             font-weight: bold; 
             margin-top: 10px; 
-            border-top: 2px solid #1a2a6c; 
+            border-top: 2px solid #7a0a14; 
             padding-top: 10px;
-            color: #1a2a6c;
+            color: #7a0a14;
         }
         
         .footer { 
             text-align: center; 
-            font-size: 11px; 
+            font-size: 12px; 
             font-weight: bold;
             margin-top: 20px; 
             color: #555;
@@ -181,7 +182,7 @@
             transition: all 0.2s;
         }
         .btn-print { 
-            background: #1a2a6c; 
+            background: #7a0a14; 
             color: white; 
         }
         .btn-print:hover {
@@ -224,8 +225,14 @@
             }
         }
     </style>
+    <script src="currency.js"></script>
+    <script src="telemetry-guard.js"></script>
+    <script src="instant-nav.js"></script>
+    <link rel="stylesheet" href="sidebar.css">
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="brand.css">
 </head>
-<body>
+<body class="pg-receipt">
 
     <div class="receipt-container">
         <div class="header">
@@ -233,8 +240,9 @@
                 <img src="logo.png" alt="Store Logo" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;">
             </div>
             
-            <div class="store-info" id="rAddress">Stadium Road, Amasaman</div>
-            <div class="store-info" id="rPhone">Tel: +233 24 512 2959</div>
+            <div class="store-info" id="rStore" style="font-weight:bold"></div>
+            <div class="store-info" id="rAddress"></div>
+            <div class="store-info" id="rPhone"></div>
         </div>
 
 
@@ -306,7 +314,7 @@
 
         <div class="footer">
             <p id="rFooter">Thank you for shopping with us</p>
-            <p style="font-size:9px; margin-top:5px;">Kindly check receipt & items purchased before exit<br>Developed by Whitsun (030 701 0806)</p>
+            <p style="font-size:12px; margin-top:5px;"><span id="rCheck">Kindly check receipt & items purchased before exit<br></span>Developed by Whitsun (030 701 0806)</p>
         </div>
     </div>
 
@@ -336,13 +344,21 @@
 
             try {
                 const token = localStorage.getItem('authToken') || localStorage.getItem('companyToken');
+                let store = {};
                 
                 // 1. Fetch Settings (for Store Name/Footer)
                 const settingsRes = await fetch('/api/settings', { headers: { 'Authorization': `Bearer ${token}` } });
                 if(settingsRes.ok) {
                     const settings = await settingsRes.json();
-                    // if(settings.store_name) document.getElementById('rStoreName').textContent = settings.store_name;
-                    if(settings.receipt_footer) document.getElementById('rFooter').textContent = settings.receipt_footer;
+                    store = settings;
+                    document.getElementById('rStore').textContent = settings.store_name || '';
+                    document.getElementById('rPhone').textContent = settings.phone ? 'Tel: ' + settings.phone : '';
+                    if (settings.receipt_footer) {
+                        const footer = document.getElementById('rFooter');
+                        footer.style.whiteSpace = 'pre-line';
+                        footer.textContent = settings.receipt_footer;
+                        document.getElementById('rCheck').style.display = 'none';
+                    }
                 }
 
                 // 2. Fetch Transaction
@@ -356,15 +372,10 @@
                 document.getElementById('rDate').textContent = date.toLocaleString();
                 const receiptNumber = data.receipt_number || data.id;
                 let cashierName = data.cashier_name || 'Staff';
-                if (cashierName === 'Chief Executive Officer') cashierName = 'Amasaman';
+                if (cashierName === 'Chief Executive Officer') cashierName = store.store_name || 'Management';
                 document.getElementById('rCashier').textContent = cashierName;
                 
-                // Set branch address from transaction data
-                if(data.branch_name) {
-                    document.getElementById('rAddress').textContent = data.branch_name;
-                } else if(data.store_location) {
-                    document.getElementById('rAddress').textContent = data.store_location;
-                }
+                document.getElementById('rAddress').textContent = store.address || data.branch_name || data.store_location || '';
                 
                 if (data.type === 'RETURN') {
                     const headerTitle = document.querySelector('.store-name');
@@ -414,10 +425,10 @@
                         <tr>
                             <td class="item-name">
                                 <div>${item.name}</div>
-                                ${itemDiscount > 0 ? `<div style="font-size:10px; color:#e74c3c;">Discount: ₵${itemDiscount.toFixed(2)}</div>` : ''}
+                                ${itemDiscount > 0 ? `<div style="font-size:12px; color:#b3261e;">Discount: ${formatCurrency(itemDiscount)}</div>` : ''}
                             </td>
                             <td class="qty-col">${item.qty}</td>
-                            <td class="price-col">₵${netTotal.toFixed(2)}</td>
+                            <td class="price-col">${formatCurrency(netTotal)}</td>
                         </tr>
                     `;
                 }).join('');
@@ -444,12 +455,12 @@
                 
                 const taxAmount = calculatedTotal - calculatedSubtotal;
                 
-                document.getElementById('rSubtotal').textContent = '₵' + calculatedSubtotal.toFixed(2);
-                document.getElementById('rTotal').textContent = '₵' + calculatedTotal.toFixed(2);
+                document.getElementById('rSubtotal').textContent = formatCurrency(calculatedSubtotal);
+                document.getElementById('rTotal').textContent = formatCurrency(calculatedTotal);
                 document.getElementById('rMethod').textContent = (data.payment_method || 'Cash').toUpperCase();
 
                 if(data.discount > 0) {
-                    document.getElementById('rDiscount').textContent = '₵' + Math.abs(parseFloat(data.discount)).toFixed(2);
+                    document.getElementById('rDiscount').textContent = formatCurrency(Math.abs(parseFloat(data.discount)));
                     document.getElementById('rDiscountRow').style.display = 'flex';
                 }
 
@@ -459,14 +470,14 @@
                     taxContainer.innerHTML = data.taxBreakdown.map(t => `
                         <div class="total-row">
                             <span>${t.name} (${t.rate}%)</span>
-                            <span>₵${parseFloat(t.amount).toFixed(2)}</span>
+                            <span>${formatCurrency(t.amount)}</span>
                         </div>
                     `).join('');
                 } else if (data.tax > 0) {
                     taxContainer.innerHTML = `
                         <div class="total-row">
                             <span>VAT</span>
-                            <span>₵${parseFloat(data.tax).toFixed(2)}</span>
+                            <span>${formatCurrency(data.tax)}</span>
                         </div>
                     `;
                 }
@@ -481,10 +492,10 @@
 <!-- ================== GLOBAL UX FIXES ================== -->
 <style>
 #custom-toast-container { position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
-.custom-toast { background: #1a2a6c; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Montserrat', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
+.custom-toast { background: #7a0a14; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Jakarta', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
 .custom-toast.show { opacity: 1; transform: translateY(0); }
-.custom-toast.error { background: #e74c3c; border-left: 4px solid #c0392b; }
-.custom-toast.success { background: #27ae60; border-left: 4px solid #2ecc71; }
+.custom-toast.error { background: #b3261e; }
+.custom-toast.success { background: #0d7441; }
 </style>
 <script>
 (function() {
@@ -525,17 +536,7 @@
             });
         });
     }
-    const tableObserver = new MutationObserver((mutations) => {
-        let shouldUpdate = false;
-        for (const m of mutations) {
-            if (m.addedNodes.length > 0) {
-                shouldUpdate = true;
-                break;
-            }
-        }
-        if (shouldUpdate) applyTableDataLabels();
-    });
-    tableObserver.observe(document.body, { childList: true, subtree: true });
+    /* Optimized: Global MutationObserver removed to prevent DOM thrashing */
     
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', applyTableDataLabels);

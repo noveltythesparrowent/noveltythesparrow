@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script src="auth-guard.js"></script>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Novelty The Sparrow | Transaction History</title>
@@ -8,11 +10,11 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
         :root {
-            --primary-color: #1a2a6c;
-            --secondary-color: #b21f1f;
-            --gray-light: #f5f7fa;
+            --primary-color: #7a0a14;
+            --secondary-color: #5e0003;
+            --gray-light: #f6f6f7;
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Poppins', sans-serif; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Jakarta', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
         body { background: var(--gray-light); min-height: 100vh; display: flex; flex-direction: column; }
 
         /* Header */
@@ -26,7 +28,7 @@
             color: white;
             box-shadow: 0 4px 20px rgba(0,0,0,0.1);
         }
-        .brand { font-size: 24px; font-weight: 700; letter-spacing: 1px; font-family: 'Montserrat', sans-serif; display: flex; align-items: center; gap: 10px; }
+        .brand { font-size: 24px; font-weight: 700; letter-spacing: 1px; font-family: 'Jakarta', sans-serif; display: flex; align-items: center; gap: 10px; }
         .back-btn { color: white; text-decoration: none; display: flex; align-items: center; gap: 8px; font-size: 14px; opacity: 0.9; }
         .back-btn:hover { opacity: 1; }
 
@@ -50,8 +52,8 @@
         tr:hover { background: #f9f9f9; }
 
         .badge { padding: 5px 10px; border-radius: 15px; font-size: 12px; font-weight: 500; text-transform: uppercase; }
-        .badge-cash { background: #e8f5e9; color: #27ae60; }
-        .badge-momo { background: #fff3e0; color: #f39c12; }
+        .badge-cash { background: #e8f5e9; color: #0d7441; }
+        .badge-momo { background: #fff3e0; color: #8a5200; }
         .badge-card { background: #e3f2fd; color: #1565c0; }
 
         .btn-reprint {
@@ -60,7 +62,7 @@
         }
         .btn-reprint:hover { background: var(--primary-color); color: white; }
 
-        .empty-state { text-align: center; padding: 40px; color: #888; }
+        .empty-state { text-align: center; padding: 40px; color: #5f6470; }
 
         /* Footer */
         footer {
@@ -117,7 +119,7 @@
                 content: attr(data-label);
                 font-weight: 600;
                 font-size: 11px;
-                color: #888;
+                color: #5f6470;
                 text-transform: uppercase;
                 letter-spacing: 0.5px;
                 flex-shrink: 0;
@@ -127,11 +129,17 @@
             }
         }
     </style>
+    <script src="currency.js"></script>
+    <script src="telemetry-guard.js"></script>
+    <script src="instant-nav.js"></script>
+    <link rel="stylesheet" href="sidebar.css">
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="brand.css">
 </head>
 <body>
 
     <header>
-        <div class="brand"><img src="logo.png" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;"></div>
+        <div class="brand"><img src="logo-mark.png" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;"></div>
         <a href="pos" class="back-btn"><i class="fas fa-arrow-left"></i> Back to Register</a>
     </header>
 
@@ -262,7 +270,7 @@
                     <td data-label="Date & Time">${date}</td>
                     <td data-label="Receipt #">${trx.receipt_number}</td>
                     <td data-label="Payment Method"><span class="badge ${badgeClass}">${trx.payment_method}</span></td>
-                    <td data-label="Amount" style="font-weight:bold;">₵${parseFloat(trx.total_amount).toFixed(2)}</td>
+                    <td data-label="Amount" style="font-weight:bold;">${formatCurrency(trx.total_amount)}</td>
                     <td data-label="Action"></td>
                 `;
                 
@@ -311,10 +319,10 @@
 <!-- ================== GLOBAL UX FIXES ================== -->
 <style>
 #custom-toast-container { position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
-.custom-toast { background: #1a2a6c; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Montserrat', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
+.custom-toast { background: #7a0a14; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Jakarta', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
 .custom-toast.show { opacity: 1; transform: translateY(0); }
-.custom-toast.error { background: #e74c3c; border-left: 4px solid #c0392b; }
-.custom-toast.success { background: #27ae60; border-left: 4px solid #2ecc71; }
+.custom-toast.error { background: #b3261e; }
+.custom-toast.success { background: #0d7441; }
 </style>
 <script>
 (function() {
@@ -355,17 +363,7 @@
             });
         });
     }
-    const tableObserver = new MutationObserver((mutations) => {
-        let shouldUpdate = false;
-        for (const m of mutations) {
-            if (m.addedNodes.length > 0) {
-                shouldUpdate = true;
-                break;
-            }
-        }
-        if (shouldUpdate) applyTableDataLabels();
-    });
-    tableObserver.observe(document.body, { childList: true, subtree: true });
+    /* Optimized: Global MutationObserver removed to prevent DOM thrashing */
     
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', applyTableDataLabels);

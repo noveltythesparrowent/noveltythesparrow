@@ -6,1094 +6,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Novelty The Sparrow POS | Register</title>
     <link rel="icon" type="image/png" href="logo.png">
-
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-
-    <style>
-        :root {
-            --primary: #1a2a6c;
-            --secondary: #b21f1f;
-            --accent: #fdbb2d;
-            --bg: #f5f7fa;
-            --border: #e0e0e0;
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: Poppins, sans-serif;
-        }
-
-        body {
-            background: var(--bg);
-            height: 100vh;
-            display: flex;
-            flex-direction: column;
-        }
-
-        /* ================= HEADER ================= */
-        header {
-            height: 70px;
-            background: linear-gradient(135deg, var(--primary), var(--secondary));
-            color: white;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 0 25px;
-            position: relative;
-        }
-
-        .brand {
-            font-size: 24px;
-            letter-spacing: 1px;
-            font-weight: 700;
-            font-family: 'Montserrat', sans-serif;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            white-space: nowrap;
-        }
-
-        .user-menu {
-            display: flex;
-            align-items: center;
-            gap: 18px;
-            position: relative;
-        }
-
-        #dateTime {
-            font-size: 13px;
-            opacity: .85;
-        }
-
-        /* USER */
-        .user-pill {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            background: rgba(0, 0, 0, .25);
-            padding: 6px 14px 6px 6px;
-            border-radius: 30px;
-            cursor: pointer;
-        }
-
-        .user-avatar {
-            width: 32px;
-            height: 32px;
-            background: white;
-            color: var(--primary);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 50%;
-        }
-
-        /* DROPDOWN */
-        .user-dropdown {
-            position: absolute;
-            right: 0;
-            top: 120%;
-            background: white;
-            min-width: 220px;
-            border-radius: 10px;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, .25);
-            display: none;
-            overflow: hidden;
-            z-index: 999;
-        }
-
-        .user-dropdown.show {
-            display: block;
-        }
-
-        .user-dropdown .header {
-            padding: 15px;
-            background: #f9fafb;
-            border-bottom: 1px solid #eee;
-        }
-
-        .user-dropdown .header strong {
-            display: block;
-            color: #111;
-        }
-
-        .user-dropdown .header span {
-            font-size: 12px;
-            color: #666;
-        }
-
-        .user-dropdown a {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 12px 18px;
-            color: #333;
-            text-decoration: none;
-            font-size: 14px;
-        }
-
-        .user-dropdown a:hover {
-            background: #f0f7ff;
-            color: var(--primary);
-        }
-
-        /* ================= MAIN ================= */
-        .container {
-            flex: 1;
-            display: flex;
-            overflow: hidden;
-        }
-
-        /* MAIN POS LAYOUT */
-        .pos-layout {
-            flex: 1;
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            height: 100%;
-            max-width: 1400px;
-            margin: 0 auto;
-            /* Center horizontally */
-        }
-
-        /* BARCODE */
-        .search-bar {
-            display: flex;
-            gap: 10px;
-            margin-bottom: 15px;
-        }
-
-        .search-bar input {
-            width: 100%;
-            padding: 16px;
-            font-size: 18px;
-            border-radius: 10px;
-            border: 1px solid var(--border);
-        }
-
-        .search-bar button {
-            padding: 0 22px;
-            background: var(--primary);
-            border: none;
-            color: white;
-            border-radius: 10px;
-            cursor: pointer;
-        }
-
-        #scanResult {
-            font-size: 14px;
-            margin: 5px 0 10px 0;
-            color: #555;
-            min-height: 20px;
-            padding-left: 5px;
-        }
-
-        /* SUGGESTIONS DROPDOWN */
-        .suggestions-dropdown {
-            position: absolute;
-            top: 100%;
-            left: 0;
-            right: 0;
-            background: white;
-            border: 1px solid var(--border);
-            border-radius: 0 0 10px 10px;
-            max-height: 300px;
-            overflow-y: auto;
-            z-index: 1000;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-            display: none;
-        }
-
-        .suggestion-item {
-            padding: 12px 15px;
-            cursor: pointer;
-            border-bottom: 1px solid #eee;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .suggestion-item:hover,
-        .suggestion-item.active {
-            background-color: #f0f7ff;
-        }
-
-        .suggestion-item strong {
-            color: var(--primary);
-        }
-
-        /* SCANNER CONTROLS */
-        .scanner-controls {
-            display: flex;
-            gap: 10px;
-            margin-top: 20px;
-            flex-wrap: wrap;
-        }
-
-        .scanner-btn {
-            padding: 10px 16px;
-            background: white;
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            transition: all 0.2s;
-        }
-
-        .scanner-btn:hover {
-            background: #f0f7ff;
-            border-color: var(--primary);
-        }
-
-        .scanner-btn.active {
-            background: var(--primary);
-            color: white;
-            border-color: var(--primary);
-        }
-
-        /* CAMERA SCANNER MODAL */
-        .scanner-modal {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0, 0, 0, 0.9);
-            z-index: 10000;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .scanner-modal.active {
-            display: flex;
-        }
-
-        .scanner-content {
-            background: white;
-            border-radius: 10px;
-            width: 90%;
-            max-width: 500px;
-            overflow: hidden;
-        }
-
-        .scanner-header {
-            background: var(--primary);
-            color: white;
-            padding: 15px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .scanner-body {
-            padding: 20px;
-            text-align: center;
-        }
-
-        #reader {
-            width: 100%;
-            max-width: 400px;
-            margin: 0 auto;
-            background: #000;
-            border-radius: 5px;
-        }
-
-        .scanner-guide {
-            margin-top: 15px;
-            font-size: 14px;
-            color: #666;
-        }
-
-        /* PRODUCT SELECTION MODAL */
-        .product-options-list {
-            max-height: 300px;
-            overflow-y: auto;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            background: #f9f9f9;
-        }
-
-        .product-option {
-            padding: 15px;
-            border-bottom: 1px solid #eee;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .product-option:last-child {
-            border-bottom: none;
-        }
-
-        .product-option:hover {
-            background: #e3f2fd;
-            transform: translateX(2px);
-        }
-
-        .product-option.selected {
-            background: #2196f3;
-            color: white;
-        }
-
-        .product-info {
-            flex: 1;
-            text-align: left;
-        }
-
-        .product-name {
-            font-weight: 600;
-            font-size: 16px;
-            margin-bottom: 4px;
-        }
-
-        .product-details {
-            font-size: 12px;
-            color: #666;
-        }
-
-        .product-option.selected .product-details {
-            color: #e3f2fd;
-        }
-
-        .product-price {
-            font-size: 18px;
-            font-weight: bold;
-            color: #27ae60;
-        }
-
-        .product-option.selected .product-price {
-            color: white;
-        }
-
-        /* RIGHT CART */
-        .cart-section {
-            background: white;
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            display: flex;
-            flex-direction: row;
-            flex: 1;
-            min-height: 0;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
-            overflow: hidden;
-        }
-
-        .cart-main {
-            flex: 2;
-            display: flex;
-            flex-direction: column;
-            border-right: 1px solid var(--border);
-            min-height: 0;
-        }
-
-        .cart-header {
-            padding: 15px;
-            font-weight: 600;
-            border-bottom: 2px solid var(--primary);
-            background: #f8f9fa;
-            display: flex;
-            justify-content: space-between;
-        }
-
-        .cart-items {
-            flex: 1;
-            overflow: auto;
-            padding: 10px;
-        }
-
-        .cart-labels {
-            display: grid;
-            grid-template-columns: 1.5fr 1fr 0.8fr 1.2fr 0.8fr 0.3fr;
-            /* Added columns for promo and delete button */
-            gap: 8px;
-            padding: 8px 5px;
-            border-bottom: 1px solid var(--border);
-            font-size: 11px;
-            font-weight: 700;
-            color: #777;
-            text-transform: uppercase;
-        }
-
-        .cart-item {
-            display: grid;
-            grid-template-columns: 1.5fr 1fr 0.8fr 1.2fr 0.8fr 0.3fr;
-            /* Added columns for promo and delete button */
-            gap: 8px;
-            align-items: center;
-            padding: 6px 5px;
-            border-bottom: 1px solid #eee;
-        }
-
-        .cart-item .promo-input {
-            width: 100%;
-            padding: 3px 5px;
-            border: 1px solid #ddd;
-            border-radius: 3px;
-            font-size: 11px;
-            text-align: center;
-        }
-
-        .cart-item .promo-input.has-promo {
-            border-color: #27ae60;
-            background: #e8f8f5;
-            color: #27ae60;
-        }
-
-        .cart-item .item-discount-badge {
-            font-size: 10px;
-            color: #e74c3c;
-            font-weight: 600;
-        }
-
-        .cart-item .delete-btn {
-            background: none;
-            border: none;
-            color: #c62828;
-            cursor: pointer;
-            font-size: 14px;
-        }
-
-        .cart-item-name {
-            font-weight: 600;
-            font-size: 13px;
-            color: #333;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-
-        .cart-item-details {
-            font-size: 11px;
-            color: #888;
-            font-family: monospace;
-        }
-
-        .cart-item-price {
-            font-weight: 600;
-            color: var(--primary);
-            font-size: 13px;
-            text-align: right;
-        }
-
-        /* Return mode styling */
-        .cart-item.return-item {
-            background: #fff3e0;
-            border-left: 4px solid #ff9800;
-        }
-
-        .cart-item.return-item .cart-item-name {
-            color: #e65100;
-        }
-
-        .qty-btn {
-            width: 20px;
-            height: 20px;
-            border-radius: 50%;
-            border: 1px solid #ccc;
-            background: white;
-            cursor: pointer;
-        }
-
-        .cart-summary {
-            padding: 20px;
-            background: #fafafa;
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            justify-content: flex-start;
-        }
-
-        .summary-row {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 8px;
-        }
-
-        .total {
-            font-size: 18px;
-            font-weight: bold;
-            color: var(--primary);
-            border-top: 1px dashed #ccc;
-            padding-top: 10px;
-        }
-
-        .actions {
-            display: grid;
-            grid-template-columns: repeat(5, 1fr);
-            gap: 5px;
-            margin-top: 15px;
-        }
-
-        .btn {
-            padding: 12px 2px;
-            border: none;
-            font-size: 10px;
-            text-transform: uppercase;
-            color: white;
-            font-weight: 600;
-            border-radius: 6px;
-            cursor: pointer;
-        }
-
-        .btn-pay {
-            background: #27ae60;
-        }
-
-        .btn-cancel {
-            background: var(--secondary);
-        }
-
-        .btn-park {
-            background: #7f8c8d;
-            color: white;
-        }
-
-        /* FOOTER */
-        footer {
-            height: 35px;
-            background: linear-gradient(135deg, var(--primary), var(--secondary));
-            color: white;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 12px;
-        }
-
-        /* NOTIFICATION */
-        .notification {
-            position: fixed;
-            top: 20px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: #333;
-            color: white;
-            padding: 12px 22px;
-            border-radius: 40px;
-            opacity: 0;
-            transition: .3s;
-            z-index: 10001;
-        }
-
-        .notification.show {
-            opacity: 1;
-            top: 40px;
-        }
-
-        .notification.success {
-            background: #27ae60;
-        }
-
-        .notification.error {
-            background: #c62828;
-        }
-
-        .notification.warning {
-            background: #f39c12;
-        }
-
-        /* SCANNER STATUS */
-        .scanner-status {
-            margin-top: 10px;
-            padding: 10px;
-            background: #f0f7ff;
-            border-radius: 6px;
-            font-size: 13px;
-            display: none;
-        }
-
-        .scanner-status.active {
-            display: block;
-        }
-
-        /* MANAGER TOKEN MODAL */
-        .token-modal {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0, 0, 0, 0.6);
-            z-index: 10002;
-            align-items: center;
-            justify-content: center;
-            backdrop-filter: blur(2px);
-        }
-
-        .token-modal.active {
-            display: flex;
-        }
-
-        .token-content {
-            background: white;
-            border-radius: 12px;
-            width: 90%;
-            max-width: 350px;
-            padding: 30px;
-            text-align: center;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
-            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-        }
-
-        .token-input {
-            width: 100%;
-            padding: 15px;
-            font-size: 24px;
-            letter-spacing: 8px;
-            text-align: center;
-            border: 2px solid #e0e0e0;
-            border-radius: 8px;
-            margin: 20px 0;
-            outline: none;
-            transition: 0.3s;
-            font-family: monospace;
-        }
-
-        .token-input:focus {
-            border-color: var(--primary);
-            box-shadow: 0 0 0 4px rgba(26, 42, 108, 0.1);
-        }
-
-        /* CREDIT SALE MODAL */
-        .credit-modal-body {
-            text-align: left;
-        }
-
-        .customer-search-box {
-            width: 100%;
-            padding: 12px;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            font-size: 16px;
-            margin-bottom: 15px;
-            outline: none;
-        }
-
-        .customer-list {
-            max-height: 200px;
-            overflow-y: auto;
-            border: 1px solid #eee;
-            border-radius: 8px;
-            margin-bottom: 15px;
-            display: none;
-            /* Hidden until search */
-        }
-
-        .customer-item {
-            padding: 10px;
-            border-bottom: 1px solid #eee;
-            cursor: pointer;
-            display: flex;
-            justify-content: space-between;
-        }
-
-        .customer-item:hover {
-            background: #f9f9f9;
-        }
-
-        .customer-item:last-child {
-            border-bottom: none;
-        }
-
-        .selected-customer-card {
-            background: #f0f7ff;
-            border: 1px solid #cce5ff;
-            padding: 15px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-            display: none;
-        }
-
-        .customer-detail-row {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 5px;
-            font-size: 14px;
-        }
-
-        .limit-badge {
-            background: #e3f2fd;
-            color: #1565c0;
-            padding: 2px 8px;
-            border-radius: 4px;
-            font-size: 12px;
-        }
-
-        .credit-summary {
-            background: #fafafa;
-            padding: 15px;
-            border-radius: 8px;
-            text-align: center;
-            margin-bottom: 20px;
-        }
-
-        .credit-total {
-            font-size: 24px;
-            font-weight: bold;
-            color: var(--primary);
-        }
-
-        .btn-credit-pay {
-            width: 100%;
-            padding: 15px;
-            background: var(--primary);
-            color: white;
-            border: none;
-            border-radius: 8px;
-            font-size: 16px;
-            font-weight: bold;
-            cursor: pointer;
-        }
-
-        /* Parked Order Item */
-        .parked-item {
-            border-bottom: 1px solid #eee;
-            padding: 12px 0;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            position: relative;
-        }
-
-        .parked-item:hover {
-            background-color: #f9f9f9;
-            z-index: 10015;
-        }
-
-        .parked-item:hover::after {
-            content: attr(data-tooltip);
-            position: absolute;
-            top: -10px;
-            /* Position relative to the item row to prevent clipping */
-            left: 20px;
-            background: rgba(44, 62, 80, 0.98);
-            color: #fff;
-            padding: 12px;
-            border-radius: 8px;
-            font-size: 12px;
-            white-space: pre-wrap;
-            z-index: 10020;
-            /* Ensure tooltip is above the parent item */
-            width: 220px;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
-            pointer-events: none;
-            line-height: 1.5;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            animation: fadeIn 0.2s ease-out;
-        }
-
-        /* Tooltip Arrow */
-        .parked-item:hover::before {
-            content: "";
-            position: absolute;
-            display: none;
-            /* Remove arrow to simplify overlay look and prevent clipping */
-        }
-
-        @keyframes fadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(-5px);
+    <script src="currency.js"></script>
+    <script src="telemetry-guard.js"></script>
+    <script src="instant-nav.js"></script>
+    <script src="offline-queue.js"></script>
+    <script src="auth-guard.js"></script>
+    <script>
+        (function() {
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('/sw.js').catch(function(err) {
+                    console.log('SW registration skipped:', err);
+                });
             }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        .parked-item:last-child {
-            border-bottom: none;
-        }
-
-        .parked-btn {
-            padding: 6px 12px;
-            border-radius: 4px;
-            border: none;
-            cursor: pointer;
-            font-size: 12px;
-            font-weight: 600;
-            color: white;
-            margin-left: 5px;
-        }
-
-        /* NOTIFICATIONS */
-        .notif-wrapper {
-            position: relative;
-            cursor: pointer;
-            margin-right: 10px;
-        }
-
-        .notif-icon {
-            font-size: 20px;
-            color: white;
-            opacity: 0.85;
-            transition: opacity 0.2s;
-        }
-
-        .notif-wrapper:hover .notif-icon {
-            opacity: 1;
-        }
-
-        .notif-badge {
-            position: absolute;
-            top: -8px;
-            right: -8px;
-            background: var(--accent);
-            color: var(--primary);
-            font-size: 10px;
-            font-weight: 700;
-            width: 18px;
-            height: 18px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border: 2px solid var(--primary);
-        }
-
-        .notif-dropdown {
-            position: absolute;
-            right: 0;
-            top: 140%;
-            background: white;
-            min-width: 300px;
-            max-width: 350px;
-            border-radius: 10px;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
-            display: none;
-            overflow: hidden;
-            z-index: 1000;
-        }
-
-        .notif-dropdown.show {
-            display: block;
-        }
-
-        .notif-dropdown .header {
-            padding: 12px 15px;
-            background: #f9fafb;
-            border-bottom: 1px solid #eee;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .notif-list {
-            max-height: 300px;
-            overflow-y: auto;
-            position: relative;
-        }
-
-        .notif-list.scrollable {
-            border-bottom: 2px solid #e0e0e0;
-        }
-
-        .notif-list::-webkit-scrollbar {
-            width: 6px;
-        }
-
-        .notif-list::-webkit-scrollbar-track {
-            background: #f1f1f1;
-            border-radius: 3px;
-        }
-
-        .notif-list::-webkit-scrollbar-thumb {
-            background: #c1c1c1;
-            border-radius: 3px;
-        }
-
-        .notif-list::-webkit-scrollbar-thumb:hover {
-            background: #a8a8a8;
-        }
-
-        .notif-item {
-            padding: 12px 15px;
-            border-bottom: 1px solid #f0f0f0;
-            display: flex;
-            gap: 12px;
-            align-items: flex-start;
-        }
-
-        .notif-item:last-child {
-            border-bottom: none;
-        }
-
-        .notif-content {
-            flex: 1;
-        }
-
-        .notif-item-title {
-            font-size: 13px;
-            font-weight: 600;
-            color: #111;
-            margin-bottom: 2px;
-        }
-
-        .notif-item-desc {
-            font-size: 12px;
-            color: #666;
-            line-height: 1.4;
-        }
-
-        .notif-item-time {
-            font-size: 10px;
-            color: #999;
-            margin-top: 5px;
-        }
-
-        .notif-empty {
-            padding: 30px;
-            text-align: center;
-            color: #aaa;
-            font-size: 13px;
-        }
-
-        /* Mobile Responsiveness for POS */
-        @media (max-width: 992px) {
-            header {
-                padding: 0 10px;
-                height: 60px;
-            }
-
-            .brand {
-                font-size: 13px;
-                gap: 4px;
-            }
-
-            .brand img {
-                width: 100px !important;
-                height: 20px !important;
-            }
-
-            #dateTime {
-                display: none;
-            }
-
-            .user-menu {
-                gap: 10px;
-            }
-
-            .notif-wrapper {
-                margin-right: 0;
-            }
-
-            .user-pill {
-                padding: 4px 8px 4px 4px;
-                gap: 5px;
-            }
-
-            .user-avatar {
-                width: 26px;
-                height: 26px;
-                font-size: 12px;
-            }
-
-            .user-pill span {
-                display: none;
-            }
-
-            .pos-layout {
-                padding: 10px;
-            }
-
-            .search-bar {
-                flex-wrap: wrap;
-                gap: 8px;
-                margin-bottom: 10px;
-            }
-
-            .search-bar>div {
-                flex: 0 0 100% !important;
-            }
-
-            .search-bar input {
-                padding: 12px;
-                font-size: 14px;
-            }
-
-            .search-bar button {
-                padding: 10px;
-                border-radius: 6px;
-                flex: 1;
-            }
-
-            .cart-section {
-                flex-direction: column;
-                border-radius: 8px;
-            }
-
-            .cart-main {
-                border-right: none;
-                border-bottom: 2px solid var(--border);
-                flex: 1.5;
-                min-height: 250px;
-            }
-
-            .cart-summary {
-                flex: none;
-                padding: 15px;
-            }
-
-            .cart-labels {
-                font-size: 9px;
-                padding: 8px 2px;
-            }
-
-            .cart-item {
-                padding: 8px 2px;
-                gap: 4px;
-            }
-
-            .cart-item-name {
-                font-size: 11px;
-                white-space: normal;
-                line-height: 1.2;
-            }
-
-            .cart-item-details {
-                font-size: 9px;
-            }
-
-            .cart-item-price {
-                font-size: 11px;
-            }
-
-            .cart-item .promo-input {
-                font-size: 9px;
-                padding: 2px;
-            }
-
-            .qty-btn {
-                width: 18px;
-                height: 18px;
-                font-size: 10px;
-            }
-
-            .total {
-                font-size: 16px;
-                padding-top: 8px;
-            }
-
-            .actions {
-                grid-template-columns: repeat(3, 1fr);
-                gap: 6px;
-                margin-top: 10px;
-            }
-
-            .btn {
-                padding: 10px 2px;
-                font-size: 9px;
-                border-radius: 4px;
-            }
-        }
-    </style>
+        })();
+    </script>
+    <link rel="stylesheet" href="theme.css">
+    <link rel="stylesheet" href="pos.css">
+    <link rel="stylesheet" href="fonts.css">
 </head>
 
 <body>
@@ -1148,7 +78,7 @@
             <div class="scanner-body">
                 <div id="barcodeInfo" style="margin-bottom: 20px; text-align: center;">
                     <p style="color: #666; font-size: 14px;">Barcode: <strong id="scannedBarcodeDisplay"></strong></p>
-                    <p style="color: #888; font-size: 12px;">Please select the correct product:</p>
+                    <p style="color: var(--ink-3); font-size: 12px;">Please select the correct product:</p>
                 </div>
                 <div id="productOptions" class="product-options-list">
                     <!-- Product options will be populated here -->
@@ -1198,19 +128,19 @@
                     <h4 id="ccName" style="margin:0 0 10px 0;">Customer Name</h4>
                     <div class="customer-detail-row"><span>Phone:</span> <span id="ccPhone">-</span></div>
                     <div class="customer-detail-row"><span>Credit Limit:</span> <span id="ccLimit"
-                            class="limit-badge">₵0.00</span></div>
+                            class="limit-badge">--</span></div>
                     <div class="customer-detail-row"><span>Current Debt:</span> <span id="ccDebt"
-                            style="color:#c62828;">₵0.00</span></div>
+                            style="color:#7a0a14;">--</span></div>
                     <div class="customer-detail-row"
                         style="margin-top:5px; border-top:1px dashed #ccc; padding-top:5px;">
                         <strong>Available Credit:</strong> <strong id="ccAvailable"
-                            style="color:#27ae60;">₵0.00</strong>
+                            style="color:#27ae60;">--</strong>
                     </div>
                 </div>
 
                 <div class="credit-summary">
                     <div style="font-size:12px; color:#666; margin-bottom:5px;">TOTAL TO PAY</div>
-                    <div class="credit-total" id="creditSaleTotal">₵0.00</div>
+                    <div class="credit-total" id="creditSaleTotal">--</div>
                 </div>
 
                 <button id="btnConfirmCredit" class="btn-credit-pay" onclick="processCreditSale()" disabled>Select
@@ -1230,7 +160,7 @@
 
             <input type="password" id="managerTokenInput" class="token-input" maxlength="6" placeholder="••••••"
                 autocomplete="off">
-            <div id="tokenError" style="color:#c62828; font-size:13px; margin-bottom:15px; display:none;">Invalid Token
+            <div id="tokenError" style="color:#7a0a14; font-size:13px; margin-bottom:15px; display:none;">Invalid Token
             </div>
 
             <div style="display:flex; gap:10px;">
@@ -1261,7 +191,7 @@
             <p style="color:#666; font-size:14px; margin-bottom:20px;">Enter reference name (e.g. Customer Name):</p>
 
             <input type="text" id="parkRefInput" class="token-input"
-                style="text-align:left; letter-spacing:normal; font-size:16px; font-family:sans-serif;"
+                style="text-align:left; letter-spacing:normal; font-size:16px; "
                 placeholder="Customer Name" autocomplete="off">
 
             <div style="display:flex; gap:10px; margin-top:20px;">
@@ -1286,9 +216,9 @@
                 <label style="display:block; margin-bottom:8px; color: #666; font-size: 14px;">Enter Receipt
                     Number:</label>
                 <input type="text" id="receiptNumberInput" class="token-input"
-                    style="text-align:left; letter-spacing:normal; font-size:16px; font-family:sans-serif;"
+                    style="text-align:left; letter-spacing:normal; font-size:16px; "
                     placeholder="e.g., RCP1234567890 or 1234567890" autocomplete="off">
-                <p style="color: #888; font-size: 12px; margin-top: 5px;">You can enter the full receipt number with or
+                <p style="color: var(--ink-3); font-size: 12px; margin-top: 5px;">You can enter the full receipt number with or
                     without 'RCP' prefix</p>
             </div>
 
@@ -1302,15 +232,16 @@
 
     <!-- ================= HEADER ================= -->
     <header>
-        <div class="brand"><img src="logo.png" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;">
+        <div class="brand"><img src="logo-mark.png" alt="Novelty">
         </div>
 
         <div class="user-menu">
+            <div id="connectionStatusBadge"><span id="statusDot"></span><span id="statusText">Online</span></div>
             <span id="dateTime"></span>
 
             <div class="notif-wrapper" id="notifWrapper" onclick="toggleNotifMenu(event)">
-                <i class="fas fa-bell notif-icon"></i>
-                <span class="notif-badge" id="notifCount" style="display:none;">0</span>
+                <button type="button" class="icon-btn" aria-label="Notifications"><i class="fas fa-bell notif-icon"></i></button>
+                <span class="notif-badge badge" id="notifCount" style="display:none;">0</span>
 
                 <div class="notif-dropdown" id="notifDropdown">
                     <div class="header">
@@ -1325,11 +256,11 @@
                 </div>
             </div>
 
-            <div class="user-pill" onclick="toggleUserMenu()">
+            <button type="button" class="user-pill" onclick="toggleUserMenu()" aria-haspopup="true">
                 <div class="user-avatar"><i class="fas fa-user"></i></div>
                 <span id="userName">Cashier</span>
                 <i class="fas fa-chevron-down" style="font-size:12px;"></i>
-            </div>
+            </button>
 
             <div class="user-dropdown" id="userDropdown">
                 <div class="header">
@@ -1350,88 +281,80 @@
 
         <!-- MAIN POS INTERFACE -->
         <div class="pos-layout">
-            <div class="search-bar">
-                <div style="position: relative; flex: 1;">
-                    <input id="barcodeInput" placeholder="Scan barcode, type product name, or enter receipt number..."
-                        autofocus autocomplete="off">
-                    <div id="searchSuggestions" class="suggestions-dropdown"></div>
+            <main class="catalog-col">
+                <div class="search-bar">
+                    <div class="search-field">
+                        <i class="fas fa-barcode" aria-hidden="true"></i>
+                        <input id="barcodeInput" aria-label="Scan barcode, product name or receipt number" placeholder="Scan or search a product, or enter a receipt" autofocus autocomplete="off">
+                        <div id="searchSuggestions" class="suggestions-dropdown"></div>
+                    </div>
+                    <button class="tool-btn" onclick="manualScan()" title="Search" aria-label="Search"><i class="fas fa-search"></i></button>
+                    <button class="tool-btn" onclick="openCameraScanner()" title="Scan with Camera" aria-label="Scan with camera"><i class="fas fa-camera"></i></button>
+                    <button class="tool-btn" id="refreshProducts" title="Refresh Products" aria-label="Refresh products"><i class="fas fa-sync-alt"></i></button>
                 </div>
-                <button onclick="manualScan()" title="Search"><i class="fas fa-search"></i></button>
-                <button onclick="openCameraScanner()" title="Scan with Camera"><i class="fas fa-camera"></i></button>
-                <button onclick="openReceiptSearch()" title="Search Receipt" style="background: #ff9800;">
-                    <i class="fas fa-receipt"></i>
-                </button>
-                <button id="refreshProducts" title="Refresh Products" style="background: #fdbb2d;">
-                    <i class="fas fa-sync-alt"></i>
-                </button>
-            </div>
+                <div id="scanResult"></div>
+                <div id="scannerStatus" class="scanner-status"></div>
+            </main>
 
-            <!-- Scan Feedback (Placed here for visibility) -->
-            <div id="scanResult"></div>
-            <div id="scannerStatus" class="scanner-status"></div>
-
-            <div class="cart-section">
+            <section class="cart-section" aria-label="Current sale">
                 <div class="cart-main">
                     <div class="cart-header">
                         <span>Current Sale</span>
-                        <div style="display:flex; gap:15px; align-items:center;">
-                            <button onclick="openParkedModal()" title="View Parked Orders"
-                                style="background:none;border:none;color:#f39c12;cursor:pointer;position:relative;">
-                                <i class="fas fa-clock" style="font-size: 18px;"></i>
-                                <span id="parkedCount"
-                                    style="position:absolute; top:-8px; right:-8px; background:#c62828; color:white; font-size:10px; padding:2px 5px; border-radius:50%; display:none;">0</span>
-                            </button>
+                        <div class="cart-tools">
                             <span id="cartCount">0 items</span>
-                            <button onclick="clearCart()" title="Clear Cart"
-                                style="background:none;border:none;color:#c62828;cursor:pointer;">
-                                <i class="fas fa-trash-alt"></i>
+                            <button class="icon-btn" onclick="openParkedModal()" title="View Parked Orders" aria-label="Parked orders">
+                                <i class="fas fa-clock"></i><span id="parkedCount" class="badge" style="display:none;">0</span>
                             </button>
+                            <button class="icon-btn" onclick="clearCart()" title="Clear Cart" aria-label="Clear cart"><i class="fas fa-trash-alt"></i></button>
                         </div>
                     </div>
-
-                    <div class="cart-items" id="cartItems">
-                        <p style="text-align:center;color:#aaa;margin-top:50px;">Cart is empty</p>
-                    </div>
+                    <div class="cart-items" id="cartItems"></div>
                 </div>
 
                 <div class="cart-summary">
-                    <div style="display:flex;gap:5px;margin-bottom:15px;">
-                        <input id="promoCode" placeholder="Promo Code (e.g. SAVE10)"
-                            style="flex:1;padding:8px;border:1px solid var(--border);border-radius:4px;">
-                        <button onclick="applyPromo()"
-                            style="background:var(--primary);color:white;border:none;padding:0 12px;border-radius:4px;cursor:pointer;">Apply</button>
+                    <div class="promo-row">
+                        <input id="promoCode" class="ui-input" placeholder="Promo code" aria-label="Promo code">
+                        <button class="ui-btn" onclick="applyPromo()">Apply</button>
                     </div>
-
-                    <div class="summary-row"><span>Subtotal</span><span id="subTotal">₵0.00</span></div>
-                    <div class="summary-row" id="discountRow" style="display:none;color:var(--secondary);">
-                        <span>Discount</span><span id="discountAmt">-₵0.00</span></div>
+                    <div class="summary-row"><span>Subtotal</span><span id="subTotal">--</span></div>
+                    <div class="summary-row" id="discountRow" style="display:none;">
+                        <span>Discount</span><span id="discountAmt">---</span></div>
                     <div id="taxRows"></div>
-                    <div class="summary-row total"><span>Total</span><span id="grandTotal">₵0.00</span></div>
+                    <div class="summary-row total" aria-live="polite"><span>Total</span><span id="grandTotal">--</span></div>
 
                     <div class="actions">
-                        <button class="btn" style="background:#2ecc71;"
-                            onclick="processQuickPayment('cash')">Cash</button>
-                        <button class="btn" style="background:#f1c40f; color:#333;"
-                            onclick="processQuickPayment('momo')">Momo</button>
-                        <button class="btn" style="background:#3498db;"
-                            onclick="processQuickPayment('card')">Card</button>
-                        <button class="btn" style="background:#e74c3c;"
-                            onclick="processQuickPayment('credit')">Credit</button>
-                        <button class="btn btn-park" onclick="parkOrder()">Park</button>
-                        <button id="returnBtn" class="btn" style="background:#e67e22; display:none;"
-                            onclick="processReturn()">Confirm Refund</button>
-                        <button class="btn" style="background:#ff9800;" onclick="openReceiptSearch()">Return</button>
+                        <button class="btn btn-cash" onclick="processQuickPayment('cash')">Cash <kbd>F1</kbd></button>
+                        <button class="btn btn-momo" onclick="processQuickPayment('momo')">MoMo <kbd>F2</kbd></button>
+                        <button class="btn btn-card" onclick="processQuickPayment('card')">Card <kbd>F3</kbd></button>
+                        <button class="btn btn-credit" onclick="processQuickPayment('credit')">Credit <kbd>F4</kbd></button>
+                        <button class="btn btn-park btn-quiet" onclick="parkOrder()">Park sale <kbd>F5</kbd></button>
+                        <button id="returnBtn" class="btn" style="display:none;" onclick="processReturn()">Confirm Refund</button>
+                        <button class="btn btn-quiet btn-return" onclick="openReceiptSearch()">Return items</button>
                     </div>
                 </div>
-            </div>
-
+            </section>
         </div>
 
     </div>
 
-    <footer>
-        © 2026 Novelty The Sparrow
-    </footer>
+    <!-- Take payment -->
+    <div id="paymentModal" class="token-modal" role="dialog" aria-modal="true" aria-labelledby="payTitle">
+        <form class="token-content" onsubmit="event.preventDefault(); confirmPayment();">
+            <h3 id="payTitle">Cash payment</h3>
+            <div class="pay-amount" id="payAmount"></div>
+            <div id="cashFields">
+                <div class="quick" id="quickCash"></div>
+                <input id="tender" class="token-input" type="number" step="0.01" min="0" inputmode="decimal" aria-label="Cash received" placeholder="Cash received" oninput="updateChange()">
+                <div class="change" id="changeRow" aria-live="polite"><span>Change</span><strong id="changeDue"></strong></div>
+            </div>
+            <p id="payHint" style="margin-bottom:16px;color:var(--ink-3);"></p>
+            <div class="pay-buttons">
+                <button type="button" class="ui-btn" onclick="closePayment()">Cancel</button>
+                <button type="submit" class="ui-btn ok" id="payConfirm">Complete sale</button>
+            </div>
+        </form>
+    </div>
+
 
     <!-- Include barcode scanning library -->
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" crossorigin="anonymous"></script>
@@ -1838,7 +761,7 @@
                 <div class="product-name">${product.name}</div>
                 <div class="product-details">${categoryInfo} | ${stockInfo}</div>
             </div>
-            <div class="product-price">₵${parseFloat(product.price).toFixed(2)}</div>
+            <div class="product-price">${formatCurrency(product.price)}</div>
         `;
 
                 optionsContainer.appendChild(optionDiv);
@@ -2102,9 +1025,9 @@
                 <div class="suggestion-item" data-index="${i}" data-id="${p.id}" onclick="selectSuggestionById(this.dataset.id)">
                     <div>
                         <strong>${escAttr(p.name)}</strong>
-                        <div style="font-size:12px; color:#666;">${escAttr(p.barcode)}</div>
+                        <div class="suggestion-meta">${escAttr(p.barcode)} ${stockLabel(p)}</div>
                     </div>
-                    <div style="font-weight:bold; color:var(--primary);">₵${parseFloat(p.price).toFixed(2)}</div>
+                    <div class="suggestion-price">${formatCurrency(p.price)}</div>
                 </div>
             `
                     ).join('');
@@ -2253,7 +1176,8 @@
                         originalPrice: item.price,
                         returnMode: true,
                         selectedForReturn: true, // Pre-select all items for return
-                        originalTransactionId: transaction.id
+                        originalTransactionId: transaction.id,
+                        originalReceiptNumber: transaction.receipt_number
                     };
                 });
 
@@ -2344,76 +1268,104 @@
             renderCart();
         }
 
-        // Process return checkout
+        // Process a return: the server works out the refund and where the money goes
         async function processReturn() {
-            if (!cart.length) {
-                notify("No items to return", "error");
+            if (saleBusy) return;
+            const chosen = cart.filter(item => item.returnMode && item.selectedForReturn);
+            if (!chosen.length) {
+                notify("No items selected for return. Tick the items being returned.", "warning");
+                return;
+            }
+            const amount = chosen.reduce((sum, item) => sum + item.qty * item.price, 0);
+            const list = chosen.map(item => `${item.name}: ${item.qty} of ${item.originalQty}`).join('\n');
+            if (!confirm(`Process return of about ${formatCurrency(amount)}?\n\n${list}`)) return;
+            if (!navigator.onLine) {
+                notify("Returns need a connection", "error");
                 return;
             }
 
-            // Check if any items are selected for return (using checkbox)
-            const itemsBeingReturned = cart.filter(item => item.selectedForReturn);
-            if (itemsBeingReturned.length === 0) {
-                notify("No items selected for return. Please check the boxes next to items you want to return.", "warning");
-                return;
-            }
-
-            // Calculate return amount based on selected items
-            const returnAmount = itemsBeingReturned.reduce((sum, item) => {
-                return sum + (item.originalQty * item.originalPrice);
-            }, 0);
-
-            if (returnAmount <= 0) {
-                notify("Invalid return amount", "error");
-                return;
-            }
-
-            // Confirm return
-            const confirmMessage = `Process return of ₵${returnAmount.toFixed(2)}?\n\nItems being returned:\n${itemsBeingReturned.map(item =>
-                `${item.name}: ${item.originalQty} units`
-            ).join('\n')}`;
-
-            if (!confirm(confirmMessage)) {
-                return;
-            }
-
-            // Create cart with only selected items for return
-            const originalCart = [...cart];
-            cart = itemsBeingReturned.map(item => ({
-                ...item,
-                qty: item.originalQty // Use full original quantity for return
-            }));
-
+            const payload = {
+                isReturn: true,
+                originalTransactionId: chosen[0].originalTransactionId,
+                originalReceiptNumber: chosen[0].originalReceiptNumber,
+                items: chosen.map(item => ({ id: item.id, barcode: item.barcode, name: item.name, qty: item.qty }))
+            };
+            saleBusy = true;
             try {
-                // Create return transaction
-                await checkout();
-
-                // The checkout function will handle the return-specific logic
-                // and automatically exit return mode after successful return
-
-            } catch (err) {
-                console.error('Error processing return:', err);
-                // Restore original cart on error
-                cart = originalCart;
-                notify('Error processing return', 'error');
+                const { res, data } = await sendSale(payload);
+                if (!res.ok) {
+                    notify(data.message || 'Error processing return', 'error');
+                    return;
+                }
+                exitReturnMode();
+                notify(`Refund ${formatCurrency(data.refundAmount || 0)} by ${data.refundMethod || 'cash'}. Receipt: ${data.receiptNumber}`, 'success', 6000);
+                handlePostPayment(data.transactionId, true);
+            } catch (e) {
+                console.error('Return error:', e);
+                notify('Connection error. Press Return again; it will not be refunded twice.', 'error');
+            } finally {
+                saleBusy = false;
             }
+        }
+
+        let saleBusy = false;       // one sale request at a time (buttons and F-keys)
+        let lastAttempt = null;     // lets a retry reuse its key, so it is recorded once
+
+        async function sendSale(payload) {
+            const signature = JSON.stringify(payload);
+            if (!lastAttempt || lastAttempt.signature !== signature) {
+                const key = window.OfflineQueue ? window.OfflineQueue.generateUUID() : ('tx_' + Date.now() + Math.random());
+                lastAttempt = { signature, key };
+            }
+            const key = lastAttempt.key;
+            const res = await fetch('/api/transactions', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${localStorage.getItem('authToken')}`,
+                    'X-Idempotency-Key': key
+                },
+                body: JSON.stringify({ ...payload, idempotencyKey: key })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok) lastAttempt = null;
+            return { res, data };
+        }
+
+        // Prices include tax. Keep in step with quote() in sales.js
+        function computeCartTotals() {
+            const lineNet = item => {
+                const base = (parseFloat(item.price) || 0) * (parseInt(item.qty) || 1);
+                if (!item.promoCode || !item.promoType) return base;
+                const value = parseFloat(item.promoValue) || 0;
+                return base - Math.min(item.promoType === 'percentage' ? base * value / 100 : value, base);
+            };
+            const subtotal = cart.reduce((sum, item) => sum + lineNet(item), 0);
+            const total = Math.round((subtotal * (1 - discountRate) + Number.EPSILON) * 100) / 100;
+            const combined = activeTaxes.reduce((sum, t) => sum + (parseFloat(t.rate) || 0) / 100, 0);
+            const taxBreakdown = activeTaxes.map(t => ({ name: t.name, rate: t.rate, amount: total * ((parseFloat(t.rate) || 0) / 100) / (1 + combined) }));
+            const tax = taxBreakdown.reduce((sum, t) => sum + t.amount, 0);
+            const items = cart.map(item => ({
+                id: item.id, barcode: item.barcode, name: item.name,
+                qty: parseInt(item.qty) || 1, promoCode: item.promoCode || undefined
+            }));
+            return { subtotal, discount: subtotal - total, total, tax, taxBreakdown, items };
+        }
+
+        function setPayButtons(enabled) {
+            document.querySelectorAll('.actions .btn').forEach(btn => {
+                btn.disabled = !enabled;
+                btn.style.opacity = enabled ? '1' : '0.5';
+            });
         }
 
         function updateQty(index, delta) {
             const item = cart[index];
 
             if (item.returnMode) {
-                // For return mode, reducing quantity means returning fewer items
-                // Increasing quantity means keeping more items (not returning them)
-                item.qty += delta;
-
-                // If quantity goes to 0, remove the item completely (returning all)
-                if (item.qty <= 0) {
-                    cart.splice(index, 1);
-                    notify(`Returning all: ${item.name}`, 'info');
-                } else {
-                    notify(`Keeping ${item.qty} of ${item.name} (returning ${item.originalQty - item.qty})`, 'info');
-                }
+                // The box is the quantity coming back
+                item.qty = Math.min(Math.max(item.qty + delta, 1), item.originalQty);
+                notify(`Returning ${item.qty} of ${item.name}`, 'info');
             } else {
                 // Normal mode
                 item.qty += delta;
@@ -2430,17 +1382,8 @@
 
             if (!isNaN(qty)) {
                 if (item.returnMode) {
-                    // For return mode, set the quantity to keep (not return)
-                    if (qty <= 0) {
-                        cart.splice(index, 1);
-                        notify(`Returning all: ${item.name}`, 'info');
-                    } else if (qty <= item.originalQty) {
-                        item.qty = qty;
-                        notify(`Keeping ${qty} of ${item.name} (returning ${item.originalQty - qty})`, 'info');
-                    } else {
-                        notify(`Cannot keep more than original quantity (${item.originalQty})`, 'error');
-                        return;
-                    }
+                    item.qty = Math.min(Math.max(qty, 1), item.originalQty);
+                    notify(`Returning ${item.qty} of ${item.name}`, 'info');
                 } else {
                     // Normal mode
                     item.qty = qty;
@@ -2470,302 +1413,160 @@
             customerChannel.postMessage({ type: 'RESET' });
         }
 
-        function checkout() {
-            if (!cart.length) {
-                notify("Cart is empty", "error");
-                return;
-            }
+        // Create a pending sale, then take payment on the payment page
+        async function checkout() {
+            if (!cart.length) return notify("Cart is empty", "error");
+            if (cart.some(item => item.returnMode)) return processReturn();
+            if (saleBusy) return;
 
-            // Check if this is a return transaction
-            const isReturn = cart.some(item => item.returnMode);
-
-            // Subtotal: account for per-item promos (fixed or %) PLUS cart-wide discount
-            const subtotal = cart.reduce((sum, item) => {
-                const base = (parseFloat(item.price) || 0) * (parseInt(item.qty) || 1);
-                let itemDiscount = 0;
-                if (item.promoCode && item.promoType) {
-                    if (item.promoType === 'percentage') itemDiscount = base * (parseFloat(item.promoValue) || 0) / 100;
-                    else if (item.promoType === 'fixed') itemDiscount = parseFloat(item.promoValue) || 0;
-                }
-                return sum + base - itemDiscount;
-            }, 0);
-            const discountVal = subtotal * discountRate; // cart-wide % promo
-            const totalAfterDiscount = subtotal - discountVal;
-
-            console.log(`Debug: subtotal=${subtotal}, totalAfterDiscount=${totalAfterDiscount}`);
-
-            // Calculate Taxes - extract tax from inclusive price
-            let totalTax = 0;
-            const taxBreakdown = activeTaxes.map(tax => {
-                const taxRate = parseFloat(tax.rate) / 100;
-                // Extract tax from inclusive price (price already includes tax)
-                const amount = totalAfterDiscount * (taxRate / (1 + taxRate));
-                totalTax += amount;
-                console.log(`Checkout Debug: taxRate=${taxRate}, taxAmount=${amount}, totalTax=${totalTax}`);
-                return { name: tax.name, rate: tax.rate, amount: amount };
-            });
-
-            const grandTotal = totalAfterDiscount; // Price already includes tax
-            console.log(`Checkout Debug: subtotal=${subtotal}, totalAfterDiscount=${totalAfterDiscount}, grandTotal=${grandTotal}, storedSubtotal=${totalAfterDiscount - totalTax}`);
+            const totals = computeCartTotals();
             const customerSelect = document.getElementById('customerSelect');
-            const customerId = customerSelect ? customerSelect.value : null;
-
-            const user = currentUser;
-            const token = localStorage.getItem('authToken');
-
-            // Build items with effective (discounted) price so receipts and history match
-            const adjustedItems = cart.map(item => {
-                const basePrice = parseFloat(item.price) || 0;
-                const qty = parseInt(item.qty) || 1;
-                // Item-level promo (fixed or percentage)
-                let itemDiscount = 0;
-                if (item.promoCode && item.promoType) {
-                    if (item.promoType === 'percentage') {
-                        itemDiscount = (basePrice * qty) * (parseFloat(item.promoValue) || 0) / 100;
-                    } else if (item.promoType === 'fixed') {
-                        itemDiscount = parseFloat(item.promoValue) || 0;
-                    }
-                }
-                const itemTotalBeforeCartDiscount = (basePrice * qty) - itemDiscount;
-                // Apply cart-wide discount proportionally
-                const itemTotalAfterDiscount = itemTotalBeforeCartDiscount * (1 - discountRate);
-                const effectivePrice = qty > 0 ? itemTotalAfterDiscount / qty : basePrice;
-                return {
-                    ...item,
-                    price: parseFloat(effectivePrice.toFixed(4)),
-                    total: parseFloat(itemTotalAfterDiscount.toFixed(4))
-                };
-            });
-
-            // Prepare transaction data
-            const transactionData = {
-                userId: user ? user.id : null,
-                storeLocation: user ? user.store_location : 'Main',
-                total: isReturn ? -grandTotal : grandTotal,
-                refundAmount: isReturn ? grandTotal : 0,
-                subtotal: totalAfterDiscount - totalTax, // Store net subtotal (before tax)
-                discount: discountVal,
-                tax: totalTax,
-                taxBreakdown: taxBreakdown,
-                paymentMethod: isReturn ? (cart[0].refundMethod || 'cash') : 'pending',
-                items: adjustedItems,
-                status: (isReturn && (cart[0].refundMethod || 'cash') !== 'credit') ? 'completed' : 'pending',
+            const payload = {
+                total: totals.total,
+                items: totals.items,
+                paymentMethod: 'pending',
+                status: 'pending',
                 promoCode: currentPromoCode,
-                customerId: customerId || null
+                customerId: (customerSelect && customerSelect.value) || null
             };
 
-            console.log('Transaction Data:', {
-                subtotal: subtotal,
-                totalAfterDiscount: totalAfterDiscount,
-                totalTax: totalTax,
-                grandTotal: grandTotal,
-                storedSubtotal: totalAfterDiscount - totalTax
-            });
-
-            // Add return-specific data
-            if (isReturn) {
-                const returnItems = cart.filter(item => item.returnMode);
-                const originalTransactionId = returnItems[0]?.originalTransactionId;
-
-                transactionData.isReturn = true;
-                transactionData.originalTransactionId = originalTransactionId;
-                transactionData.returnItems = returnItems.map(item => ({
-                    productId: item.id,
-                    barcode: item.barcode,
-                    name: item.name,
-                    originalQty: item.originalQty,
-                    returnedQty: item.originalQty - item.qty,
-                    price: item.originalPrice
-                }));
-
-                console.log('🔄 RETURN CHECKOUT: Original Transaction:', originalTransactionId, 'Return Amount:', grandTotal.toFixed(2));
-            } else {
-                console.log('🛒 NORMAL CHECKOUT: Total: ₵' + grandTotal.toFixed(2), '| Items:', cart.length, '| Customer Selected:', customerId || 'None');
+            saleBusy = true;
+            notify("Creating transaction...", "success");
+            try {
+                if (!navigator.onLine) return await saveOffline(payload);
+                const { res, data } = await sendSale(payload);
+                if (!res.ok || !data.transactionId) return notify(data.message || 'Error creating transaction', 'error');
+                customerChannel.postMessage({ type: 'TRANSACTION_COMPLETE' });
+                window.location.href = `payment?id=${data.transactionId}`;
+            } catch (err) {
+                console.error('Checkout error:', err);
+                await saveOffline(payload);
+            } finally {
+                saleBusy = false;
             }
+        }
 
-            // Create Pending Transaction in DB
-            notify(isReturn ? "Processing return..." : "Creating transaction...", "success");
-
-            fetch('/api/transactions', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify(transactionData)
-            })
-                .then(async (res) => {
-                    const data = await res.json().catch(() => ({}));
-                    if (!res.ok) {
-                        notify(data.message || 'Error creating transaction', 'error');
-                        return;
-                    }
-                    if (data.transactionId) {
-                        console.log('✅ TRANSACTION CREATED:', data.transactionId, '| Receipt:', data.receiptNumber);
-                        customerChannel.postMessage({ type: 'TRANSACTION_COMPLETE' });
-
-                        // Exit return mode after successful return
-                        if (isReturn) {
-                            exitReturnMode();
-                            notify(`Return processed successfully. Receipt: ${data.receiptNumber}`, 'success');
-                        }
-
-                        window.location.href = `payment?id=${data.transactionId}`;
-                    } else {
-                        notify(data.message || 'Error creating transaction', 'error');
-                    }
-                })
-                .catch(err => {
-                    console.error(err);
-                    notify('Connection error', 'error');
-                });
+        async function saveOffline(payload) {
+            if (!window.OfflineQueue) return notify('Connection error', 'error');
+            try {
+                const key = lastAttempt ? lastAttempt.key : undefined;
+                const offlineRes = await window.OfflineQueue.enqueueTransaction({ ...payload, idempotencyKey: key });
+                lastAttempt = null;
+                cart = [];
+                renderCart();
+                customerChannel.postMessage({ type: 'TRANSACTION_COMPLETE' });
+                notify(`Sale saved on this till: ${offlineRes.receiptNumber}. It will upload when online.`, 'warning', 5000);
+            } catch (e) {
+                console.error(e);
+                notify('Could not save the sale. Do not clear the cart.', 'error');
+            }
         }
 
         async function processQuickPayment(method) {
             if (!cart.length) return notify("Cart is empty", "error");
+            if (cart.some(item => item.returnMode)) return processReturn();
+            if (method === 'credit') return openCreditPortal();
+            if (saleBusy) return;
+            openPayment(method);
+        }
 
-            const isReturn = cart.some(item => item.returnMode);
-            const originalTransactionId = isReturn ? cart[0].originalTransactionId : null;
+        async function submitPayment(method) {
+            if (saleBusy || !cart.length) return;
 
-            if (method !== 'credit') {
-                const actionButtons = document.querySelectorAll('.actions .btn');
-                actionButtons.forEach(btn => {
-                    btn.disabled = true;
-                    btn.style.opacity = '0.5';
-                });
-                notify(`Processing ${method.toUpperCase()} payment...`, "success");
-            }
+            const totals = computeCartTotals();
+            const payload = {
+                total: totals.total,
+                items: totals.items,
+                paymentMethod: method,
+                status: 'completed',
+                promoCode: currentPromoCode
+            };
 
-            if (method === 'credit') {
-                openCreditPortal();
-                return;
-            }
-
-            // Subtotal: account for per-item promos (fixed or %) PLUS cart-wide discount
-            const subtotal = cart.reduce((sum, item) => {
-                const base = (parseFloat(item.price) || 0) * (parseInt(item.qty) || 1);
-                let itemDiscount = 0;
-                if (item.promoCode && item.promoType) {
-                    if (item.promoType === 'percentage') itemDiscount = base * (parseFloat(item.promoValue) || 0) / 100;
-                    else if (item.promoType === 'fixed') itemDiscount = parseFloat(item.promoValue) || 0;
-                }
-                return sum + base - itemDiscount;
-            }, 0);
-            const discountVal = subtotal * discountRate; // cart-wide % promo
-            const totalAfterDiscount = subtotal - discountVal;
-
-            console.log(`Quick Payment Debug: subtotal=${subtotal}, totalAfterDiscount=${totalAfterDiscount}`);
-
-            let totalTax = 0;
-            const taxBreakdown = activeTaxes.map(tax => {
-                const taxRate = parseFloat(tax.rate) / 100;
-                // Extract tax from inclusive price (price already includes tax)
-                const amount = totalAfterDiscount * (taxRate / (1 + taxRate));
-                totalTax += amount;
-                console.log(`Quick Payment Debug: taxRate=${taxRate}, taxAmount=${amount}`);
-                return { name: tax.name, rate: tax.rate, amount: amount };
-            });
-
-            const grandTotal = totalAfterDiscount; // Price already includes tax
-            console.log(`Quick Payment Debug: totalTax=${totalTax}, grandTotal=${grandTotal}`);
-            const token = localStorage.getItem('authToken');
-
-            // Build items with effective (discounted) price
-            const adjustedItemsQ = cart.map(item => {
-                const basePrice = parseFloat(item.price) || 0;
-                const qty = parseInt(item.qty) || 1;
-                let itemDiscount = 0;
-                if (item.promoCode && item.promoType) {
-                    if (item.promoType === 'percentage') {
-                        itemDiscount = (basePrice * qty) * (parseFloat(item.promoValue) || 0) / 100;
-                    } else if (item.promoType === 'fixed') {
-                        itemDiscount = parseFloat(item.promoValue) || 0;
-                    }
-                }
-                const itemTotalBeforeCartDiscount = (basePrice * qty) - itemDiscount;
-                const itemTotalAfterDiscount = itemTotalBeforeCartDiscount * (1 - discountRate);
-                const effectivePrice = qty > 0 ? itemTotalAfterDiscount / qty : basePrice;
-                return {
-                    ...item,
-                    price: parseFloat(effectivePrice.toFixed(4)),
-                    total: parseFloat(itemTotalAfterDiscount.toFixed(4))
-                };
-            });
-
+            saleBusy = true;
+            setPayButtons(false);
+            notify(`Processing ${method.toUpperCase()} payment...`, "success");
             try {
-                const res = await fetch('/api/transactions', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${token}`
-                    },
-                    body: JSON.stringify({
-                        userId: currentUser.id,
-                        storeLocation: currentUser.store_location,
-                        total: isReturn ? -grandTotal : grandTotal,
-                        subtotal: subtotal,
-                        discount: discountVal,
-                        tax: totalTax,
-                        taxBreakdown: taxBreakdown,
-                        paymentMethod: method,
-                        items: adjustedItemsQ,
-                        status: 'completed',
-                        promoCode: currentPromoCode,
-                        isReturn: isReturn,
-                        originalTransactionId: originalTransactionId
-                    })
-                });
-
-                const data = await res.json().catch(() => ({}));
-
-                if (data.success && isReturn) {
-                    // Returns need to be finalized to balance customer accounts correctly
-                    return finalizeReturn(data.transactionId, method, data.receiptNumber);
-                }
-
-                const actionButtons = document.querySelectorAll('.actions .btn');
-                if (!res.ok) {
-                    notify(data.message || 'Error processing sale', 'error');
-                    actionButtons.forEach(btn => { btn.disabled = false; btn.style.opacity = '1'; });
-                    return;
-                }
-                if (data.success) {
-                    handlePostPayment(data.transactionId);
-                } else {
-                    notify(data.message || 'Error processing sale', 'error');
-                    actionButtons.forEach(btn => { btn.disabled = false; btn.style.opacity = '1'; });
-                }
+                if (!navigator.onLine) return await saveOffline(payload);
+                const { res, data } = await sendSale(payload);
+                if (!res.ok || !data.success) return notify(data.message || 'Error processing sale', 'error');
+                handlePostPayment(data.transactionId);
+                return;
             } catch (e) {
-                const actionButtons = document.querySelectorAll('.actions .btn');
-                notify("Connection error", "error");
-                actionButtons.forEach(btn => { btn.disabled = false; btn.style.opacity = '1'; });
+                console.error(e);
+                await saveOffline(payload);
+            } finally {
+                saleBusy = false;
+                if (!document.getElementById('receiptPromptModal').classList.contains('active')) setPayButtons(true);
             }
         }
 
-        async function finalizeReturn(id, method, receiptNumber) {
-            const token = localStorage.getItem('authToken');
-            const customerId = cart[0]?.customerId || null; // Ensure customer info is passed for returns
+        const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-            try {
-                const res = await fetch(`/transactions/${id}/finalize`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-                    body: JSON.stringify({
-                        paymentMethod: method,
-                        receiptNumber: receiptNumber,
-                        customerId: customerId
-                    })
-                });
+        /* Take payment */
+        let payMethod = 'cash';
+        const PAY_TEXT = {
+            cash: ['Cash payment', ''],
+            momo: ['Mobile Money', 'Confirm the money has arrived on the phone before completing.'],
+            card: ['Card payment', 'Confirm the card terminal shows approved before completing.']
+        };
 
-                if (res.ok) {
-                    if (cart.some(i => i.returnMode)) exitReturnMode();
-                    handlePostPayment(id);
-                } else {
-                    notify("Error balancing return", "error");
-                }
-            } catch (e) {
-                notify("Finalize connection error", "error");
-            }
+        function openPayment(method) {
+            payMethod = method;
+            const total = computeCartTotals().total;
+            document.getElementById('payTitle').textContent = PAY_TEXT[method][0];
+            document.getElementById('payHint').textContent = PAY_TEXT[method][1];
+            document.getElementById('payAmount').textContent = formatCurrency(total);
+            document.getElementById('cashFields').style.display = method === 'cash' ? 'block' : 'none';
+            // exact amount, then the next notes a customer is likely to hand over
+            const notes = [...new Set([total, ...[5, 10, 20, 50, 100, 200].map(n => Math.ceil(total / n) * n)])].filter(n => n >= total).slice(0, 4);
+            document.getElementById('quickCash').innerHTML = notes.map((n, i) =>
+                `<button type="button" class="ui-btn" onclick="setTender(${n})">${i === 0 ? 'Exact' : n}</button>`).join('');
+            const tender = document.getElementById('tender');
+            tender.value = '';
+            updateChange();
+            document.getElementById('paymentModal').classList.add('active');
+            setTimeout(() => (method === 'cash' ? tender : document.getElementById('payConfirm')).focus(), 50);
+        }
+
+        function setTender(amount) {
+            document.getElementById('tender').value = amount.toFixed(2);
+            updateChange();
+            document.getElementById('payConfirm').focus();
+        }
+
+        // An empty box means the exact amount was handed over
+        function updateChange() {
+            const total = computeCartTotals().total;
+            const value = document.getElementById('tender').value;
+            const change = (value === '' ? total : parseFloat(value) || 0) - total;
+            const short = change < -0.001;
+            document.getElementById('changeRow').classList.toggle('short', short);
+            document.querySelector('#changeRow span').textContent = short ? 'Still owed' : 'Change';
+            document.getElementById('changeDue').textContent = formatCurrency(Math.abs(change));
+            document.getElementById('payConfirm').disabled = payMethod === 'cash' && short;
+        }
+
+        function closePayment() {
+            document.getElementById('paymentModal').classList.remove('active');
+            document.getElementById('barcodeInput').focus();
+        }
+
+        function confirmPayment() {
+            if (document.getElementById('payConfirm').disabled) return;
+            document.getElementById('paymentModal').classList.remove('active');
+            submitPayment(payMethod);
+        }
+
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') document.querySelectorAll('#paymentModal.active').forEach(closePayment);
+        });
+
+        // Shown in search results and on each cart line
+        function stockLabel(product) {
+            const n = product ? product.stock : null;
+            if (n === null || n === undefined) return '';
+            const level = n <= 0 ? 'out' : n <= 5 ? 'low' : '';
+            return `<span class="stock ${level}">${n <= 0 ? 'Out of stock' : n + ' left in stock'}</span>`;
         }
 
         function renderCart() {
@@ -2778,12 +1579,13 @@
             const cartCount = document.getElementById('cartCount');
 
             if (!cart.length) {
-                cartItems.innerHTML = '<p style="text-align:center;color:#aaa;margin-top:50px;">Cart is empty</p>';
+                cartItems.innerHTML = '<div class="cart-empty"><i class="fas fa-shopping-basket"></i><strong>No items yet</strong><span>Scan a barcode or tap a product.</span></div>';
                 cartCount.textContent = '0 items';
-                subTotalEl.textContent = '₵0.00';
+                subTotalEl.textContent = formatCurrency(0);
                 discountRow.style.display = 'none';
                 taxRowsEl.innerHTML = '';
-                grandTotalEl.textContent = '₵0.00';
+                grandTotalEl.textContent = formatCurrency(0);
+                delete document.querySelector('.btn-cash').dataset.total;
                 return;
             }
 
@@ -2792,17 +1594,7 @@
             let isReturnMode = cart.some(item => item.returnMode);
 
             const allSelected = cart.filter(item => item.returnMode && item.selectedForReturn).length === cart.filter(item => item.returnMode).length;
-            let itemsHtml = `
-        <div class="cart-labels">
-            ${isReturnMode ? `<span style="text-align: center;"><input type="checkbox" id="selectAllReturns" ${allSelected ? 'checked' : ''} onclick="toggleSelectAllReturns(this)" title="Select all items"></span>` : ''}
-            <span>Product</span>
-            <span>Barcode</span>
-            <span style="text-align: right;">Price</span>
-            <span style="text-align: center;">Qty</span>
-            <span style="text-align: center;">Promo</span>
-            <span></span> <!-- For delete button -->
-        </div>
-    `;
+            let itemsHtml = isReturnMode ? `<label class="cart-labels"><input type="checkbox" id="selectAllReturns" ${allSelected ? 'checked' : ''} onclick="toggleSelectAllReturns(this)"> Select all items</label>` : '';
 
             cart.forEach((item, index) => {
                 const price = parseFloat(item.price) || 0;
@@ -2822,52 +1614,33 @@
                 displaySubtotal += itemTotal;
 
                 if (isReturnMode && item.selectedForReturn) {
-                    refundTotal += (item.originalQty - item.qty) * item.price;
+                    refundTotal += item.qty * item.price;
                 }
 
                 const hasPromo = item.promoCode ? 'has-promo' : '';
                 const promoDisplay = item.promoCode ? `${item.promoCode}` : '';
 
-                // Different styling for return mode items
                 const returnClass = item.returnMode ? 'return-item' : '';
-                const returnLabel = item.returnMode ? '<span style="background:#ff9800;color:white;font-size:9px;padding:2px 5px;border-radius:3px;">RETURN</span>' : '';
-                const returnCheckbox = item.returnMode ? `<input type="checkbox" class="return-checkbox" data-index="${index}" ${item.selectedForReturn ? 'checked' : ''} onchange="toggleItemReturn(${index}, this.checked)" title="Select for return">` : '';
+                const check = item.returnMode ? `<div class="check"><input type="checkbox" class="return-checkbox" aria-label="Return ${esc(item.name)}" data-index="${index}" ${item.selectedForReturn ? 'checked' : ''} onchange="toggleItemReturn(${index}, this.checked)"></div>` : '';
+                const promoTitle = item.promoType === 'percentage' ? item.promoValue + '% off' : item.promoType === 'fixed' ? formatCurrency(item.promoValue) + ' off' : 'Enter promo code';
 
                 itemsHtml += `
             <div class="cart-item ${returnClass}">
-                ${item.returnMode ? `<div style="text-align: center;">${returnCheckbox}</div>` : ''}
-                <div class="cart-item-name" title="${item.name}">
-                    ${item.name}
-                    ${returnLabel}
+                ${check}
+                <div class="cart-item-name">${esc(item.name)}${item.returnMode ? '<span class="return-tag">RETURN</span>' : ''}
+                    <span class="cart-item-details">${formatCurrency(price)} each · ${esc(item.barcode)} ${item.returnMode ? '' : stockLabel(products.find(p => String(p.id) === String(item.id)) || products.find(p => p.barcode === item.barcode))}</span>
                 </div>
-                <div class="cart-item-details">${item.barcode}</div>
-                <div class="cart-item-price">
-                    ₵${itemTotal.toFixed(2)}
-                    ${itemDiscount > 0 ? `<div class="item-discount-badge">-₵${itemDiscount.toFixed(2)}</div>` : ''}
-                    ${item.returnMode && item.originalPrice !== price ? `<div style="font-size:10px;color:#666;">Orig: ₵${item.originalPrice}</div>` : ''}
+                <div class="cart-item-price">${formatCurrency(itemTotal)}
+                    ${itemDiscount > 0 ? `<div class="item-discount-badge">-${formatCurrency(itemDiscount)}</div>` : ''}
                 </div>
-                <div style="display:flex; align-items:center; justify-content: center; gap:3px;">
-                    ${item.returnMode ?
-                        `<button class="qty-btn" onclick="updateQty(${index}, -1)" title="Remove from return">-</button>
-                         <input type="number" value="${item.qty}" min="0" max="${item.qty}" style="width:35px; text-align:center; padding:2px; border:1px solid #ff9800; border-radius:4px; font-size: 12px; background:#fff3e0;" 
-                             onchange="setQty(${index}, this.value)" onclick="this.select()">
-                         <button class="qty-btn" onclick="updateQty(${index}, 1)" title="Keep item" style="background:#fdbb2d;">+</button>` :
-                        `<button class="qty-btn" onclick="updateQty(${index}, -1)">-</button>
-                         <input type="number" value="${item.qty}" min="1" style="width:35px; text-align:center; padding:2px; border:1px solid #ddd; border-radius:4px; font-size: 12px;" 
-                             onchange="setQty(${index}, this.value)" onclick="this.select()">
-                         <button class="qty-btn" onclick="updateQty(${index}, 1)">+</button>`
-                    }
-                </div>
-                <div>
-                    <input type="text" class="promo-input ${hasPromo}" 
-                        value="${promoDisplay}" 
-                        placeholder="Promo code"
-                        onblur="applyItemPromo(${index}, this.value)"
-                        onkeypress="if(event.key==='Enter')applyItemPromo(${index}, this.value)"
-                        title="${item.promoType === 'percentage' ? item.promoValue + '% off' : item.promoType === 'fixed' ? '₵' + item.promoValue + ' off' : 'Enter promo code'}">
-                </div>
-                <div>
-                    <button class="delete-btn" onclick="removeItemFromCart(${index})" title="${item.returnMode ? 'Remove from return' : 'Remove from cart'}"><i class="fas fa-trash"></i></button>
+                <div class="cart-controls">
+                    <div class="stepper">
+                        <button class="qty-btn" onclick="updateQty(${index}, -1)" title="${item.returnMode ? 'Return fewer' : 'Fewer'}" aria-label="One fewer">−</button>
+                        <input type="number" value="${qty}" min="1" ${item.returnMode ? `max="${item.originalQty}"` : ''} aria-label="Quantity" onchange="setQty(${index}, this.value)" onclick="this.select()">
+                        <button class="qty-btn" onclick="updateQty(${index}, 1)" title="${item.returnMode ? 'Return more' : 'More'}" aria-label="One more">+</button>
+                    </div>
+                    ${item.returnMode ? '<span style="flex:1"></span>' : `<input type="text" class="promo-input ${item.promoCode ? 'has-promo' : ''}" value="${esc(item.promoCode || '')}" placeholder="Item promo" aria-label="Item promo code" title="${esc(promoTitle)}" onblur="applyItemPromo(${index}, this.value)" onkeypress="if(event.key==='Enter')applyItemPromo(${index}, this.value)">`}
+                    <button class="delete-btn" onclick="removeItemFromCart(${index})" aria-label="Remove item"><i class="fas fa-trash"></i></button>
                 </div>
             </div>
         `;
@@ -2881,14 +1654,14 @@
             let totalTax = 0;
             let taxHtml = '';
 
+            const combinedRate = activeTaxes.reduce((sum, t) => sum + (parseFloat(t.rate) || 0) / 100, 0);
             activeTaxes.forEach(tax => {
                 const rate = parseFloat(tax.rate) || 0;
                 if (rate > 0) { // Only show taxes with rate > 0
-                    // Calculate tax as part of inclusive pricing
-                    const taxRate = rate / 100;
-                    const amount = taxable * (taxRate / (1 + taxRate));
+                    // Tax is already inside the price
+                    const amount = taxable * (rate / 100) / (1 + combinedRate);
                     totalTax += amount;
-                    taxHtml += `<div class="summary-row"><span>${tax.name} (${tax.rate}%)</span><span>₵${amount.toFixed(2)}</span></div>`;
+                    taxHtml += `<div class="summary-row"><span>${tax.name} (${tax.rate}%)</span><span>${formatCurrency(amount)}</span></div>`;
                 }
             });
 
@@ -2897,18 +1670,19 @@
             const sublabel = isReturnMode ? "Subtotal (Remaining)" : "Subtotal";
 
             cartCount.textContent = `${cart.length} item${cart.length !== 1 ? 's' : ''}`;
-            subTotalEl.textContent = `₵${(taxable - totalTax).toFixed(2)}`; // Show net amount before tax
+            subTotalEl.textContent = formatCurrency(taxable - totalTax); // Show net amount before tax
             document.querySelector('.summary-row span:first-child').textContent = sublabel;
 
             if (discount > 0) {
                 discountRow.style.display = 'flex';
-                discountAmtEl.textContent = `-₵${discount.toFixed(2)}`;
+                discountAmtEl.textContent = `-${formatCurrency(discount)}`;
             } else {
                 discountRow.style.display = 'none';
             }
 
             taxRowsEl.innerHTML = taxHtml;
-            grandTotalEl.textContent = `₵${finalTotal.toFixed(2)}`;
+            grandTotalEl.textContent = formatCurrency(finalTotal);
+            document.querySelector('.btn-cash').dataset.total = formatCurrency(finalTotal);
             document.querySelector('.total span:first-child').textContent = label;
 
             // Broadcast to Customer Display
@@ -2984,7 +1758,7 @@
                     item.promoCode = code;
                     item.promoType = data.discount_type || 'percentage';
                     item.promoValue = parseFloat(data.discount_percentage) || parseFloat(data.discount_value) || 0;
-                    notify(`${item.name}: ${data.discount_percentage || data.discount_value}${item.promoType === 'percentage' ? '%' : '₵'} off applied`, 'success');
+                    notify(`${item.name}: ${data.discount_percentage || data.discount_value}${item.promoType === 'percentage' ? '%' : getCurrencySymbol()} off applied`, 'success');
                 } else {
                     // Check for manual promo codes (SAVE5, 10%, 5, 10.50, etc.)
                     const percentageMatch = code.match(/(\d+)%/);
@@ -2999,14 +1773,14 @@
                             item.promoCode = code;
                             item.promoType = 'fixed';
                             item.promoValue = parseFloat(amountMatch[0]);
-                            notify(`${item.name}: ₵${item.promoValue} discount applied`, 'success');
+                            notify(`${item.name}: ${formatCurrency(item.promoValue)} discount applied`, 'success');
                         }
                     } else if (/^\d+\.?\d*$/.test(code)) {
                         // Plain number (e.g., "5" or "10.50") - treat as fixed amount
                         item.promoCode = code;
                         item.promoType = 'fixed';
                         item.promoValue = parseFloat(code);
-                        notify(`${item.name}: ₵${item.promoValue} discount applied`, 'success');
+                        notify(`${item.name}: ${formatCurrency(item.promoValue)} discount applied`, 'success');
                     } else {
                         delete item.promoCode;
                         delete item.promoType;
@@ -3032,8 +1806,12 @@
 
         function toggleNotifMenu(e) {
             e.stopPropagation();
-            document.getElementById('notifDropdown').classList.toggle('show');
+            const open = document.getElementById('notifDropdown').classList.toggle('show');
             document.getElementById('userDropdown').classList.remove('show');
+            if (open) {
+                localStorage.setItem('pos_notifications_seen', new Date().toISOString());
+                renderNotifications();
+            }
         }
 
         function renderNotifications() {
@@ -3048,8 +1826,10 @@
                 badge.style.display = 'none';
                 console.log('No notifications to display');
             } else {
-                badge.textContent = notifications.length;
-                badge.style.display = 'flex';
+                const seen = localStorage.getItem('pos_notifications_seen') || '';
+                const unread = notifications.filter(n => n.timestamp > seen).length;
+                badge.textContent = unread;
+                badge.style.display = unread ? 'block' : 'none';
 
                 // Add scrollable class if more than 5 items
                 if (notifications.length > 5) {
@@ -3106,6 +1886,7 @@
         }
 
         window.onclick = function (e) {
+            if (!e.target.closest('.notif-wrapper')) document.getElementById('notifDropdown').classList.remove('show');
             if (!e.target.closest('.user-menu')) {
                 document.getElementById('userDropdown').classList.remove('show');
             }
@@ -3120,18 +1901,21 @@
 
         async function logout() {
             notify("Logged out. Redirecting...", "success");
+            if (window.authGuard && typeof window.authGuard.logout === 'function') {
+                return window.authGuard.logout();
+            }
             const token = localStorage.getItem('authToken');
             try {
-                await fetch('/api/logout', {
-                    method: 'POST',
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
+                if (token) {
+                    await fetch('/api/logout', {
+                        method: 'POST',
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    }).catch(() => {});
+                }
             } catch (e) { console.error(e); }
             localStorage.clear();
-            localStorage.removeItem('token'); // Cleanup old local storage if any
-            setTimeout(() => {
-                window.location.href = 'login';
-            }, 1500);
+            sessionStorage.clear();
+            window.location.replace('/login?logout=true');
         }
 
         function notify(message, type) {
@@ -3185,6 +1969,7 @@
                 });
 
                 if (res.ok) {
+                    creditOverrideCode = token;
                     closeManagerTokenModal();
                     openCreditSaleModal(); // Open the sale modal instead of redirecting
                 } else {
@@ -3202,12 +1987,12 @@
         }
 
         let lastTransactionId = null;
-        function handlePostPayment(id) {
+        let creditOverrideCode = null;
+        function handlePostPayment(id, isReturn = false) {
             lastTransactionId = id;
 
             const modal = document.getElementById('receiptPromptModal');
             const title = modal.querySelector('h3');
-            const isReturn = cart.some(item => item.returnMode);
 
             title.textContent = isReturn ? "Return Successful!" : "Sale Successful!";
             notify(isReturn ? "Return Processed Successfully!" : "Transaction Completed Successfully!", "success");
@@ -3224,19 +2009,9 @@
                 return;
             }
 
-            // Calculate Total
-            const subtotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
-            const discountVal = subtotal * discountRate;
-            const totalAfterDiscount = subtotal - discountVal;
+            const grandTotal = computeCartTotals().total;
 
-            let totalTax = 0;
-            activeTaxes.forEach(tax => {
-                const taxRate = parseFloat(tax.rate) / 100;
-                totalTax += totalAfterDiscount * (taxRate / (1 + taxRate));
-            });
-            const grandTotal = totalAfterDiscount; // Total stays the same (tax-inclusive)
-
-            document.getElementById('creditSaleTotal').textContent = `₵${grandTotal.toFixed(2)}`;
+            document.getElementById('creditSaleTotal').textContent = formatCurrency(grandTotal);
             document.getElementById('creditSaleModal').classList.add('active');
             document.getElementById('creditCustomerSearch').focus();
 
@@ -3304,14 +2079,14 @@
             const debt = parseFloat(selectedCreditCustomer.current_balance);
             const available = limit - debt;
 
-            document.getElementById('ccLimit').textContent = `₵${limit.toFixed(2)}`;
-            document.getElementById('ccDebt').textContent = `₵${debt.toFixed(2)}`;
-            document.getElementById('ccAvailable').textContent = `₵${available.toFixed(2)}`;
+            document.getElementById('ccLimit').textContent = formatCurrency(limit);
+            document.getElementById('ccDebt').textContent = formatCurrency(debt);
+            document.getElementById('ccAvailable').textContent = formatCurrency(available);
 
             document.getElementById('selectedCustomerCard').style.display = 'block';
 
-            // Check if sale is possible
-            const saleTotal = parseFloat(document.getElementById('creditSaleTotal').textContent.replace('₵', ''));
+            // Check if sale is possible using safe currency parser
+            const saleTotal = parseCurrency(document.getElementById('creditSaleTotal').textContent);
             const btn = document.getElementById('btnConfirmCredit');
 
             if (available >= saleTotal) {
@@ -3335,17 +2110,7 @@
             btn.disabled = true;
             btn.textContent = "Processing...";
 
-            const subtotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
-            const discountVal = subtotal * discountRate;
-            const totalAfterDiscount = subtotal - discountVal;
-
-            let totalTax = 0;
-            const taxBreakdown = activeTaxes.map(tax => {
-                const amount = totalAfterDiscount * (parseFloat(tax.rate) / 100);
-                totalTax += amount;
-                return { name: tax.name, rate: tax.rate, amount: amount };
-            });
-            const grandTotal = totalAfterDiscount + totalTax;
+            const totals = computeCartTotals();
 
             const user = currentUser || window.currentUser;
             if (!user) {
@@ -3358,26 +2123,14 @@
 
             try {
                 // 1. Create Transaction (Pending)
-                const txnRes = await fetch('/api/transactions', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-                    body: JSON.stringify({
-                        userId: user.id,
-                        storeLocation: user.store_location || 'Main',
-                        total: grandTotal,
-                        subtotal: subtotal,
-                        discount: discountVal,
-                        tax: totalTax,
-                        taxBreakdown: taxBreakdown,
-                        paymentMethod: 'credit',
-                        items: cart,
-                        status: 'pending',
-                        promoCode: currentPromoCode,
-                        customerId: selectedCreditCustomer.id
-                    })
+                const { res: txnRes, data: txnData } = await sendSale({
+                    total: totals.total,
+                    items: totals.items,
+                    paymentMethod: 'credit',
+                    status: 'pending',
+                    promoCode: currentPromoCode,
+                    customerId: selectedCreditCustomer.id
                 });
-
-                const txnData = await txnRes.json().catch(() => ({}));
                 if (!txnRes.ok) {
                     notify(txnData.message || 'Error creating transaction', 'error');
                     btn.disabled = false;
@@ -3392,8 +2145,8 @@
                         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
                         body: JSON.stringify({
                             paymentMethod: 'credit',
-                            receiptNumber: txnData.receiptNumber,
-                            customerId: selectedCreditCustomer.id
+                            customerId: selectedCreditCustomer.id,
+                            overrideCode: creditOverrideCode
                         })
                     })
                     if (!finalizeRes.ok) {
@@ -3414,13 +2167,14 @@
                 }
             } catch (e) {
                 console.error(e);
-                notify("Error processing credit sale", "error");
+                notify(e.message || "Error processing credit sale", "error");
                 btn.disabled = false;
                 btn.textContent = "Try Again";
             }
         }
 
         window.onload = function () {
+            renderCart();
             checkSessionAndShift();
         }
 
@@ -3471,7 +2225,7 @@
                         if (!snapshot) {
                             addNotification('New Product Added', `${item.name} is now available in inventory.`);
                         } else if (snapshot.price !== item.price) {
-                            addNotification('Price Update', `${item.name} price changed from ₵${snapshot.price.toFixed(2)} to ₵${item.price.toFixed(2)}`);
+                            addNotification('Price Update', `${item.name} price changed from ${formatCurrency(snapshot.price)} to ${formatCurrency(item.price)}`);
                         } else if (snapshot.stock < item.stock) {
                             // Stock was added (restocked)
                             const added = item.stock - snapshot.stock;
@@ -3482,6 +2236,7 @@
                     lastProductSnapshot.set(p.id, { price: item.price, stock: item.stock });  // Use ID instead of barcode
                     return item;
                 });
+                renderCart(); // show fresh stock figures
                 console.log(`Successfully loaded ${products.length} products:`, products);
 
                 // Show success message
@@ -3550,8 +2305,29 @@
             }
         }
 
+        function updateConnectionBadge() {
+            const badge = document.getElementById('connectionStatusBadge');
+            const dot = document.getElementById('statusDot');
+            const text = document.getElementById('statusText');
+            if (!badge || !dot || !text) return;
+            if (navigator.onLine) {
+                badge.style.background = '#dcfce7';
+                badge.style.color = '#15803d';
+                dot.style.background = '#22c55e';
+                text.textContent = 'Online';
+            } else {
+                badge.style.background = '#fee2e2';
+                badge.style.color = '#b91c1c';
+                dot.style.background = '#ef4444';
+                text.textContent = 'Offline Mode';
+            }
+        }
+        window.addEventListener('online', updateConnectionBadge);
+        window.addEventListener('offline', updateConnectionBadge);
+
         // Initialize on page load
         document.addEventListener('DOMContentLoaded', async function () {
+            updateConnectionBadge();
             // Check session and shift status first
             const isAuthenticated = await checkSessionAndShift();
             if (!isAuthenticated) return;
@@ -3747,11 +2523,11 @@
             <div class="parked-item" data-tooltip="${tooltipText}">
                 <div>
                     <div style="font-weight:bold; color:#333;">${order.ref}</div>
-                    <div style="font-size:12px; color:#666;">${date} • ${order.cart.length} items • <strong>₵${total.toFixed(2)}</strong></div>
+                    <div style="font-size:12px; color:#666;">${date} • ${order.cart.length} items • <strong>${formatCurrency(total)}</strong></div>
                 </div>
                 <div>
                     <button onclick="retrieveOrder(${index})" class="parked-btn" style="background:#27ae60;">Retrieve</button>
-                    <button onclick="discardOrder(${index})" class="parked-btn" style="background:#c62828;"><i class="fas fa-trash"></i></button>
+                    <button onclick="discardOrder(${index})" class="parked-btn" style="background:#7a0a14;"><i class="fas fa-trash"></i></button>
                 </div>
             </div>
         `;
@@ -3806,10 +2582,10 @@
 <!-- ================== GLOBAL UX FIXES ================== -->
 <style>
 #custom-toast-container { position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
-.custom-toast { background: #1a2a6c; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Montserrat', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
+.custom-toast { background: #7a0a14; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: var(--font); font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
 .custom-toast.show { opacity: 1; transform: translateY(0); }
-.custom-toast.error { background: #e74c3c; border-left: 4px solid #c0392b; }
-.custom-toast.success { background: #27ae60; border-left: 4px solid #2ecc71; }
+.custom-toast.error { background: #e74c3c; }
+.custom-toast.success { background: #27ae60; }
 </style>
 <script>
 (function() {
@@ -3850,17 +2626,7 @@
             });
         });
     }
-    const tableObserver = new MutationObserver((mutations) => {
-        let shouldUpdate = false;
-        for (const m of mutations) {
-            if (m.addedNodes.length > 0) {
-                shouldUpdate = true;
-                break;
-            }
-        }
-        if (shouldUpdate) applyTableDataLabels();
-    });
-    tableObserver.observe(document.body, { childList: true, subtree: true });
+    /* Optimized: Global MutationObserver removed to prevent DOM thrashing */
     
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', applyTableDataLabels);
