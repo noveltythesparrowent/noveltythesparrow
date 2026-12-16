@@ -252,6 +252,15 @@
         }
     }
 
+    async function getCachedProducts() {
+        const db = await openDb();
+        return new Promise((resolve, reject) => {
+            const req = db.transaction(CATALOG_STORE, 'readonly').objectStore(CATALOG_STORE).getAll();
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = (e) => reject(e.target.error);
+        });
+    }
+
     // Auto-sync on connection recovery
     window.addEventListener('online', () => {
         setTimeout(() => syncOfflineQueue(), 1200);
@@ -269,6 +278,7 @@
         syncOfflineQueue,
         cacheProducts,
         getCachedProduct,
+        getCachedProducts,
         generateUUID
     };
 

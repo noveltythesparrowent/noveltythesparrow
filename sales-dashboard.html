@@ -235,9 +235,8 @@
 
             // 3. Prepare Data for Payment Methods
             const payments = { 'Cash': 0, 'Momo': 0, 'Card': 0, 'Credit': 0 };
-            transactions.forEach(t => {
-                let method = t.payment_method || t.paymentMethod || 'Cash';
-                method = method.toLowerCase();
+            transactions.flatMap(t => t.payments || [{ method: t.payment_method || t.paymentMethod }]).forEach(part => {
+                const method = String(part.method || 'Cash').toLowerCase();
                 
                 if (method === 'momo' || method.includes('mobile')) payments['Momo']++;
                 else if (method === 'card') payments['Card']++;

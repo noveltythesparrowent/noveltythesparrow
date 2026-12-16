@@ -74,6 +74,7 @@
             <button role="tab" data-tab="receive">Receive goods</button>
             <button role="tab" data-tab="send">Send to shop</button>
             <button role="tab" data-tab="deliveries">Deliveries</button>
+            <button role="tab" data-tab="suppliers">Suppliers</button>
             <button role="tab" data-tab="history">History</button>
         </div>
 
@@ -101,10 +102,12 @@
                     <div style="width:110px"><label for="rQty">Quantity</label><input id="rQty" type="number" min="1" step="1"></div>
                     <div style="width:150px"><label for="rBatch">Batch (optional)</label><input id="rBatch"></div>
                     <div style="width:170px"><label for="rExpiry">Expiry (optional)</label><input id="rExpiry" type="date"></div>
+                    <div style="width:130px" data-money><label for="rCost">Unit cost</label><input id="rCost" type="number" min="0" step="0.01"></div>
                     <button type="button" class="btn" id="rAdd">Add line</button>
                 </div>
                 <div class="scroll"><table><thead><tr><th>Item</th><th class="num">Quantity</th><th>Batch</th><th>Expiry</th><th></th></tr></thead><tbody id="receiveRows"></tbody></table></div>
                 <div class="bar" style="margin-top:14px">
+                    <div style="flex:1;min-width:200px"><label for="rSupplier">Supplier</label><select id="rSupplier" class="supplierPick"></select></div>
                     <div style="flex:1;min-width:220px"><label for="invoice">Supplier invoice number (optional)</label><input id="invoice"></div>
                     <button type="submit" class="btn main">Receive into warehouse</button>
                 </div>
@@ -131,6 +134,29 @@
             <div class="panel">
                 <h2>Deliveries to the shop</h2>
                 <div class="scroll"><table><thead><tr><th>Sent</th><th>Items</th><th>Status</th><th></th></tr></thead><tbody id="deliveryRows"></tbody></table></div>
+            </div>
+        </section>
+
+        <section id="tab-suppliers" hidden>
+            <div class="panel">
+                <div class="bar">
+                    <h2 style="flex:1;margin:0">Suppliers</h2>
+                    <button class="btn main" id="newSupplier">Add supplier</button>
+                </div>
+                <div class="scroll"><table><thead><tr><th>Supplier</th><th>Contact</th><th>Last delivery</th><th class="num" data-money>Bought</th><th class="num" data-money>Returned</th><th class="num" data-money>Paid</th><th class="num" data-money>Still owed</th><th></th></tr></thead><tbody id="supplierRows"></tbody></table></div>
+            </div>
+            <div class="panel" id="record" hidden>
+                <div class="bar">
+                    <h2 style="flex:1;margin:0" id="recordName"></h2>
+                    <button class="btn" id="startReturn">Return goods</button>
+                    <button class="btn" id="startPayment" data-money>Record payment</button>
+                </div>
+                <h2>Deliveries received</h2>
+                <div class="scroll"><table><thead><tr><th>When</th><th>Item</th><th class="num">Quantity</th><th>Invoice</th><th class="num" data-money>Unit cost</th></tr></thead><tbody id="recordDeliveries"></tbody></table></div>
+                <h2 style="margin-top:18px">Returns and payments</h2>
+                <div class="scroll"><table><thead><tr><th>When</th><th>What</th><th>Details</th><th class="num" data-money>Amount</th></tr></thead><tbody id="recordEntries"></tbody></table></div>
+                <h2 style="margin-top:18px">Purchase orders</h2>
+                <div class="scroll"><table><thead><tr><th>When</th><th>Order</th><th>Status</th><th class="num" data-money>Total</th></tr></thead><tbody id="recordOrders"></tbody></table></div>
             </div>
         </section>
 
@@ -164,6 +190,35 @@
             <div class="field"><label for="eReorder">Reorder when at or below</label><input id="eReorder" type="number" min="0" step="1" required></div>
             <p class="sub">Prices are set by the manager.</p>
             <div class="actions"><button type="button" class="btn" data-close>Close</button><button class="btn main">Save details</button></div>
+        </form>
+    </dialog>
+    <dialog id="supplierDialog">
+        <form id="supplierForm">
+            <h2>Supplier details</h2>
+            <div class="field"><label for="pName">Name</label><input id="pName" required></div>
+            <div class="field"><label for="pContact">Contact person</label><input id="pContact"></div>
+            <div class="field"><label for="pPhone">Phone</label><input id="pPhone" type="tel"></div>
+            <div class="field"><label for="pEmail">Email</label><input id="pEmail" type="email"></div>
+            <div class="field"><label for="pAddress">Address</label><input id="pAddress"></div>
+            <div class="actions"><button type="button" class="btn" data-close>Close</button><button class="btn main">Save supplier</button></div>
+        </form>
+    </dialog>
+    <dialog id="returnDialog">
+        <form id="returnForm">
+            <h2>Return goods to supplier</h2>
+            <div class="field"><label for="retItem">Item (type or scan)</label><input id="retItem" list="itemList" autocomplete="off" required></div>
+            <div class="field"><label for="retQty">Quantity</label><input id="retQty" type="number" min="1" step="1" required></div>
+            <div class="field"><label for="retReason">Why is it going back?</label><input id="retReason" placeholder="Damaged, expired, wrong item" required></div>
+            <p class="sub">The quantity leaves warehouse stock.</p>
+            <div class="actions"><button type="button" class="btn" data-close>Close</button><button class="btn main">Return goods</button></div>
+        </form>
+    </dialog>
+    <dialog id="payDialog">
+        <form id="payForm">
+            <h2>Payment to supplier</h2>
+            <div class="field"><label for="payAmount">Amount paid</label><input id="payAmount" type="number" min="0.01" step="0.01" required></div>
+            <div class="field"><label for="payNote">How it was paid, or reference</label><input id="payNote"></div>
+            <div class="actions"><button type="button" class="btn" data-close>Close</button><button class="btn main">Save payment</button></div>
         </form>
     </dialog>
     <div id="msg" role="status" hidden></div>
@@ -273,9 +328,10 @@
             if (!p) return say('Pick an item from the list', true);
             if (!Number.isInteger(qty) || qty < 1) return say('Enter a whole quantity of at least 1', true);
             const line = { id: p.id, qty };
+            if (kind === 'receive' && $('rCost')) line.cost = $('rCost').value;
             if (kind === 'receive') { line.batch = $('rBatch').value.trim(); line.expiry = $('rExpiry').value; }
             lines[kind].push(line);
-            for (const f of kind === 'receive' ? ['rItem', 'rQty', 'rBatch', 'rExpiry'] : ['sItem', 'sQty']) $(f).value = '';
+            for (const f of kind === 'receive' ? ['rItem', 'rQty', 'rBatch', 'rExpiry', 'rCost'] : ['sItem', 'sQty']) if ($(f)) $(f).value = '';
             $(prefix + 'Item').focus();
             drawLines(kind);
         }
@@ -284,6 +340,7 @@
             document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
             document.querySelectorAll('main section').forEach(s => { s.hidden = s.id !== 'tab-' + name; });
             if (name === 'history') drawHistory();
+            if (name === 'suppliers') loadSuppliers().catch(err => say(err.message, true));
         }
 
         async function drawHistory() {
@@ -319,7 +376,7 @@
         $('receiveForm').addEventListener('submit', async e => {
             e.preventDefault();
             if (!lines.receive.length) return say('Add at least one line', true);
-            if (await save('receive', 'POST', { invoice: $('invoice').value, items: lines.receive }, 'Goods received into the warehouse')) {
+            if (await save('receive', 'POST', { invoice: $('invoice').value, supplier_id: $('rSupplier').value, items: lines.receive }, 'Goods received into the warehouse')) {
                 lines.receive = []; $('invoice').value = ''; drawLines('receive');
             }
         });
@@ -363,6 +420,81 @@
                 packaging_unit: $('ePack').value, conversion_rate: $('ePer').value, reorder_level: $('eReorder').value };
             if (await save('items/' + current.id, 'PUT', body, 'Item details saved')) $('editDialog').close();
         });
+
+        /* Suppliers */
+        let supplierList = [], openSupplier = null;
+        const cash = v => Number(v || 0).toFixed(2);
+        const day = v => v ? new Date(v).toLocaleDateString() : '';
+        const owed = s => Number(s.bought) - Number(s.returned) - Number(s.paid);
+        const byTyped = id => { const t = $(id).value.trim().toLowerCase(); return data.products.find(x => label(x).toLowerCase() === t || String(x.barcode).toLowerCase() === t || x.name.toLowerCase() === t); };
+        const hideMoney = () => { if (!isManager) document.querySelectorAll('[data-money]').forEach(el => el.remove()); };
+        const empty = (cols, text) => `<tr><td colspan="${cols}">${text}</td></tr>`;
+
+        async function loadSuppliers() {
+            supplierList = await api('suppliers');
+            document.querySelectorAll('.supplierPick').forEach(sel => {
+                const kept = sel.value;
+                sel.innerHTML = '<option value="">Not recorded</option>' + supplierList.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+                sel.value = kept;
+            });
+            $('supplierRows').innerHTML = supplierList.map(s => `<tr><td><strong>${esc(s.name)}</strong></td>
+                <td>${esc(s.contact_person)}<br>${esc(s.phone)}</td><td>${day(s.last_delivery)}</td>
+                ${isManager ? `<td class="num">${cash(s.bought)}</td><td class="num">${cash(s.returned)}</td><td class="num">${cash(s.paid)}</td><td class="num"><strong>${cash(owed(s))}</strong></td>` : ''}
+                <td style="text-align:right;white-space:nowrap"><button class="btn small" data-record="${s.id}">Records</button> <button class="btn small" data-supplier="${s.id}">Edit</button></td></tr>`).join('')
+                || empty(isManager ? 8 : 4, 'No suppliers yet. Add one, then choose it when receiving goods.');
+        }
+
+        async function drawRecord(id) {
+            openSupplier = supplierList.find(s => s.id === id);
+            if (!openSupplier) return;
+            const r = await api('suppliers/' + id);
+            const money = v => isManager ? `<td class="num">${v === null ? '' : cash(v)}</td>` : '';
+            $('record').hidden = false;
+            $('recordName').textContent = openSupplier.name;
+            $('recordDeliveries').innerHTML = r.deliveries.map(d => `<tr><td>${day(d.at)}</td><td>${esc(d.product)}</td><td class="num">${d.qty}</td><td>${esc(d.invoice_number)}</td>${money(d.unit_cost)}</tr>`).join('') || empty(5, 'Nothing received from this supplier yet.');
+            $('recordEntries').innerHTML = r.entries.map(e => `<tr><td>${day(e.at)}</td><td>${e.kind === 'return' ? 'Returned goods' : 'Payment'}</td>
+                <td>${(e.items || []).map(i => `${esc(i.qty)} × ${esc(i.name)}`).join(', ')} ${esc(e.note)}</td>${money(e.amount)}</tr>`).join('') || empty(4, 'No returns or payments.');
+            $('recordOrders').innerHTML = r.orders.map(o => `<tr><td>${day(o.at)}</td><td>#${o.id}</td><td>${esc(o.status)}</td>${money(o.total_amount)}</tr>`).join('') || empty(4, 'No purchase orders.');
+        }
+
+        async function afterSupplierChange(dialog) {
+            $(dialog).close();
+            await loadSuppliers();
+            if (openSupplier) await drawRecord(openSupplier.id);
+        }
+
+        let editingSupplier = null;
+        function supplierForm(s) {
+            editingSupplier = s;
+            for (const [id, key] of [['pName', 'name'], ['pContact', 'contact_person'], ['pPhone', 'phone'], ['pEmail', 'email'], ['pAddress', 'address']]) $(id).value = s ? s[key] || '' : '';
+            $('supplierDialog').showModal();
+        }
+        $('newSupplier').addEventListener('click', () => supplierForm(null));
+        $('startReturn').addEventListener('click', () => { $('returnForm').reset(); $('returnDialog').showModal(); });
+        $('startPayment')?.addEventListener('click', () => { $('payForm').reset(); $('payDialog').showModal(); });
+        $('supplierRows').addEventListener('click', e => {
+            const b = e.target.closest('button');
+            if (!b) return;
+            if (b.dataset.record) drawRecord(Number(b.dataset.record)).catch(err => say(err.message, true));
+            else supplierForm(supplierList.find(s => s.id === Number(b.dataset.supplier)));
+        });
+        $('supplierForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const body = { name: $('pName').value, contact_person: $('pContact').value, phone: $('pPhone').value, email: $('pEmail').value, address: $('pAddress').value };
+            if (await save(editingSupplier ? 'suppliers/' + editingSupplier.id : 'suppliers', editingSupplier ? 'PUT' : 'POST', body, 'Supplier saved')) await afterSupplierChange('supplierDialog');
+        });
+        $('returnForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const p = byTyped('retItem');
+            if (!p) return say('Pick an item from the list', true);
+            if (await save('supplier-return', 'POST', { supplier_id: openSupplier.id, reason: $('retReason').value, items: [{ id: p.id, qty: Number($('retQty').value) }] }, 'Goods returned to the supplier')) await afterSupplierChange('returnDialog');
+        });
+        $('payForm')?.addEventListener('submit', async e => {
+            e.preventDefault();
+            if (await save(`suppliers/${openSupplier.id}/payment`, 'POST', { amount: $('payAmount').value, note: $('payNote').value }, 'Payment recorded')) await afterSupplierChange('payDialog');
+        });
+        hideMoney();
+        loadSuppliers().catch(err => say(err.message, true));
 
         $('userName').textContent = me.name || me.email || 'Staff';
         $('userRole').textContent = me.role === 'warehouse' ? 'Warehouse staff' : me.role || '';

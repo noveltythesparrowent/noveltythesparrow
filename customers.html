@@ -113,17 +113,23 @@
     <div class="main-content">
         <h2 style="margin-bottom: 30px;">Customer Database</h2>
         <div class="card">
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+                <input id="customerSearch" type="search" placeholder="Find by name or phone" aria-label="Find a customer" style="flex:1;min-width:200px">
+                <button type="button" class="btn-add" id="customerCsv" style="padding:0 16px;background:#7a0a14;color:#fff;border:0">Download list</button>
+            </div>
             <table>
                 <thead>
                     <tr>
                         <th>Name</th>
                         <th>Phone</th>
-                        <th>Email</th>
+                        <th>Visits</th>
+                        <th>Total bought</th>
+                        <th>Last visit</th>
                         <th>Credit limit</th>
                         <th>Balance owed</th>
                     </tr>
                 </thead>
-                <tbody id="customerRows"><tr><td colspan="5">Loading customers…</td></tr></tbody>
+                <tbody id="customerRows"><tr><td colspan="7">Loading customers…</td></tr></tbody>
             </table>
         </div>
     </div>
@@ -221,13 +227,33 @@
     const body = document.getElementById('customerRows');
     const esc = v => String(v ?? '-').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const money = v => esc(typeof formatCurrency === 'function' ? formatCurrency(Number(v) || 0) : Number(v || 0).toFixed(2));
-    const message = text => { body.innerHTML = `<tr><td colspan="5">${text}</td></tr>`; };
+    const message = text => { body.innerHTML = `<tr><td colspan="7">${text}</td></tr>`; };
+    const day = v => v ? new Date(v).toLocaleDateString() : '-';
+    let list = [];
+    const shown = () => {
+        const q = document.getElementById('customerSearch').value.trim().toLowerCase();
+        return list.filter(c => !q || `${c.name} ${c.phone || ''}`.toLowerCase().includes(q));
+    };
+    const draw = () => {
+        body.innerHTML = shown().map(c => `<tr><td>${esc(c.name)}</td><td>${esc(c.phone || '-')}</td><td>${c.visits}</td><td>${money(c.spent)}</td><td>${day(c.last_visit)}</td><td>${money(c.credit_limit)}</td><td>${money(c.current_balance)}</td></tr>`).join('')
+            || '<tr><td colspan="7">No customers found.</td></tr>';
+    };
+    document.getElementById('customerSearch').addEventListener('input', draw);
+    document.getElementById('customerCsv').addEventListener('click', () => {
+        // A leading =, +, - or @ would run as a formula in a spreadsheet
+        const cell = v => `"${String(v ?? '').replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`;
+        const rows = [['Name', 'Phone', 'Visits', 'Total bought', 'Last visit']].concat(shown().map(c => [c.name, c.phone, c.visits, Number(c.spent).toFixed(2), day(c.last_visit)]));
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }));
+        a.download = 'customers.csv';
+        a.click();
+    });
     try {
-        const res = await fetch('/api/customers', { headers: { Authorization: `Bearer ${localStorage.getItem('authToken')}` } });
+        const res = await fetch('/api/insights/customers', { headers: { Authorization: `Bearer ${localStorage.getItem('authToken')}` } });
         if (!res.ok) return message('Could not load customers. Refresh to try again.');
-        const list = await res.json();
+        list = await res.json();
         if (!list.length) return message('No customers yet.');
-        body.innerHTML = list.map(c => `<tr><td>${esc(c.name)}</td><td>${esc(c.phone || '-')}</td><td>${esc(c.email || '-')}</td><td>${money(c.credit_limit)}</td><td>${money(c.current_balance)}</td></tr>`).join('');
+        draw();
     } catch (e) { message('Could not load customers. Check your connection.'); }
 })();
 </script>

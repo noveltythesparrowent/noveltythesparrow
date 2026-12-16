@@ -17,6 +17,13 @@ const SETTINGS_COLUMNS = ['store_name', 'tax_id', 'phone', 'monthly_target', 'ba
 
 async function setup(pool) {
     await pool.query('CREATE SEQUENCE IF NOT EXISTS receipt_number_seq START 100001');
+    await pool.query('ALTER TABLE transactions ADD COLUMN IF NOT EXISTS payments JSONB');
+    await pool.query('ALTER TABLE goods_received ADD COLUMN IF NOT EXISTS supplier_id INTEGER');
+    await pool.query('ALTER TABLE goods_received ADD COLUMN IF NOT EXISTS unit_cost NUMERIC(12,2)');
+    await pool.query(`CREATE TABLE IF NOT EXISTS supplier_entries (
+        id SERIAL PRIMARY KEY, supplier_id INTEGER NOT NULL, tenant_id INTEGER NOT NULL, kind VARCHAR(10) NOT NULL,
+        items JSONB, amount NUMERIC(12,2) NOT NULL DEFAULT 0, note TEXT, created_by INTEGER, created_at TIMESTAMP NOT NULL DEFAULT NOW())`);
+    await pool.query('ALTER TABLE supplier_entries ENABLE ROW LEVEL SECURITY');
     await pool.query(`CREATE TABLE IF NOT EXISTS company_prices (
         company_user_id INTEGER NOT NULL, product_id INTEGER NOT NULL, price DECIMAL(12,2) NOT NULL CHECK (price > 0),
         set_by INTEGER, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (company_user_id, product_id))`);

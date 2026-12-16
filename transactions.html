@@ -139,181 +139,136 @@
 <body>
 
     <header>
-        <div class="brand"><img src="logo-mark.png" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;"></div>
-        <a href="pos" class="back-btn"><i class="fas fa-arrow-left"></i> Back to Register</a>
+        <div class="brand"><img src="logo-mark.png" alt="Novelty" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;"></div>
+        <a href="pos" class="back-btn"><i class="fas fa-arrow-left"></i> Back to register</a>
     </header>
 
-    <div class="container">
-        <h2>Transaction History</h2>
-        <div id="shiftInfo" style="margin-bottom: 20px; padding: 10px; background: #f0f8ff; border-radius: 5px; display: none;">
-            <strong>Current Shift:</strong> <span id="shiftStatus"></span>
-        </div>
-        <table class="transactions-table">
-            <thead>
-                <tr>
-                    <th>Date & Time</th>
-                    <th>Receipt #</th>
-                    <th>Payment Method</th>
-                    <th>Amount</th>
-                    <th>Action</th>
-                </tr>
-            </thead>
-            <tbody id="historyTable">
-                <tr><td colspan="5" class="empty-state">Loading transactions...</td></tr>
-            </tbody>
-        </table>
-
-        <!-- Pagination Controls -->
-        <div class="pagination-controls">
-            <div style="display: flex; align-items: center; gap: 10px;">
-                <span style="font-size: 14px; color: #666;">Rows per page:</span>
-                <select id="rowsPerPage" class="limit-select" onchange="changeRowsPerPage()">
-                    <option value="10">10</option>
-                    <option value="25">25</option>
-                    <option value="100">100</option>
+    <main class="tx">
+        <h1>Sales this shift</h1>
+        <p class="tx-sub" id="shiftStatus">Your completed sales.</p>
+        <div class="tx-facts" id="facts"></div>
+        <div class="tx-panel">
+            <div class="tx-bar">
+                <input id="search" type="search" placeholder="Receipt number, item or customer" aria-label="Search sales">
+                <select id="method" aria-label="Payment method">
+                    <option value="">All payments</option><option value="cash">Cash</option><option value="momo">MoMo</option>
+                    <option value="card">Card</option><option value="credit">Credit</option><option value="split">Split</option><option value="return">Returns</option>
                 </select>
             </div>
-            <span id="pageInfo" class="page-info">Page 1 of 1</span>
-            <button class="btn-page" id="btnPrev" onclick="changePage(-1)" disabled><i class="fas fa-chevron-left"></i></button>
-            <button class="btn-page" id="btnNext" onclick="changePage(1)" disabled><i class="fas fa-chevron-right"></i></button>
+            <div class="tx-scroll">
+                <table>
+                    <thead><tr><th>Time</th><th>Receipt</th><th>Items</th><th>Paid by</th><th class="num">Amount</th><th></th></tr></thead>
+                    <tbody id="historyTable"><tr><td colspan="6">Loading sales…</td></tr></tbody>
+                </table>
+            </div>
+            <div class="tx-bar tx-pages">
+                <span id="pageInfo"></span>
+                <button type="button" id="btnPrev" aria-label="Previous page"><i class="fas fa-chevron-left"></i></button>
+                <button type="button" id="btnNext" aria-label="Next page"><i class="fas fa-chevron-right"></i></button>
+            </div>
         </div>
-    </div>
+    </main>
 
-    <footer>
-        <div>&copy; 2026 Novelty The Sparrow. All rights reserved.</div>
-    </footer>
+    <style>
+        .tx { width: min(1060px, 94vw); margin: 0 auto; padding: 24px 0 48px; }
+        .tx h1 { font-size: 28px; font-weight: 800; letter-spacing: -.03em; margin: 0 0 4px; }
+        .tx-sub { color: #5b606c; margin: 0 0 20px; }
+        .tx-facts { display: flex; flex-wrap: wrap; gap: 12px 36px; margin-bottom: 20px; }
+        .tx-facts strong { display: block; font-size: 28px; font-weight: 800; letter-spacing: -.03em; }
+        .tx-facts span { color: #5b606c; font-size: 13px; }
+        .tx-panel { background: #fff; border: 1px solid #e2e4e9; border-radius: 16px; padding: 18px; }
+        .tx-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+        .tx-bar input { flex: 1; min-width: 200px; }
+        .tx-bar :is(input, select, button), .tx td button { font: inherit; min-height: 42px; padding: 0 12px; border: 1px solid #cdd0d8; border-radius: 10px; background: #fff; }
+        .tx button { cursor: pointer; font-weight: 700; }
+        .tx button:disabled { opacity: .4; cursor: default; }
+        .tx-pages { justify-content: flex-end; align-items: center; margin: 12px 0 0; color: #5b606c; font-size: 14px; }
+        .tx-scroll { overflow-x: auto; }
+        .tx table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        .tx th { text-align: left; font-size: 13px; color: #5b606c; padding: 8px 10px; border-bottom: 1px solid #d9dce2; }
+        .tx td { padding: 10px; border-bottom: 1px solid #eceef1; vertical-align: top; }
+        .tx .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 800; }
+        .tx .tag { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #eceef1; }
+        .tx .tag.cash { background: #e3f4ea; color: #0d6b3b; }
+        .tx .tag.momo { background: #fdf0d5; color: #8a5200; }
+        .tx .tag.card { background: #e4ecfb; color: #1d4ba0; }
+        .tx .tag.credit { background: #efe6fb; color: #5b2aa0; }
+        .tx .tag.return { background: #fde8e8; color: #9b1c1c; }
+        .tx summary { cursor: pointer; }
+    </style>
 
     <script>
-        let allTransactions = [];
-        let currentPage = 1;
-        let rowsPerPage = 10;
-        let currentShift = null;
+        const $ = id => document.getElementById(id);
+        const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const headers = () => ({ 'Authorization': `Bearer ${localStorage.getItem('authToken')}` });
+        const PER_PAGE = 25;
+        let sales = [], page = 1;
 
-        async function loadShiftInfo() {
-            try {
-                const token = localStorage.getItem('authToken');
-                const res = await fetch('/api/shifts/active', {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                
-                if (res.ok) {
-                    const data = await res.json();
-                    if (data.active && data.shift) {
-                        currentShift = data.shift;
-                        const shiftInfo = document.getElementById('shiftInfo');
-                        const shiftStatus = document.getElementById('shiftStatus');
-                        
-                        const startTime = new Date(data.shift.start_time).toLocaleString();
-                        shiftStatus.textContent = `Started at ${startTime}`;
-                        shiftInfo.style.display = 'block';
-                    }
-                }
-            } catch (err) {
-                console.error('Error loading shift info:', err);
-            }
+        const itemsOf = s => (typeof s.items === 'string' ? JSON.parse(s.items) : s.items) || [];
+        const partsOf = s => s.payments || [{ method: s.payment_method, amount: Number(s.total_amount) }];
+        const NAMES = { cash: 'Cash', momo: 'MoMo', card: 'Card', credit: 'Credit' };
+
+        function matching() {
+            const q = $('search').value.trim().toLowerCase();
+            const m = $('method').value;
+            return sales.filter(s =>
+                (!q || `${s.receipt_number} ${s.customer_name || ''} ${itemsOf(s).map(i => i.name).join(' ')}`.toLowerCase().includes(q)) &&
+                (!m || (m === 'return' ? s.is_return : m === 'split' ? !!s.payments : partsOf(s).some(p => p.method === m))));
         }
 
-        async function loadHistory() {
-            try {
-                const token = localStorage.getItem('authToken');
-                const res = await fetch('/transactions/me', {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                
-                if (res.status === 401) {
-                    window.location.href = '/login';
-                    return;
-                }
-                
-                if (!res.ok) throw new Error("Failed to fetch history");
-
-                allTransactions = await res.json();
-                
-                // Update empty state message if no active shift
-                if (!currentShift && allTransactions.length === 0) {
-                    document.getElementById('historyTable').innerHTML = 
-                        '<tr><td colspan="5" class="empty-state">No active shift. Start a new shift to begin recording transactions.</td></tr>';
-                } else if (currentShift && allTransactions.length === 0) {
-                    document.getElementById('historyTable').innerHTML = 
-                        '<tr><td colspan="5" class="empty-state">No transactions in current shift yet.</td></tr>';
-                } else {
-                    renderTable();
-                }
-            } catch (err) {
-                console.error(err);
-                document.getElementById('historyTable').innerHTML = '<tr><td colspan="5" class="empty-state">Error loading history.</td></tr>';
-            }
+        function drawFacts() {
+            const sum = m => sales.flatMap(partsOf).filter(p => p.method === m).reduce((t, p) => t + Number(p.amount), 0);
+            const total = sales.reduce((t, s) => t + Number(s.total_amount), 0);
+            const facts = [['Net total', formatCurrency(total)], ['Sales', sales.filter(s => !s.is_return).length],
+                ['Cash', formatCurrency(sum('cash'))], ['MoMo', formatCurrency(sum('momo'))], ['Card', formatCurrency(sum('card'))], ['Credit', formatCurrency(sum('credit'))]];
+            $('facts').innerHTML = facts.map(([k, v]) => `<div><strong>${esc(v)}</strong><span>${k}</span></div>`).join('');
         }
 
-        function renderTable() {
-            const tbody = document.getElementById('historyTable');
-            tbody.innerHTML = '';
-
-            if (!Array.isArray(allTransactions) || allTransactions.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No transactions found.</td></tr>';
-                updatePaginationInfo();
-                return;
-            }
-
-            const start = (currentPage - 1) * rowsPerPage;
-            const end = start + rowsPerPage;
-            const paginatedItems = allTransactions.slice(start, end);
-
-            paginatedItems.forEach(trx => {
-                const date = new Date(trx.created_at).toLocaleString();
-                let badgeClass = 'badge-cash';
-                if (trx.payment_method === 'momo') badgeClass = 'badge-momo';
-                if (trx.payment_method === 'card') badgeClass = 'badge-card';
-
-                const tr = document.createElement('tr');
-                tr.innerHTML = `
-                    <td data-label="Date & Time">${date}</td>
-                    <td data-label="Receipt #">${trx.receipt_number}</td>
-                    <td data-label="Payment Method"><span class="badge ${badgeClass}">${trx.payment_method}</span></td>
-                    <td data-label="Amount" style="font-weight:bold;">${formatCurrency(trx.total_amount)}</td>
-                    <td data-label="Action"></td>
-                `;
-                
-                const btn = document.createElement('button');
-                btn.className = 'btn-reprint';
-                btn.innerHTML = '<i class="fas fa-print"></i> Reprint';
-                btn.onclick = () => reprint(trx);
-                
-                tr.lastElementChild.appendChild(btn);
-                tbody.appendChild(tr);
-            });
-            
-            updatePaginationInfo();
+        function draw() {
+            const list = matching();
+            const pages = Math.max(Math.ceil(list.length / PER_PAGE), 1);
+            page = Math.min(page, pages);
+            $('historyTable').innerHTML = list.slice((page - 1) * PER_PAGE, page * PER_PAGE).map(s => {
+                const items = itemsOf(s);
+                const tags = s.payments
+                    ? partsOf(s).map(p => `<span class="tag ${esc(p.method)}">${NAMES[p.method] || esc(p.method)} ${formatCurrency(Math.abs(p.amount))}</span>`).join(' ')
+                    : `<span class="tag ${esc(s.payment_method)}">${NAMES[s.payment_method] || esc(s.payment_method)}</span>`;
+                return `<tr><td>${new Date(s.created_at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+                    <td>${esc(s.receipt_number)}${s.customer_name ? `<br><span style="color:#5b606c">${esc(s.customer_name)}</span>` : ''}</td>
+                    <td><details><summary>${items.length} ${items.length === 1 ? 'item' : 'items'}</summary>${items.map(i => `<div>${esc(i.qty)} × ${esc(i.name)}</div>`).join('')}</details></td>
+                    <td>${s.is_return ? '<span class="tag return">Return</span> ' : ''}${tags}</td>
+                    <td class="num">${formatCurrency(s.total_amount)}</td>
+                    <td style="text-align:right"><button type="button" data-receipt="${esc(s.receipt_number || s.id)}"><i class="fas fa-print"></i> Reprint</button></td></tr>`;
+            }).join('') || `<tr><td colspan="6">${sales.length ? 'No sales match.' : 'No sales yet on this shift.'}</td></tr>`;
+            $('pageInfo').textContent = `Page ${page} of ${pages}`;
+            $('btnPrev').disabled = page <= 1;
+            $('btnNext').disabled = page >= pages;
         }
 
-        function updatePaginationInfo() {
-            const totalItems = allTransactions.length;
-            const totalPages = Math.ceil(totalItems / rowsPerPage) || 1;
-            
-            document.getElementById('pageInfo').textContent = `Page ${currentPage} of ${totalPages} (${totalItems} items)`;
-            document.getElementById('btnPrev').disabled = currentPage === 1;
-            document.getElementById('btnNext').disabled = currentPage === totalPages || totalPages === 0;
-        }
-
-        function changePage(delta) {
-            currentPage += delta;
-            renderTable();
-        }
-
-        function changeRowsPerPage() {
-            rowsPerPage = parseInt(document.getElementById('rowsPerPage').value);
-            currentPage = 1;
-            renderTable();
-        }
-
-        function reprint(trx) {
-            window.location.href = `receipt?id=${trx.receipt_number || trx.id}`;
-        }
-
-        // Load shift info first, then transaction history
-        loadShiftInfo().then(() => {
-            loadHistory();
+        $('search').addEventListener('input', () => { page = 1; draw(); });
+        $('method').addEventListener('change', () => { page = 1; draw(); });
+        $('btnPrev').addEventListener('click', () => { page--; draw(); });
+        $('btnNext').addEventListener('click', () => { page++; draw(); });
+        $('historyTable').addEventListener('click', e => {
+            const b = e.target.closest('[data-receipt]');
+            if (b) window.location.href = `receipt?id=${encodeURIComponent(b.dataset.receipt)}`;
         });
+
+        (async () => {
+            try {
+                const shift = await fetch('/api/shifts/active', { headers: headers() }).then(r => r.ok ? r.json() : null);
+                if (shift && shift.active && shift.shift) $('shiftStatus').textContent = `Shift opened ${new Date(shift.shift.start_time).toLocaleString()}`;
+                else document.querySelector('h1').textContent = 'My sales';
+                const res = await fetch('/transactions/me', { headers: headers() });
+                if (res.status === 401) return window.location.replace('/login');
+                if (!res.ok) throw new Error();
+                sales = await res.json();
+                drawFacts();
+                draw();
+            } catch {
+                $('historyTable').innerHTML = '<tr><td colspan="6">Could not load your sales. Check the connection and refresh.</td></tr>';
+            }
+        })();
     </script>
 
 <!-- ================== GLOBAL UX FIXES ================== -->

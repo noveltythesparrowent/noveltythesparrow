@@ -69,6 +69,28 @@ async function lineDiscount(db, user, code, gross) {
     return Math.min(promo.fixed !== undefined ? promo.fixed : gross * promo.percent / 100, gross);
 }
 
+// One row per way money was taken, so a split sale counts under each method
+const PAID_PARTS = `CROSS JOIN LATERAL jsonb_to_recordset(COALESCE(t.payments,
+    jsonb_build_array(jsonb_build_object('method', t.payment_method, 'amount', t.total_amount)))) AS p(method text, amount numeric)`;
+const SPLIT_METHODS = ['cash', 'momo', 'card'];
+
+function splitParts(payments, total) {
+    const parts = (Array.isArray(payments) ? payments : []).map(p => ({ method: String(p.method), amount: money(Number(p.amount)) }))
+        .filter(p => p.amount);
+    if (parts.length < 2 || new Set(parts.map(p => p.method)).size !== parts.length
+        || parts.some(p => !SPLIT_METHODS.includes(p.method) || !(p.amount > 0))) {
+        throw new SaleError('A split payment needs at least two of cash, MoMo and card');
+    }
+    if (Math.abs(parts.reduce((s, p) => s + p.amount, 0) - total) > 0.001) throw new SaleError(`The parts must add up to ${total.toFixed(2)}`, 422);
+    return parts;
+}
+
+// A sale made offline keeps the time it was made, not the time it uploaded
+function saleTime(value) {
+    const at = Date.parse(value);
+    return at && at <= Date.now() + 60000 && at > Date.now() - 7 * 86400000 ? new Date(at) : null;
+}
+
 /** Price a cart from the database. Prices include tax. */
 async function quote(db, user, items, promoCode) {
     if (!Array.isArray(items) || !items.length) throw new SaleError('The cart is empty');
@@ -176,7 +198,8 @@ async function createSale(db, user, body, idempotencyKey) {
     if (!(Math.abs(Number(body.total) - priced.total) <= 0.011)) {
         throw new SaleError(`Prices or discounts have changed. The correct total is ${priced.total.toFixed(2)}. Refresh products and try again.`, 422);
     }
-    const completed = body.status === 'completed' && IMMEDIATE.includes(body.paymentMethod);
+    const parts = body.paymentMethod === 'split' ? splitParts(body.payments, priced.total) : null;
+    const completed = body.status === 'completed' && (!!parts || IMMEDIATE.includes(body.paymentMethod));
     const method = completed || body.paymentMethod === 'credit' ? body.paymentMethod : 'pending';
     const customerId = parseInt(body.customerId) || null;
     const customer = customerId && (await db.query('SELECT name FROM customers WHERE id = $1 AND deleted_at IS NULL', [customerId])).rows[0];
@@ -186,11 +209,11 @@ async function createSale(db, user, body, idempotencyKey) {
     const sale = (await db.query(
         `INSERT INTO transactions
             (user_id, store_location, total_amount, original_total, current_total, payment_method, receipt_number, items, created_at,
-             customer_id, customer_name, status, tax_breakdown, is_return, idempotency_key, stock_applied, promo_code, discount_amount)
-         VALUES ($1, $2, $3, $3, $3, $4, $5, $6, NOW(), $7, $8, $9, $10, FALSE, $11, $12, $13, $14) RETURNING *`,
+             customer_id, customer_name, status, tax_breakdown, is_return, idempotency_key, stock_applied, promo_code, discount_amount, payments)
+         VALUES ($1, $2, $3, $3, $3, $4, $5, $6, COALESCE($15::timestamptz, NOW()), $7, $8, $9, $10, FALSE, $11, $12, $13, $14, $16) RETURNING *`,
         [user.id, user.store_location, priced.total, method, receiptNumber, JSON.stringify(priced.items),
             customerId, customer ? customer.name : null, completed ? 'completed' : 'pending', JSON.stringify(priced.taxBreakdown),
-            idempotencyKey, completed, body.promoCode || null, priced.discount])).rows[0];
+            idempotencyKey, completed, body.promoCode || null, priced.discount, saleTime(body.soldAt), parts && JSON.stringify(parts)])).rows[0];
     if (completed) await completeSale(db, user, sale);
     return { transactionId: sale.id, receiptNumber, total: priced.total, itemCount: priced.items.length };
 }
@@ -251,14 +274,23 @@ async function createReturn(db, user, body, idempotencyKey) {
     const tax = parseJson(sale.tax_breakdown).map(t => ({ ...t, amount: -money(num(t.amount) * share) }));
     const method = sale.payment_method; // money goes back the way it came
     const receiptNumber = await receiptNo(db, 'REF');
+    let back = null;
+    if (sale.payments) {
+        let left = refund;
+        back = parseJson(sale.payments).map((p, i, all) => {
+            const amount = i === all.length - 1 ? money(left) : money(refund * num(p.amount) / paid);
+            left = money(left - amount);
+            return { method: p.method, amount: -amount };
+        });
+    }
 
     const row = (await db.query(
         `INSERT INTO transactions
             (user_id, store_location, total_amount, original_total, current_total, payment_method, receipt_number, items, created_at,
-             customer_id, customer_name, status, tax_breakdown, is_return, original_transaction_id, return_items, idempotency_key, stock_applied)
-         VALUES ($1, $2, $3, 0, $3, $4, $5, $6, NOW(), $7, $8, 'completed', $9, TRUE, $10, $6, $11, TRUE) RETURNING id`,
+             customer_id, customer_name, status, tax_breakdown, is_return, original_transaction_id, return_items, idempotency_key, stock_applied, payments)
+         VALUES ($1, $2, $3, 0, $3, $4, $5, $6, NOW(), $7, $8, 'completed', $9, TRUE, $10, $6, $11, TRUE, $12) RETURNING id`,
         [user.id, user.store_location, -refund, method, receiptNumber, JSON.stringify(items), sale.customer_id, sale.customer_name,
-            JSON.stringify(tax), sale.id, idempotencyKey])).rows[0];
+            JSON.stringify(tax), sale.id, idempotencyKey, back && JSON.stringify(back)])).rows[0];
 
     await db.query('UPDATE transactions SET has_returns = TRUE, original_total = total_amount, current_total = $1 WHERE id = $2',
         [money(paid - refunded - refund), sale.id]);
@@ -333,4 +365,4 @@ async function finalizeSale(db, user, id, { paymentMethod, receiptNumber, custom
     return { alreadyDone: false };
 }
 
-module.exports = { SaleError, activeTaxes, quote, createSale, createReturn, finalizeSale, checkOverrideCode };
+module.exports = { PAID_PARTS, SaleError, activeTaxes, quote, createSale, createReturn, finalizeSale, checkOverrideCode };

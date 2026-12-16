@@ -3,6 +3,7 @@ const num = v => Number(v) || 0;
 const money = n => Math.round((n + Number.EPSILON) * 100) / 100;
 const isDate = v => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 
+const { PAID_PARTS } = require('./sales');
 async function report(db, user, from, to) {
     const tenant = user.tenant_id || 1;
     const run = async (sql, params = [tenant, from, to]) => (await db.query(sql, params)).rows;
@@ -22,16 +23,16 @@ async function report(db, user, from, to) {
         SUM(${sign} * COALESCE((i->>'total')::numeric, (i->>'qty')::numeric * (i->>'price')::numeric)) AS amount ${lines}
         GROUP BY 1 ORDER BY amount DESC LIMIT 20`);
     const [cost] = await run(`SELECT COALESCE(SUM(${sign} * (i->>'qty')::numeric * COALESCE((i->>'cost_price')::numeric, 0)), 0) AS cost ${lines}`);
-    const methods = await run(`SELECT payment_method AS method, COUNT(*)::int AS count, SUM(total_amount) AS amount ${sold} GROUP BY 1 ORDER BY amount DESC`);
-    const by = m => `COALESCE(SUM(t.total_amount) FILTER (WHERE LOWER(t.payment_method) = '${m}'), 0) AS ${m}`;
+    const methods = await run(`SELECT p.method, COUNT(*)::int AS count, SUM(p.amount) AS amount ${sold.replace(/WHERE/, `${PAID_PARTS} WHERE`)} GROUP BY 1 ORDER BY amount DESC`);
+    const by = m => `COALESCE(SUM((SELECT SUM(p.amount) FROM (SELECT 1) one ${PAID_PARTS} WHERE LOWER(p.method) = '${m}')), 0) AS ${m}`;
     const cashiers = await run(`SELECT COALESCE(u.name, u.email, 'Unknown') AS name,
         COUNT(*) FILTER (WHERE NOT COALESCE(t.is_return, FALSE))::int AS count, COUNT(*) FILTER (WHERE t.is_return)::int AS returns,
         ${by('cash')}, ${by('momo')}, ${by('card')}, ${by('credit')}, SUM(t.total_amount) AS net
         FROM transactions t LEFT JOIN users u ON u.id = t.user_id
         WHERE COALESCE(t.tenant_id, 1) = $1 AND t.status = 'completed' AND ${during('t.created_at')} GROUP BY 1 ORDER BY net DESC`);
     const shifts = await run(`SELECT COALESCE(u.name, u.email) AS name, s.start_time, s.end_time, s.start_cash, s.end_cash,
-        COALESCE((SELECT SUM(t.total_amount) FROM transactions t WHERE t.user_id = s.user_id AND t.status = 'completed'
-            AND LOWER(t.payment_method) = 'cash' AND t.created_at >= s.start_time AND t.created_at <= COALESCE(s.end_time, NOW())), 0) AS cash_sales
+        COALESCE((SELECT SUM(p.amount) FROM transactions t ${PAID_PARTS} WHERE t.user_id = s.user_id AND t.status = 'completed'
+            AND LOWER(p.method) = 'cash' AND t.created_at >= s.start_time AND t.created_at <= COALESCE(s.end_time, NOW())), 0) AS cash_sales
         FROM shifts s JOIN users u ON u.id = s.user_id
         WHERE COALESCE(u.tenant_id, 1) = $1 AND ${during('s.start_time')} ORDER BY s.start_time`);
     const hours = await run(`SELECT EXTRACT(HOUR FROM t.created_at)::int AS hour, COUNT(*)::int AS count, SUM(total_amount) AS amount ${sold} GROUP BY 1 ORDER BY 1`);
@@ -66,6 +67,17 @@ async function report(db, user, from, to) {
 }
 
 function register(app, { pool, authenticateToken }) {
+    app.get('/api/insights/customers', authenticateToken, async (req, res) => {
+        try {
+            res.json((await pool.query(
+                `SELECT c.id, c.name, c.phone, c.email, c.credit_limit, c.current_balance, c.created_at,
+                    COUNT(t.id) FILTER (WHERE NOT COALESCE(t.is_return, FALSE))::int AS visits,
+                    COALESCE(SUM(t.total_amount), 0) AS spent, MAX(t.created_at) AS last_visit
+                 FROM customers c LEFT JOIN transactions t ON t.customer_id = c.id AND t.status = 'completed'
+                 WHERE c.deleted_at IS NULL AND COALESCE(c.tenant_id, 1) = $1
+                 GROUP BY c.id ORDER BY spent DESC, c.name`, [req.user.tenant_id || 1])).rows);
+        } catch (err) { console.error('Customer list:', err.message); res.status(500).json({ message: 'Server error' }); }
+    });
     app.get('/api/insights/day', authenticateToken, async (req, res) => {
         const today = new Date().toISOString().slice(0, 10);
         const from = String(req.query.from || today), to = String(req.query.to || from);

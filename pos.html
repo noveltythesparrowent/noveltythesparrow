@@ -316,6 +316,7 @@
                         <input id="promoCode" class="ui-input" placeholder="Promo code" aria-label="Promo code">
                         <button class="ui-btn" onclick="applyPromo()">Apply</button>
                     </div>
+                    <button type="button" class="ui-btn" id="customerBtn" onclick="openCustomer()" style="width:100%;margin-bottom:8px"><i class="fas fa-user-plus"></i> <span>Add customer</span></button>
                     <div class="summary-row"><span>Subtotal</span><span id="subTotal">--</span></div>
                     <div class="summary-row" id="discountRow" style="display:none;">
                         <span>Discount</span><span id="discountAmt">---</span></div>
@@ -327,6 +328,7 @@
                         <button class="btn btn-momo" onclick="processQuickPayment('momo')">MoMo <kbd>F2</kbd></button>
                         <button class="btn btn-card" onclick="processQuickPayment('card')">Card <kbd>F3</kbd></button>
                         <button class="btn btn-credit" onclick="processQuickPayment('credit')">Credit <kbd>F4</kbd></button>
+                        <button class="btn btn-quiet" onclick="openSplit()">Split payment</button>
                         <button class="btn btn-park btn-quiet" onclick="parkOrder()">Park sale <kbd>F5</kbd></button>
                         <button id="returnBtn" class="btn" style="display:none;" onclick="processReturn()">Confirm Refund</button>
                         <button class="btn btn-quiet btn-return" onclick="openReceiptSearch()">Return items</button>
@@ -335,6 +337,40 @@
             </section>
         </div>
 
+    </div>
+
+    <!-- Customer on this sale -->
+    <div id="customerModal" class="token-modal" role="dialog" aria-modal="true" aria-labelledby="custTitle">
+        <form class="token-content" onsubmit="event.preventDefault(); saveCustomer();">
+            <h3 id="custTitle">Customer</h3>
+            <input id="custSearch" class="token-input" placeholder="Find by name or phone" aria-label="Find a customer" autocomplete="off" oninput="findCustomer()">
+            <div id="custMatches" style="max-height:180px;overflow:auto;margin-bottom:12px"></div>
+            <p style="margin-bottom:8px;color:var(--ink-3)">Or add a new one</p>
+            <input id="custName" class="token-input" placeholder="Name" aria-label="New customer name" autocomplete="off">
+            <input id="custPhone" class="token-input" type="tel" placeholder="Phone number" aria-label="New customer phone" autocomplete="off">
+            <div class="pay-buttons">
+                <button type="button" class="ui-btn" onclick="setCustomer(null); closeModal('customerModal')">No customer</button>
+                <button type="button" class="ui-btn" onclick="closeModal('customerModal')">Close</button>
+                <button type="submit" class="ui-btn ok">Save new</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Pay with more than one method -->
+    <div id="splitModal" class="token-modal" role="dialog" aria-modal="true" aria-labelledby="splitTitle">
+        <form class="token-content" onsubmit="event.preventDefault(); confirmSplit();">
+            <h3 id="splitTitle">Split payment</h3>
+            <div class="pay-amount" id="splitAmount"></div>
+            <label style="display:block;margin:0 0 4px;font-weight:700;font-size:13px;text-align:left" for="splitCash">Cash</label><input id="splitCash" class="token-input split-part" data-method="cash" type="number" step="0.01" min="0" inputmode="decimal">
+            <label style="display:block;margin:0 0 4px;font-weight:700;font-size:13px;text-align:left" for="splitMomo">Mobile Money</label><input id="splitMomo" class="token-input split-part" data-method="momo" type="number" step="0.01" min="0" inputmode="decimal">
+            <label style="display:block;margin:0 0 4px;font-weight:700;font-size:13px;text-align:left" for="splitCard">Card</label><input id="splitCard" class="token-input split-part" data-method="card" type="number" step="0.01" min="0" inputmode="decimal">
+            <div class="change" aria-live="polite" style="display:flex"><span id="splitLeftLabel">Left to pay</span><strong id="splitLeft"></strong></div>
+            <p style="margin-bottom:16px;color:var(--ink-3)">Confirm MoMo and card money has arrived before completing.</p>
+            <div class="pay-buttons">
+                <button type="button" class="ui-btn" onclick="closeModal('splitModal')">Cancel</button>
+                <button type="submit" class="ui-btn ok" id="splitConfirm" disabled>Complete sale</button>
+            </div>
+        </form>
     </div>
 
     <!-- Take payment -->
@@ -1055,6 +1091,9 @@
                     if (listOpen) {
                         e.preventDefault();
                         e.stopImmediatePropagation();
+                        // A scanned or fully typed barcode is that item, not the first one containing it
+                        const exact = activeIndex < 0 && products.find(p => String(p.barcode) === input.value.trim());
+                        if (exact) return selectSuggestionById(exact.id);
                         const idx = activeIndex >= 0 ? activeIndex : 0;
                         const row = items[idx];
                         const id = row && (row.dataset.id || row.getAttribute('data-id'));
@@ -1403,6 +1442,7 @@
         }
 
         function clearCart() {
+            setCustomer(null);
             cart = [];
             discountRate = 0;
             currentPromoCode = null;
@@ -1434,20 +1474,20 @@
                 paymentMethod: 'pending',
                 status: 'pending',
                 promoCode: currentPromoCode,
-                customerId: (customerSelect && customerSelect.value) || null
+                customerId: (saleCustomer && saleCustomer.id) || (customerSelect && customerSelect.value) || null
             };
 
             saleBusy = true;
             notify("Creating transaction...", "success");
             try {
-                if (!navigator.onLine) return await saveOffline(payload);
+                if (!navigator.onLine) return notify('Offline: use Cash, MoMo, Card or Split to take payment', 'warning', 5000);
                 const { res, data } = await sendSale(payload);
                 if (!res.ok || !data.transactionId) return notify(data.message || 'Error creating transaction', 'error');
                 customerChannel.postMessage({ type: 'TRANSACTION_COMPLETE' });
                 window.location.href = `payment?id=${data.transactionId}`;
             } catch (err) {
                 console.error('Checkout error:', err);
-                await saveOffline(payload);
+                notify('No connection: use Cash, MoMo, Card or Split to take payment', 'warning', 5000);
             } finally {
                 saleBusy = false;
             }
@@ -1457,9 +1497,10 @@
             if (!window.OfflineQueue) return notify('Connection error', 'error');
             try {
                 const key = lastAttempt ? lastAttempt.key : undefined;
-                const offlineRes = await window.OfflineQueue.enqueueTransaction({ ...payload, idempotencyKey: key });
+                const offlineRes = await window.OfflineQueue.enqueueTransaction({ ...payload, idempotencyKey: key, soldAt: new Date().toISOString() });
                 lastAttempt = null;
                 cart = [];
+                setCustomer(null);
                 renderCart();
                 customerChannel.postMessage({ type: 'TRANSACTION_COMPLETE' });
                 notify(`Sale saved on this till: ${offlineRes.receiptNumber}. It will upload when online.`, 'warning', 5000);
@@ -1477,7 +1518,7 @@
             openPayment(method);
         }
 
-        async function submitPayment(method) {
+        async function submitPayment(method, payments) {
             if (saleBusy || !cart.length) return;
 
             const totals = computeCartTotals();
@@ -1485,8 +1526,10 @@
                 total: totals.total,
                 items: totals.items,
                 paymentMethod: method,
+                payments,
                 status: 'completed',
-                promoCode: currentPromoCode
+                promoCode: currentPromoCode,
+                customerId: saleCustomer && saleCustomer.id
             };
 
             saleBusy = true;
@@ -1508,6 +1551,83 @@
         }
 
         const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+        /* Customer and split payment */
+        let saleCustomer = null;
+        let customerList = [];
+        const openModal = id => document.getElementById(id).classList.add('active');
+        const closeModal = id => document.getElementById(id).classList.remove('active');
+        const authHeaders = () => ({ 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('authToken')}` });
+
+        function setCustomer(c) {
+            saleCustomer = c;
+            document.querySelector('#customerBtn span').textContent = c ? `${c.name} (${c.phone || 'no phone'})` : 'Add customer';
+        }
+
+        async function openCustomer() {
+            for (const id of ['custSearch', 'custName', 'custPhone']) document.getElementById(id).value = '';
+            document.getElementById('custMatches').innerHTML = '';
+            openModal('customerModal');
+            document.getElementById('custSearch').focus();
+            try {
+                const res = await fetch('/api/customers', { headers: authHeaders() });
+                if (res.ok) customerList = await res.json();
+            } catch { notify('Offline: customers cannot be looked up', 'warning'); }
+        }
+
+        function findCustomer() {
+            const q = document.getElementById('custSearch').value.trim().toLowerCase();
+            const found = q.length < 2 ? [] : customerList.filter(c => `${c.name} ${c.phone || ''}`.toLowerCase().includes(q)).slice(0, 8);
+            document.getElementById('custMatches').innerHTML = found.map(c =>
+                `<button type="button" class="ui-btn" style="width:100%;text-align:left;margin-bottom:4px" data-customer="${Number(c.id)}">${esc(c.name)} ${esc(c.phone || '')}</button>`).join('');
+        }
+        document.getElementById('custMatches').addEventListener('click', e => {
+            const b = e.target.closest('[data-customer]');
+            if (!b) return;
+            setCustomer(customerList.find(c => c.id === Number(b.dataset.customer)));
+            closeModal('customerModal');
+        });
+
+        async function saveCustomer() {
+            try {
+                const res = await fetch('/api/customers/quick', { method: 'POST', headers: authHeaders(),
+                    body: JSON.stringify({ name: document.getElementById('custName').value, phone: document.getElementById('custPhone').value }) });
+                const data = await res.json();
+                if (!res.ok) return notify(data.message || 'Could not save the customer', 'error');
+                setCustomer(data);
+                closeModal('customerModal');
+                notify(data.existing ? `That number belongs to ${data.name}` : 'Customer added', 'success');
+            } catch { notify('Offline: add the customer when the connection is back', 'error'); }
+        }
+
+        const splitParts = () => [...document.querySelectorAll('.split-part')]
+            .map(i => ({ method: i.dataset.method, amount: Math.round((parseFloat(i.value) || 0) * 100) / 100 }))
+            .filter(p => p.amount > 0);
+
+        function updateSplit() {
+            const parts = splitParts();
+            const left = Math.round((computeCartTotals().total - parts.reduce((s, p) => s + p.amount, 0)) * 100) / 100;
+            document.getElementById('splitLeftLabel').textContent = left < 0 ? 'Too much by' : 'Left to pay';
+            document.getElementById('splitLeft').textContent = formatCurrency(Math.abs(left));
+            document.getElementById('splitConfirm').disabled = !(left === 0 && parts.length > 1);
+        }
+        document.querySelectorAll('.split-part').forEach(i => i.addEventListener('input', updateSplit));
+
+        function openSplit() {
+            if (!cart.length) return notify('Cart is empty', 'error');
+            if (cart.some(item => item.returnMode)) return processReturn();
+            document.querySelectorAll('.split-part').forEach(i => { i.value = ''; });
+            document.getElementById('splitAmount').textContent = formatCurrency(computeCartTotals().total);
+            updateSplit();
+            openModal('splitModal');
+            document.getElementById('splitCash').focus();
+        }
+
+        async function confirmSplit() {
+            const parts = splitParts();
+            closeModal('splitModal');
+            await submitPayment('split', parts);
+        }
 
         /* Take payment */
         let payMethod = 'cash';
@@ -2243,6 +2363,7 @@
                     lastProductSnapshot.set(p.id, { price: item.price, stock: item.stock });  // Use ID instead of barcode
                     return item;
                 });
+                window.OfflineQueue?.cacheProducts(products); // kept for selling without a network
                 renderCart(); // show fresh stock figures
                 console.log(`Successfully loaded ${products.length} products:`, products);
 
@@ -2253,6 +2374,12 @@
                 return products;
             } catch (error) {
                 console.error("Failed to load products:", error);
+                const kept = await window.OfflineQueue?.getCachedProducts().catch(() => []);
+                if (kept?.length) {
+                    products = kept;
+                    scanResult.innerHTML = `Offline: using ${kept.length} saved products`;
+                    return products;
+                }
                 const errorMsg = "Failed to load products.";
                 scanResult.innerHTML = `❌ ${errorMsg}`;
                 notify(errorMsg, "error");
@@ -2300,13 +2427,23 @@
 
                 const shiftData = await shiftRes.json();
                 if (!shiftData.active) {
+                    localStorage.removeItem('tillOpen');
                     window.location.href = '/open-shift';
                     return false;
                 }
 
+                // Lets the till reopen without a network. The server still checks every sale when it uploads.
+                localStorage.setItem('tillOpen', JSON.stringify({ token, user, at: Date.now() }));
                 return true;
             } catch (error) {
                 console.error('Session check error:', error);
+                // fetch rejects only when the server cannot be reached
+                const kept = JSON.parse(localStorage.getItem('tillOpen') || 'null');
+                if (kept && kept.token === localStorage.getItem('authToken') && Date.now() - kept.at < 16 * 3600000) {
+                    window.currentUser = currentUser = kept.user;
+                    notify('No connection. Sales are saved on this till and upload later.', 'warning', 5000);
+                    return true;
+                }
                 window.location.href = '/';
                 return false;
             }
@@ -2345,13 +2482,14 @@
                 const res = await fetch('/api/taxes/active', { headers: { 'Authorization': `Bearer ${token}` } });
                 if (res.ok) {
                     activeTaxes = await res.json();
+                    localStorage.setItem('tillTaxes', JSON.stringify(activeTaxes));
                     console.log("Loaded active taxes:", activeTaxes);
                 } else {
                     // Fallback if no taxes defined or error
                     console.warn("Could not load taxes, defaulting to 0");
                     activeTaxes = [];
                 }
-            } catch (e) { console.error("Error loading taxes", e); }
+            } catch (e) { activeTaxes = JSON.parse(localStorage.getItem('tillTaxes') || '[]'); }
 
             // Update User Info
             const user = window.currentUser;

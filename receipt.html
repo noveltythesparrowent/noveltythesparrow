@@ -466,7 +466,9 @@
                 
                 document.getElementById('rSubtotal').textContent = formatCurrency(calculatedSubtotal);
                 document.getElementById('rTotal').textContent = formatCurrency(calculatedTotal);
-                document.getElementById('rMethod').textContent = (data.payment_method || 'Cash').toUpperCase();
+                document.getElementById('rMethod').textContent = data.payments
+                    ? data.payments.map(p => `${String(p.method).toUpperCase()} ${formatCurrency(Math.abs(p.amount))}`).join(' + ')
+                    : (data.payment_method || 'Cash').toUpperCase();
 
                 if(data.discount > 0) {
                     document.getElementById('rDiscount').textContent = formatCurrency(Math.abs(parseFloat(data.discount)));

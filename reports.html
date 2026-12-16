@@ -607,12 +607,12 @@
 
             shiftTxns.forEach(t => {
                 // Payment Breakdown
-                let method = t.payment_method || 'Cash';
-                if (method.toLowerCase().includes('momo') || method.toLowerCase().includes('mobile')) method = 'Mobile Money';
-                else if (method.toLowerCase().includes('card')) method = 'Card';
-                else method = 'Cash';
-                
-                paymentStats[method] = (paymentStats[method] || 0) + parseFloat(t.total_amount || 0);
+                // A split sale counts under each way it was paid
+                for (const part of t.payments || [{ method: t.payment_method, amount: t.total_amount }]) {
+                    const m = String(part.method || 'Cash').toLowerCase();
+                    const method = m.includes('momo') || m.includes('mobile') ? 'Mobile Money' : m.includes('card') ? 'Card' : 'Cash';
+                    paymentStats[method] = (paymentStats[method] || 0) + parseFloat(part.amount || 0);
+                }
 
                 // Product Breakdown
                 if (t.items && Array.isArray(t.items)) {

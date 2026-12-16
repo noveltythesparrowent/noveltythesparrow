@@ -2107,10 +2107,10 @@ app.get('/api/shifts/summary', authenticateToken, async (req, res) => {
 
         // Calculate sales for this shift
         const salesRes = await pool.query(
-            `SELECT payment_method, COALESCE(SUM(total_amount), 0) as total 
-             FROM transactions 
-             WHERE user_id = $1 AND created_at >= $2 AND status = 'completed'
-             GROUP BY payment_method`,
+            `SELECT p.method AS payment_method, COALESCE(SUM(p.amount), 0) as total
+             FROM transactions t ${require('./sales').PAID_PARTS}
+             WHERE t.user_id = $1 AND t.created_at >= $2 AND t.status = 'completed'
+             GROUP BY p.method`,
             [req.user.id, shift.start_time]
         );
 
@@ -4805,10 +4805,10 @@ app.get('/api/ceo/financials', authenticateToken, async (req, res) => {
 
         // Payment Method Breakdown (Monthly)
         const paymentRes = await pool.query(`
-            SELECT payment_method, SUM(total_amount) as total
-            FROM transactions
+            SELECT p.method AS payment_method, SUM(p.amount) as total
+            FROM transactions t ${require('./sales').PAID_PARTS}
             WHERE ${txnWhere}
-            GROUP BY payment_method
+            GROUP BY p.method
         `, txnParams);
 
         const grossProfit = revenue - cogs;
@@ -6149,6 +6149,22 @@ app.get('/api/customers', authenticateToken, async (req, res) => {
         await logActivity(req, 'VIEW_CUSTOMER_LIST');
         res.json(result.rows);
     } catch (err) { res.status(500).json({ message: 'Server error' }); }
+});
+
+app.post('/api/customers/quick', authenticateToken, async (req, res) => {
+    const name = String(req.body.name || '').replace(/[<>]/g, '').trim().slice(0, 100);
+    const phone = String(req.body.phone || '').replace(/[^0-9+]/g, '').slice(0, 20);
+    if (!name || phone.length < 9) return res.status(400).json({ message: 'Enter a name and a phone number' });
+    try {
+        const tenant = req.user.tenant_id || 1;
+        const found = await pool.query('SELECT id, name, phone FROM customers WHERE phone = $1 AND deleted_at IS NULL AND COALESCE(tenant_id, 1) = $2 LIMIT 1', [phone, tenant]);
+        if (found.rows.length) return res.json({ ...found.rows[0], existing: true });
+        const made = await pool.query(
+            "INSERT INTO customers (name, phone, credit_limit, current_balance, status, tenant_id) VALUES ($1, $2, 0, 0, 'Active', $3) RETURNING id, name, phone",
+            [name, phone, tenant]);
+        await logActivity(req, 'QUICK_ADD_CUSTOMER', { id: made.rows[0].id });
+        res.json(made.rows[0]);
+    } catch (err) { console.error('Quick customer:', err.message); res.status(500).json({ message: 'Could not save the customer' }); }
 });
 
 app.post('/api/customers', authenticateToken, async (req, res) => {

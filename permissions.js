@@ -18,10 +18,15 @@ const allow = (roles, ...routes) => routes.forEach(r => { WRITES[r] = roles; });
 
 allow(ANYONE, 'POST /api/auth/revoke');
 
+allow(STAFF, 'POST /api/customers/quick');
+
 // Warehouse staff: their own portal and nothing else
 allow(WAREHOUSE,
     'POST /api/warehouse/receive', 'POST /api/warehouse/send', 'POST /api/warehouse/count',
-    'PUT /api/warehouse/items/:id', 'POST /api/warehouse/deliveries/:id/cancel');
+    'PUT /api/warehouse/items/:id', 'POST /api/warehouse/deliveries/:id/cancel',
+    'POST /api/warehouse/suppliers', 'PUT /api/warehouse/suppliers/:id', 'POST /api/warehouse/supplier-return');
+// Money paid to a supplier is recorded by a manager
+allow(MANAGERS, 'POST /api/warehouse/suppliers/:id/payment');
 // Accepting a delivery into the shop is the manager's check
 allow(MANAGERS, 'POST /api/warehouse/deliveries/:id/receive');
 // Till work

@@ -78,7 +78,95 @@ async function history(db, user) {
          ORDER BY a.id DESC LIMIT 200`, [user.tenant_id || 1])).rows;
 }
 
+const tenantOf = user => user.tenant_id || 1;
+const SEES_MONEY = ['admin', 'ceo', 'manager', 'store_manager'];
+const price = v => {
+    if (v === undefined || v === null || v === '') return null;
+    const n = Math.round(Number(v) * 100) / 100;
+    if (!(n >= 0 && n <= 10000000)) throw new StockError('Cost is not valid');
+    return n;
+};
+
+async function supplier(db, user, id) {
+    const row = (await db.query('SELECT * FROM suppliers WHERE id = $1 AND COALESCE(tenant_id, 1) = $2 AND deleted_at IS NULL',
+        [parseInt(id) || 0, tenantOf(user)])).rows[0];
+    if (!row) throw new StockError('Supplier not found', 404);
+    return row;
+}
+
+async function suppliers(db, user) {
+    const rows = (await db.query(
+        `SELECT s.id, s.name, s.contact_person, s.phone, s.email, s.address,
+            COALESCE((SELECT SUM(g.quantity_received * g.unit_cost) FROM goods_received g WHERE g.supplier_id = s.id), 0) AS bought,
+            COALESCE((SELECT SUM(amount) FROM supplier_entries e WHERE e.supplier_id = s.id AND e.kind = 'return'), 0) AS returned,
+            COALESCE((SELECT SUM(amount) FROM supplier_entries e WHERE e.supplier_id = s.id AND e.kind = 'payment'), 0) AS paid,
+            (SELECT MAX(g.received_at) FROM goods_received g WHERE g.supplier_id = s.id) AS last_delivery
+         FROM suppliers s WHERE COALESCE(s.tenant_id, 1) = $1 AND s.deleted_at IS NULL ORDER BY s.name`, [tenantOf(user)])).rows;
+    return SEES_MONEY.includes(user.role) ? rows : rows.map(({ bought, returned, paid, ...rest }) => rest);
+}
+
+async function supplierRecord(db, user, id) {
+    const who = await supplier(db, user, id);
+    const money = SEES_MONEY.includes(user.role);
+    const name = `(SELECT p.name FROM products p WHERE p.barcode = g.product_barcode AND COALESCE(p.tenant_id, 1) = $2 LIMIT 1)`;
+    const deliveries = (await db.query(
+        `SELECT g.received_at AS at, g.invoice_number, g.quantity_received AS qty, g.unit_cost, ${name} AS product
+         FROM goods_received g WHERE g.supplier_id = $1 ORDER BY g.id DESC LIMIT 200`, [who.id, tenantOf(user)])).rows;
+    const entries = (await db.query('SELECT kind, items, amount, note, created_at AS at FROM supplier_entries WHERE supplier_id = $1 ORDER BY id DESC LIMIT 200', [who.id])).rows;
+    const orders = (await db.query('SELECT id, status, total_amount, created_at AS at FROM purchase_orders WHERE supplier_id = $1 ORDER BY id DESC LIMIT 100', [who.id])).rows;
+    if (!money) {
+        deliveries.forEach(d => delete d.unit_cost);
+        entries.forEach(e => delete e.amount);
+        orders.forEach(o => delete o.total_amount);
+    }
+    return { deliveries, entries: money ? entries : entries.filter(e => e.kind === 'return'), orders };
+}
+
+async function saveSupplier(db, user, id, body) {
+    const name = text(body.name, 255).replace(/[<>]/g, '');
+    if (!name) throw new StockError('The supplier needs a name');
+    const values = [name, text(body.contact_person, 100), text(body.phone, 50), text(body.email, 255), text(body.address, 500)];
+    if (id) {
+        await supplier(db, user, id);
+        await db.query('UPDATE suppliers SET name = $1, contact_person = $2, phone = $3, email = $4, address = $5 WHERE id = $6', [...values, parseInt(id)]);
+    } else {
+        await db.query('INSERT INTO suppliers (name, contact_person, phone, email, address, branch_id, tenant_id) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+            [...values, user.store_id || 1, tenantOf(user)]);
+    }
+}
+
+/** Sends goods back: takes them out of the warehouse and records their value against the supplier. */
+async function supplierReturn(db, user, body) {
+    const who = await supplier(db, user, body.supplier_id);
+    const note = text(body.reason, 500);
+    if (!note) throw new StockError('Say why the goods are going back');
+    const sent = [];
+    let value = 0;
+    for (const item of list(body.items)) {
+        const qty = whole(item.qty);
+        const product = await lockProduct(db, user, item.id);
+        if (product.at(WAREHOUSE) < qty) throw new StockError(`Only ${Math.max(product.at(WAREHOUSE), 0)} of ${product.name} in the warehouse`, 409);
+        const cost = (await db.query(
+            `SELECT COALESCE((SELECT unit_cost FROM goods_received WHERE supplier_id = $1 AND product_barcode = $2 AND unit_cost IS NOT NULL ORDER BY id DESC LIMIT 1),
+                (SELECT cost_price FROM products WHERE id = $3), 0) AS cost`, [who.id, product.barcode, product.id])).rows[0].cost;
+        value += qty * Number(cost);
+        await move(db, user, product, WAREHOUSE, -qty, 'Returned to supplier', who.id, 'Supplier', note);
+        sent.push({ name: product.name, barcode: product.barcode, qty });
+    }
+    await db.query("INSERT INTO supplier_entries (supplier_id, tenant_id, kind, items, amount, note, created_by) VALUES ($1, $2, 'return', $3, $4, $5, $6)",
+        [who.id, tenantOf(user), JSON.stringify(sent), Math.round(value * 100) / 100, note, user.id]);
+}
+
+async function supplierPayment(db, user, id, body) {
+    const who = await supplier(db, user, id);
+    const amount = price(body.amount);
+    if (!(amount > 0)) throw new StockError('Enter the amount paid');
+    await db.query("INSERT INTO supplier_entries (supplier_id, tenant_id, kind, amount, note, created_by) VALUES ($1, $2, 'payment', $3, $4, $5)",
+        [who.id, tenantOf(user), amount, text(body.note, 500), user.id]);
+}
+
 async function receive(db, user, body) {
+    const from = body.supplier_id ? (await supplier(db, user, body.supplier_id)).id : null;
     const invoice = text(body.invoice, 100);
     for (const item of list(body.items)) {
         const qty = whole(item.qty);
@@ -86,9 +174,9 @@ async function receive(db, user, body) {
         const batch = text(item.batch, 100) || null;
         const product = await lockProduct(db, user, item.id);
         const row = (await db.query(
-            `INSERT INTO goods_received (product_barcode, quantity_received, batch_number, expiry_date, received_by, invoice_number, branch_id)
-             VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-            [product.barcode, qty, batch, expiry, user.id, invoice || null, user.store_id || 1])).rows[0];
+            `INSERT INTO goods_received (product_barcode, quantity_received, batch_number, expiry_date, received_by, invoice_number, branch_id, supplier_id, unit_cost)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+            [product.barcode, qty, batch, expiry, user.id, invoice || null, user.store_id || 1, from, price(item.cost)])).rows[0];
         if (expiry) {
             await db.query(
                 `INSERT INTO product_batches (product_barcode, batch_number, quantity, quantity_available, quantity_received, expiry_date, branch_id, status)
@@ -180,6 +268,14 @@ function register(app, { pool, authenticateToken, inTransaction, logActivity }) 
         } catch (err) { fail(res, err); }
     };
 
+    app.get('/api/warehouse/suppliers', authenticateToken, read(suppliers));
+    app.get('/api/warehouse/suppliers/:id', authenticateToken, async (req, res) => {
+        try { res.json(await supplierRecord(pool, req.user, req.params.id)); } catch (err) { fail(res, err); }
+    });
+    app.post('/api/warehouse/suppliers', authenticateToken, write('SUPPLIER_CREATE', (db, req) => saveSupplier(db, req.user, null, req.body)));
+    app.put('/api/warehouse/suppliers/:id', authenticateToken, write('SUPPLIER_UPDATE', (db, req) => saveSupplier(db, req.user, req.params.id, req.body)));
+    app.post('/api/warehouse/supplier-return', authenticateToken, write('SUPPLIER_RETURN', (db, req) => supplierReturn(db, req.user, req.body)));
+    app.post('/api/warehouse/suppliers/:id/payment', authenticateToken, write('SUPPLIER_PAYMENT', (db, req) => supplierPayment(db, req.user, req.params.id, req.body)));
     app.get('/api/warehouse/overview', authenticateToken, read(overview));
     app.get('/api/warehouse/history', authenticateToken, read(history));
     app.post('/api/warehouse/receive', authenticateToken, write('WAREHOUSE_RECEIVE', (db, req) => receive(db, req.user, req.body)));

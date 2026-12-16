@@ -3,10 +3,10 @@
  * Novelty The Sparrow / Footprint Enterprise POS & ERP
  */
 
-const CACHE_NAME = 'novelty-pos-v13';
+const CACHE_NAME = 'novelty-pos-v16';
 const STATIC_ASSETS = [
     '/logo.png',
-    '/logo-mark.png',
+
     '/theme.css',
     '/fonts.css',
     '/brand.css',
@@ -24,16 +24,18 @@ const STATIC_ASSETS = [
     '/telemetry-guard.js',
     '/offline-queue.js',
     '/pos',
-    '/pos-register',
-    '/dashboard'
+    '/transactions',
+    '/auth-guard.js',
+    '/logo-mark.png'
 ];
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
         caches.open(CACHE_NAME).then((cache) => {
-            return cache.addAll(STATIC_ASSETS).catch((err) => {
-                console.warn('SW pre-cache warning:', err);
-            });
+            // One at a time: a page this role cannot open must not leave the till uncached
+            return Promise.all(STATIC_ASSETS.map(path => fetch(path)
+                .then(res => res.ok && !res.redirected ? cache.put(path, res) : null)
+                .catch(() => null)));
         }).then(() => self.skipWaiting())
     );
 });
@@ -65,6 +67,6 @@ self.addEventListener('fetch', (event) => {
                 }
                 return networkResponse;
             })
-            .catch(() => caches.match(event.request))
+            .catch(() => caches.match(event.request, { ignoreVary: true, ignoreSearch: event.request.mode === 'navigate' }))
     );
 });
