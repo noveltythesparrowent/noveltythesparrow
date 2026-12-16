@@ -48,6 +48,7 @@
         .menu-btn { display: none; margin-bottom: 12px; }
         @media (max-width: 768px) { body { display: block; } .menu-btn { display: inline-block; } .main-content { margin: 0 !important; padding: 16px; } }
     </style>
+    <script src="skeleton.js"></script>
 </head>
 <body>
     <div class="sidebar">
@@ -79,11 +80,11 @@
                 <button class="btn" id="reset">Back to shop prices</button>
             </div>
             <div class="bar"><div style="flex:1"><label for="search">Find an item</label><input id="search" type="search"></div></div>
-            <div class="scroll"><table><thead><tr><th>Item</th><th class="num">Shop price</th><th style="width:170px">Company price</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+            <div class="scroll"><table><thead><tr><th>Item</th><th class="num">Shop price</th><th style="width:170px">Company price</th><th></th></tr></thead><tbody id="rows"><tr><td colspan="9">Loading…</td></tr></tbody></table></div>
         </div>
         <div class="panel" data-staff>
             <h2>Invoices and payments</h2>
-            <div class="scroll"><table><thead><tr><th>Invoice</th><th>Date</th><th>Client</th><th class="num">Total</th><th class="num">Paid</th><th>Status</th><th></th></tr></thead><tbody id="invoices"></tbody></table></div>
+            <div class="scroll"><table><thead><tr><th>Invoice</th><th>Date</th><th>Client</th><th class="num">Total</th><th class="num">Paid</th><th>Status</th><th></th></tr></thead><tbody id="invoices"><tr><td colspan="9">Loading…</td></tr></tbody></table></div>
         </div>
         <div class="panel" data-staff>
             <h2>Credit accounts this company may buy on</h2>

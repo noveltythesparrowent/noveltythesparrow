@@ -48,6 +48,7 @@
         .menu-btn { display: none; margin-bottom: 12px; }
         @media (max-width: 768px) { body { display: block; } .menu-btn { display: inline-block; } .main-content { margin: 0 !important; padding: 16px; } }
     </style>
+    <script src="skeleton.js"></script>
 </head>
 <body>
     <div class="sidebar">
@@ -89,7 +90,7 @@
                     <div><label for="filter">Show</label><select id="filter"><option value="all">All items</option><option value="restock">Shop needs restock</option><option value="low">Low in warehouse</option></select></div>
                     <button class="btn" id="fillRestock">Send what the shop needs</button>
                 </div>
-                <div class="scroll"><table><thead><tr><th>Item</th><th class="num">Warehouse</th><th class="num">Shop</th><th class="num">Reorder at</th><th>Status</th><th></th></tr></thead><tbody id="stockRows"></tbody></table></div>
+                <div class="scroll"><table><thead><tr><th>Item</th><th class="num">Warehouse</th><th class="num">Shop</th><th class="num">Reorder at</th><th>Status</th><th></th></tr></thead><tbody id="stockRows"><tr><td colspan="9">Loading…</td></tr></tbody></table></div>
             </div>
         </section>
 
@@ -132,7 +133,7 @@
         <section id="tab-deliveries" hidden>
             <div class="panel">
                 <h2>Deliveries to the shop</h2>
-                <div class="scroll"><table><thead><tr><th>Sent</th><th>Items</th><th>Status</th><th></th></tr></thead><tbody id="deliveryRows"></tbody></table></div>
+                <div class="scroll"><table><thead><tr><th>Sent</th><th>Items</th><th>Status</th><th></th></tr></thead><tbody id="deliveryRows"><tr><td colspan="9">Loading…</td></tr></tbody></table></div>
             </div>
         </section>
 
@@ -142,7 +143,7 @@
                     <h2 style="flex:1;margin:0">Suppliers</h2>
                     <button class="btn main" id="newSupplier">Add supplier</button>
                 </div>
-                <div class="scroll"><table><thead><tr><th>Supplier</th><th>Contact</th><th>Last delivery</th><th class="num" data-money>Bought</th><th class="num" data-money>Returned</th><th class="num" data-money>Paid</th><th class="num" data-money>Still owed</th><th></th></tr></thead><tbody id="supplierRows"></tbody></table></div>
+                <div class="scroll"><table><thead><tr><th>Supplier</th><th>Contact</th><th>Last delivery</th><th class="num" data-money>Bought</th><th class="num" data-money>Returned</th><th class="num" data-money>Paid</th><th class="num" data-money>Still owed</th><th></th></tr></thead><tbody id="supplierRows"><tr><td colspan="9">Loading…</td></tr></tbody></table></div>
             </div>
             <div class="panel" id="record" hidden>
                 <div class="bar">
@@ -162,7 +163,7 @@
         <section id="tab-history" hidden>
             <div class="panel">
                 <h2>Stock movements</h2>
-                <div class="scroll"><table><thead><tr><th>When</th><th>What</th><th>Item</th><th class="num">Before</th><th class="num">After</th><th>By</th><th>Note</th></tr></thead><tbody id="historyRows"></tbody></table></div>
+                <div class="scroll"><table><thead><tr><th>When</th><th>What</th><th>Item</th><th class="num">Before</th><th class="num">After</th><th>By</th><th>Note</th></tr></thead><tbody id="historyRows"><tr><td colspan="9">Loading…</td></tr></tbody></table></div>
             </div>
         </section>
         <datalist id="itemList"></datalist>
