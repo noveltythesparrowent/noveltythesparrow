@@ -22,6 +22,13 @@ const UNSAFE_VIEWS = `
     WHERE relnamespace = 'public'::regnamespace AND relkind = 'v'
       AND NOT COALESCE(reloptions::text LIKE '%security_invoker=true%', false)`;
 
+/** True when every table and view is already protected: a plain read, no lock. */
+async function alreadyProtected(db) {
+    const tables = (await db.query(TABLES)).rows;
+    const views = (await db.query(UNSAFE_VIEWS)).rows;
+    return tables.every(t => t.rls && t.done) && !views.length;
+}
+
 async function protect(client) {
     const tables = (await client.query(TABLES)).rows;
     const views = (await client.query(UNSAFE_VIEWS)).rows;
@@ -68,12 +75,17 @@ function createTenantIsolation() {
     const ready = new Promise(resolve => { finish = resolve; });
 
     // Run once after the schema exists, on an owner connection
-    const setup = async (pool) => {
+    const setup = async (pool, attempt = 1) => {
         let client;
         try {
+            // Nearly every start finds the work done: then take no lock at all
+            if (await alreadyProtected(pool)) { console.log('Tenant isolation active'); return finish(true); }
             client = await pool.connect();
             await client.query('BEGIN');
             await client.query('SET LOCAL statement_timeout = 0');
+            // A stuck or frozen instance must not hold everyone else up: Postgres ends its transaction, the others give up waiting
+            await client.query("SET LOCAL idle_in_transaction_session_timeout = '90s'");
+            await client.query("SET LOCAL lock_timeout = '20s'");
             await client.query('SELECT pg_advisory_xact_lock(724001)'); // one instance at a time
             await protect(client);
             await client.query('COMMIT');
@@ -81,6 +93,9 @@ function createTenantIsolation() {
             finish(true);
         } catch (err) {
             if (client) await client.query('ROLLBACK').catch(() => {});
+            // Another instance may have finished the work while this one waited
+            if (await alreadyProtected(pool).catch(() => false)) { console.log('Tenant isolation active'); return finish(true); }
+            if (err.code === '55P03' && attempt < 3) return setup(pool, attempt + 1); // another instance is still working: wait again
             console.error('TENANT ISOLATION IS OFF, only business 1 can be served:', err.message);
             finish(false);
         } finally {
