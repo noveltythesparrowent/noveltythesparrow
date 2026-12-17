@@ -565,12 +565,12 @@
     <script src="skeleton.js"></script>
 </head>
 <body>
-    <button class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+    <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
     <div class="overlay" onclick="toggleSidebar()"></div>
 
     <div class="sidebar">
         <div class="brand" style="display: flex; flex-direction: column; align-items: center;">
-            <img src="logo-mark.png" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;">
+            <img alt="Novelty" src="logo-mark.png" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;">
             
         </div>
         <div class="nav-links">
@@ -661,7 +661,7 @@
                         </div>
                         <div class="form-group">
                             <label>Role</label>
-                            <select id="role" required>
+                            <select aria-label="Role" id="role" required>
                                 <option value="">Select Role</option>
                                 <option value="cashier">Cashier</option>
                                 <option value="warehouse">Warehouse</option>
@@ -671,11 +671,11 @@
                         </div>
                         <div class="form-group" style="display: none;">
                             <label>Assigned Store</label>
-                            <input type="text" id="store" readonly required style="background-color: #f9f9f9; cursor: not-allowed;">
+                            <input aria-label="Assigned Store" type="text" id="store" readonly required style="background-color: #f9f9f9; cursor: not-allowed;">
                         </div>
                         <div class="form-group">
                             <label>Initial Password</label>
-                            <input type="text" id="password" value="FaithPharmacy123!" readonly style="background-color: #f9f9f9; cursor: not-allowed;">
+                            <input aria-label="Initial Password" type="text" id="password" value="FaithPharmacy123!" readonly style="background-color: #f9f9f9; cursor: not-allowed;">
                             <small style="color: #666; font-size: 12px; margin-top: 5px;">Default password for new users.</small>
                         </div>
                     </div>
@@ -695,7 +695,7 @@
             
             <div class="search-container">
                 <input type="text" id="userSearch" placeholder="Search by name, username, or ID..." class="search-input" onkeyup="filterUsers()">
-                <select id="roleFilter" class="search-filter" onchange="filterUsers()">
+                <select aria-label="Filter by role" id="roleFilter" class="search-filter" onchange="filterUsers()">
                     <option value="">All Roles</option>
                     <option value="cashier">Cashier</option>
                     <option value="warehouse">Warehouse</option>
@@ -724,14 +724,14 @@
                 </table>
                 <div class="pagination-controls" style="display: flex; justify-content: flex-end; padding-top: 15px; gap: 10px; align-items: center; border-top: 1px solid #eee; margin-top: 15px;">
                     <span style="font-size: 13px; color: #666;">Rows per page:</span>
-                    <select id="rowsPerPage" onchange="changeRowsPerPage()" style="padding: 5px 10px; border: 1px solid #ddd; border-radius: 6px; outline: none;">
+                    <select aria-label="Rows per page" id="rowsPerPage" onchange="changeRowsPerPage()" style="padding: 5px 10px; border: 1px solid #ddd; border-radius: 6px; outline: none;">
                         <option value="10">10</option>
                         <option value="25">25</option>
                         <option value="100">100</option>
                     </select>
                     <span id="pageInfo" style="font-size: 13px; color: #666;">Page 1 of 1</span>
-                    <button onclick="changePage(-1)" id="btnPrev" disabled style="padding: 5px 10px; border: 1px solid #ddd; background: white; border-radius: 4px; cursor: pointer;"><i class="fas fa-chevron-left"></i></button>
-                    <button onclick="changePage(1)" id="btnNext" disabled style="padding: 5px 10px; border: 1px solid #ddd; background: white; border-radius: 4px; cursor: pointer;"><i class="fas fa-chevron-right"></i></button>
+                    <button aria-label="Previous page" onclick="changePage(-1)" id="btnPrev" disabled style="padding: 5px 10px; border: 1px solid #ddd; background: white; border-radius: 4px; cursor: pointer;"><i class="fas fa-chevron-left"></i></button>
+                    <button aria-label="Next page" onclick="changePage(1)" id="btnNext" disabled style="padding: 5px 10px; border: 1px solid #ddd; background: white; border-radius: 4px; cursor: pointer;"><i class="fas fa-chevron-right"></i></button>
                 </div>
             </div>
         </div>
@@ -745,23 +745,23 @@
                 <input type="hidden" id="editUserId">
                 <div class="form-group">
                     <label>Full Name</label>
-                    <input type="text" id="editFullName" required>
+                    <input aria-label="Full Name" type="text" id="editFullName" required>
                 </div>
                 <div class="form-group">
                     <label>Username</label>
-                    <input type="text" id="editUsername" required>
+                    <input aria-label="Username" type="text" id="editUsername" required>
                 </div>
                 <div class="form-group">
                     <label>Email Address</label>
-                    <input type="email" id="editEmail" required>
+                    <input aria-label="Email Address" type="email" id="editEmail" required>
                 </div>
                 <div class="form-group">
                     <label>Phone Number</label>
-                    <input type="tel" id="editPhone" required>
+                    <input aria-label="Phone Number" type="tel" id="editPhone" required>
                 </div>
                 <div class="form-group">
                     <label>Role</label>
-                    <select id="editRole" required>
+                    <select aria-label="Role" id="editRole" required>
                         <option value="cashier">Cashier</option>
                         <option value="warehouse">Warehouse</option>
                         <option value="manager">Manager</option>
@@ -770,7 +770,7 @@
                 </div>
                 <div class="form-group">
                     <label>Assigned Store</label>
-                    <select id="editStore" required disabled style="background-color: #f9f9f9; cursor: not-allowed;">
+                    <select aria-label="Assigned Store" id="editStore" required disabled style="background-color: #f9f9f9; cursor: not-allowed;">
                         <option value="Accra Main Branch">Accra Main Branch</option>
                         <option value="Accra Central">Accra Central</option>
                         <option value="Kumasi Branch">Kumasi Branch</option>
@@ -779,7 +779,7 @@
                 </div>
                 <div class="form-group">
                     <label>Status</label>
-                    <select id="editStatus" required disabled style="background-color: #f9f9f9; cursor: not-allowed;">
+                    <select aria-label="Status" id="editStatus" required disabled style="background-color: #f9f9f9; cursor: not-allowed;">
                         <option value="Active">Active</option>
                         <option value="Inactive">Inactive</option>
                     </select>
@@ -800,11 +800,11 @@
                 <input type="hidden" id="resetUserId">
                 <div class="form-group">
                     <label>New Password</label>
-                    <input type="password" id="newPassword" required>
+                    <input aria-label="New Password" type="password" id="newPassword" required>
                 </div>
                 <div class="form-group">
                     <label>Confirm New Password</label>
-                    <input type="password" id="confirmNewPassword" required>
+                    <input aria-label="Confirm New Password" type="password" id="confirmNewPassword" required>
                 </div>
                 <div class="modal-actions">
                     <button type="button" class="btn-cancel" onclick="closeResetModal()">Cancel</button>

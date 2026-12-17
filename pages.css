@@ -50,7 +50,7 @@ header .back-btn:hover, header .btn-header:hover { background: rgb(255 255 255 /
 .pg-shift, .pg-pay { min-height: 100dvh; display: flex; flex-direction: column; }
 .pg-shift > header, .pg-pay > header { flex: none; }
 .pg-shift > .container, .pg-pay > .container { margin: auto !important; padding-block: 28px; }
-.pg-shift footer, .pg-pay footer { margin: 0 !important; padding: 12px !important; background: none !important; border: 0 !important; }
+.pg-shift footer, .pg-pay footer { margin: 0 !important; padding: 12px !important; background: none !important; border: 0 !important; color: #54595f !important; }
 .pg-shift > .container { width: min(94vw, 520px); background: var(--card); padding: 32px !important; border: 1px solid var(--ln); border-radius: 20px; box-shadow: 0 12px 32px rgb(20 22 27 / .07); text-align: left !important; }
 .pg-shift h2 { font-size: 28px !important; color: var(--ink) !important; font-weight: 800; letter-spacing: -.03em; margin-bottom: 4px !important; text-align: left; }
 .pg-shift .container > p { color: var(--ink2); margin-bottom: 24px; }

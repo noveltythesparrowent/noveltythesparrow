@@ -209,7 +209,7 @@
             };
             const box = document.createElement('label');
             box.style.cssText = 'display:flex;gap:8px;align-items:center;margin:0 0 12px;font-weight:600';
-            box.innerHTML = '<input type="checkbox" style="width:auto;min-height:0"> Show only items with a custom company price';
+            box.innerHTML = '<input aria-label="Show only items with a custom company price" type="checkbox" style="width:auto;min-height:0"> Show only items with a custom company price';
             panel.querySelector('.scroll').before(box);
             const only = () => [...rows.rows].forEach(r => { r.hidden = box.firstChild.checked && !r.querySelector('.tag'); });
             box.addEventListener('change', only);

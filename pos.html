@@ -36,7 +36,7 @@
         <div class="scanner-content">
             <div class="scanner-header">
                 <h3>Scan Barcode with Camera</h3>
-                <button onclick="closeCameraScanner()"
+                <button aria-label="Close" onclick="closeCameraScanner()"
                     style="background:none;border:none;color:white;cursor:pointer;font-size:20px;">✕</button>
             </div>
             <div class="scanner-body">
@@ -51,7 +51,7 @@
                     <p>Move camera closer or further to focus.</p>
                 </div>
                 <div style="margin-top:20px; display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
-                    <input type="file" id="barcodeFile" accept="image/*" style="display:none"
+                    <input aria-label="Upload barcode image" type="file" id="barcodeFile" accept="image/*" style="display:none"
                         onchange="handleFileUpload(this)">
                     <button class="scanner-btn" onclick="document.getElementById('barcodeFile').click()">
                         <i class="fas fa-upload"></i> Upload
@@ -73,7 +73,7 @@
         <div class="scanner-content" style="max-width: 500px;">
             <div class="scanner-header">
                 <h3>Multiple Products Found</h3>
-                <button onclick="closeProductSelection()"
+                <button aria-label="Close" onclick="closeProductSelection()"
                     style="background:none;border:none;color:white;cursor:pointer;font-size:20px;">✕</button>
             </div>
             <div class="scanner-body">
@@ -116,7 +116,7 @@
         <div class="token-content" style="max-width: 450px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
                 <h3 style="color:var(--primary); margin:0;">Credit Sale</h3>
-                <button onclick="closeCreditSaleModal()"
+                <button aria-label="Close" onclick="closeCreditSaleModal()"
                     style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
             </div>
 
@@ -178,7 +178,7 @@
             <div
                 style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; border-bottom: 1px solid #eee; padding-bottom: 10px;">
                 <h3 style="color:var(--primary); margin:0;"><i class="fas fa-clock"></i> Parked Orders</h3>
-                <button onclick="document.getElementById('parkedModal').classList.remove('active')"
+                <button aria-label="Close" onclick="document.getElementById('parkedModal').classList.remove('active')"
                     style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
             </div>
             <div id="parkedOrdersList" style="max-height:300px; overflow-y:auto;"></div>
@@ -209,7 +209,7 @@
         <div class="token-content" style="max-width: 500px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
                 <h3 style="color:var(--primary); margin:0;"><i class="fas fa-receipt"></i> Search Receipt</h3>
-                <button onclick="closeReceiptSearch()"
+                <button aria-label="Close" onclick="closeReceiptSearch()"
                     style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
             </div>
 
@@ -2681,7 +2681,7 @@
                 </div>
                 <div>
                     <button onclick="retrieveOrder(${index})" class="parked-btn" style="background:#27ae60;">Retrieve</button>
-                    <button onclick="discardOrder(${index})" class="parked-btn" style="background:#7a0a14;"><i class="fas fa-trash"></i></button>
+                    <button aria-label="Discard order" onclick="discardOrder(${index})" class="parked-btn" style="background:#7a0a14;"><i class="fas fa-trash"></i></button>
                 </div>
             </div>
         `;

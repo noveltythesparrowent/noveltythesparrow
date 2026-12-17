@@ -188,12 +188,12 @@
     <script src="skeleton.js"></script>
 </head>
 <body>
-    <button class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+    <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
     <div class="overlay" onclick="toggleSidebar()"></div>
 
     <div class="sidebar">
         <div class="brand" style="display: flex; flex-direction: column; align-items: center;">
-            <img src="logo-mark.png" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;">
+            <img alt="Novelty" src="logo-mark.png" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;">
             
         </div>
         <div class="nav-links">
@@ -257,7 +257,7 @@
         <div class="search-container">
             <i class="fas fa-search" style="color: #5f6470;"></i>
             <input type="text" id="clientSearch" class="search-input" placeholder="Search by name, phone or email..." onkeyup="filterCustomers()">
-            <select id="clientFilter" class="filter-select" onchange="filterCustomers()">
+            <select aria-label="Filter clients" id="clientFilter" class="filter-select" onchange="filterCustomers()">
                 <option value="all">All Clients</option>
                 <option value="debt">Has Debt</option>
                 <option value="nodebt">No Debt</option>
@@ -283,14 +283,14 @@
             </table>
             <div class="pagination-controls" style="display: flex; justify-content: flex-end; padding: 15px; gap: 10px; align-items: center; border-top: 1px solid #eee;">
                 <span style="font-size: 13px; color: #666;">Rows per page:</span>
-                <select id="rowsPerPage" onchange="changeRowsPerPage()" style="padding: 5px 10px; border: 1px solid #ddd; border-radius: 6px; outline: none;">
+                <select aria-label="Rows per page" id="rowsPerPage" onchange="changeRowsPerPage()" style="padding: 5px 10px; border: 1px solid #ddd; border-radius: 6px; outline: none;">
                     <option value="10">10</option>
                     <option value="25">25</option>
                     <option value="100">100</option>
                 </select>
                 <span id="pageInfo" style="font-size: 13px; color: #666;">Page 1 of 1</span>
-                <button onclick="changePage(-1)" id="btnPrev" disabled style="padding: 5px 10px; border: 1px solid #ddd; background: white; border-radius: 4px; cursor: pointer;"><i class="fas fa-chevron-left"></i></button>
-                <button onclick="changePage(1)" id="btnNext" disabled style="padding: 5px 10px; border: 1px solid #ddd; background: white; border-radius: 4px; cursor: pointer;"><i class="fas fa-chevron-right"></i></button>
+                <button aria-label="Previous page" onclick="changePage(-1)" id="btnPrev" disabled style="padding: 5px 10px; border: 1px solid #ddd; background: white; border-radius: 4px; cursor: pointer;"><i class="fas fa-chevron-left"></i></button>
+                <button aria-label="Next page" onclick="changePage(1)" id="btnNext" disabled style="padding: 5px 10px; border: 1px solid #ddd; background: white; border-radius: 4px; cursor: pointer;"><i class="fas fa-chevron-right"></i></button>
             </div>
         </div>
         </div>
@@ -324,10 +324,10 @@
         <div class="modal-content">
             <h3>Add Credit Client</h3>
             <form onsubmit="saveCustomer(event)">
-                <div class="form-group"><label>Name</label><input id="cName" required></div>
-                <div class="form-group"><label>Phone</label><input id="cPhone" required></div>
-                <div class="form-group"><label>Email (Required for Alerts)</label><input id="cEmail" type="email" required></div>
-                <div class="form-group"><label>Credit Limit</label><input id="cLimit" type="number" step="0.01" required></div>
+                <div class="form-group"><label>Name</label><input aria-label="Name" id="cName" required></div>
+                <div class="form-group"><label>Phone</label><input aria-label="Phone" id="cPhone" required></div>
+                <div class="form-group"><label>Email (Required for Alerts)</label><input aria-label="Email (Required for Alerts)" id="cEmail" type="email" required></div>
+                <div class="form-group"><label>Credit Limit</label><input aria-label="Credit Limit" id="cLimit" type="number" step="0.01" required></div>
                 <div class="modal-actions">
                     <button type="button" class="btn-cancel" onclick="closeModal('addModal')">Cancel</button>
                     <button type="submit" class="btn-save">Save</button>
@@ -343,7 +343,7 @@
             <p id="payCustomerName" style="margin-bottom:15px; color:#666;"></p>
             <form onsubmit="processPayment(event)">
                 <input type="hidden" id="payCustomerId">
-                <div class="form-group"><label>Amount</label><input id="payAmount" type="number" step="0.01" required></div>
+                <div class="form-group"><label>Amount</label><input aria-label="Amount" id="payAmount" type="number" step="0.01" required></div>
                 <div style="margin-bottom: 15px; font-size: 12px; color: #666;"><i class="fas fa-envelope"></i> Receipt will be emailed to customer.</div>
                 <div class="modal-actions">
                     <button type="button" class="btn-cancel" onclick="closeModal('payModal')">Cancel</button>
@@ -365,7 +365,7 @@
                 </div>
                 <div class="form-group">
                     <label>New Credit Limit</label>
-                    <input id="newLimit" type="number" step="0.01" required>
+                    <input aria-label="New Credit Limit" id="newLimit" type="number" step="0.01" required>
                 </div>
                 <div class="modal-actions">
                     <button type="button" class="btn-cancel" onclick="closeModal('increaseLimitModal')">Cancel</button>
@@ -384,7 +384,7 @@
             
             <div class="form-group">
                 <label>Select Month</label>
-                <input type="month" id="stmtMonth" class="form-control" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:6px;">
+                <input aria-label="Select Month" type="month" id="stmtMonth" class="form-control" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:6px;">
             </div>
             
             <div class="modal-actions">
@@ -414,7 +414,7 @@
         <div class="modal-content" style="width: 600px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
                 <h3 id="viewClientName">Client Details</h3>
-                <button onclick="closeModal('viewClientModal')" style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
+                <button aria-label="Close" onclick="closeModal('viewClientModal')" style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
             </div>
             
             <!-- Client Info -->

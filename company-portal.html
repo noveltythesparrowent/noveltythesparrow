@@ -2216,7 +2216,7 @@
         <div id="dashboard" class="tab-content active">
             <header>
                 <div style="display: flex; align-items: center;">
-                    <button class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+                    <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
                     <div class="header-title">
                         <h2>Business overview</h2>
                         <p>Revenue, quotations, credit exposure, and recent invoice activity</p>
@@ -2315,7 +2315,7 @@
         <div id="proforma" class="tab-content">
             <header>
                 <div style="display: flex; align-items: center;">
-                    <button class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+                    <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
                     <div class="header-title">
                         <h2>Proforma Invoices</h2>
                         <p>Manage and track your proforma invoices</p>
@@ -2327,7 +2327,7 @@
                 <div class="table-controls">
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <span style="font-size: 14px; color: #666;">Show</span>
-                        <select id="proformaLimitSelect" class="per-page-select"
+                        <select aria-label="Rows per page" id="proformaLimitSelect" class="per-page-select"
                             onchange="changeLimit('proforma', this.value)">
                             <option value="10">10</option>
                             <option value="25">25</option>
@@ -2387,7 +2387,7 @@
         <div id="transactions" class="tab-content">
             <header>
                 <div style="display: flex; align-items: center;">
-                    <button class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+                    <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
                     <div class="header-title">
                         <h2>Transactions</h2>
                         <p>View all your financial transactions</p>
@@ -2399,7 +2399,7 @@
                 <div class="table-controls">
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <span style="font-size: 14px; color: #666;">Show</span>
-                        <select id="transactionsLimitSelect" class="per-page-select"
+                        <select aria-label="Rows per page" id="transactionsLimitSelect" class="per-page-select"
                             onchange="changeLimit('transactions', this.value)">
                             <option value="10">10</option>
                             <option value="25">25</option>
@@ -2458,7 +2458,7 @@
         <div id="quick-sale" class="tab-content">
             <header style="margin-bottom: 20px;">
                 <div style="display: flex; align-items: center;">
-                    <button class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+                    <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
                     <div class="header-title">
                         <h2>Quick Sale</h2>
                         <p>Fast POS-style selling for companies</p>
@@ -2582,7 +2582,7 @@
         <div id="tax-management" class="tab-content">
             <header>
                 <div style="display: flex; align-items: center;">
-                    <button class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+                    <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
                     <div class="header-title">
                         <h2>Tax Management & Reporting</h2>
                         <p>Configure tax rates and monitor liabilities for your company operations</p>
@@ -2616,7 +2616,7 @@
                 <div class="content-section" style="margin-bottom: 0;">
                     <div class="section-header">
                         <h3 class="section-title">Active Tax Rules</h3>
-                        <button class="btn-sm" onclick="loadTaxes()"
+                        <button aria-label="Refresh" class="btn-sm" onclick="loadTaxes()"
                             style="background: var(--gray-light); color: var(--text-color); border: 1px solid #ddd;">
                             <i class="fas fa-sync"></i>
                         </button>
@@ -2637,13 +2637,13 @@
                     <div style="flex: 1; min-width: 200px;">
                         <label style="display:block; font-size:12px; margin-bottom:5px; font-weight:600;">Start
                             Date</label>
-                        <input type="date" id="reportStart"
+                        <input aria-label="Start Date" type="date" id="reportStart"
                             style="width:100%; padding:10px; border:1px solid #e2e8f0; border-radius:8px;">
                     </div>
                     <div style="flex: 1; min-width: 200px;">
                         <label style="display:block; font-size:12px; margin-bottom:5px; font-weight:600;">End
                             Date</label>
-                        <input type="date" id="reportEnd"
+                        <input aria-label="End Date" type="date" id="reportEnd"
                             style="width:100%; padding:10px; border:1px solid #e2e8f0; border-radius:8px;">
                     </div>
                     <button onclick="generateCompanyTaxReport()" class="btn btn-primary" style="height: 42px;">
@@ -2678,7 +2678,7 @@
         <div id="company-profile" class="tab-content">
             <header>
                 <div style="display: flex; align-items: center;">
-                    <button class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+                    <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
                     <div class="header-title">
                         <h2>Company Profile</h2>
                         <p>View and manage your company information</p>
@@ -2793,7 +2793,7 @@
                                     style="font-size: 12px; font-weight: 700; color: #566176; text-transform: uppercase; letter-spacing: 0.5px;">Account
                                     Status</label>
                                 <div id="profileStatusDisplay"
-                                    style="padding: 12px 16px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; color: #0d7441; font-weight: 600; font-size: 14px;">
+                                    style="padding: 12px 16px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; color: #166534; font-weight: 600; font-size: 14px;">
                                     <i class="fas fa-check-circle" style="margin-right: 6px;"></i> Active
                                 </div>
                             </div>
@@ -2854,7 +2854,7 @@
         <div id="settings" class="tab-content">
             <header>
                 <div style="display: flex; align-items: center;">
-                    <button class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+                    <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
                     <div class="header-title">
                         <h2>Company Settings</h2>
                         <p>Configure your business profile and portal preferences</p>
@@ -2878,7 +2878,7 @@
                         </div>
                         <div class="form-group">
                             <label>Primary Phone</label>
-                            <input type="tel" id="settingPhone">
+                            <input aria-label="Primary Phone" type="tel" id="settingPhone">
                         </div>
                         <div class="form-group">
                             <label>Default Revenue Target</label>
@@ -2938,7 +2938,7 @@
                     <div style="text-align: left; margin-bottom: 25px;">
                         <label style="display: block; margin-bottom: 8px; font-size: 14px; color: #555;">Payment Method
                             / Terms</label>
-                        <select id="paymentTermsSelect"
+                        <select aria-label="Payment Method / Terms" id="paymentTermsSelect"
                             style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px;">
                             <option value="Cash">Cash</option>
                             <option value="MoMo">Mobile Money (MoMo)</option>
@@ -2989,7 +2989,7 @@
         <div class="modal-content" style="max-width: 500px;">
             <div class="modal-header">
                 <h2>Transaction Details</h2>
-                <button class="close-btn"
+                <button aria-label="Close" class="close-btn"
                     onclick="document.getElementById('transactionModal').classList.remove('active')">&times;</button>
             </div>
             <div class="modal-body" id="transactionModalBody">
@@ -3012,26 +3012,26 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h2 style="color: var(--primary-color);">Create Proforma Invoice</h2>
-                <button class="close-btn" onclick="closeProformaModal()">&times;</button>
+                <button aria-label="Close" class="close-btn" onclick="closeProformaModal()">&times;</button>
             </div>
             <div class="modal-body">
                 <form id="proformaForm">
                     <div class="form-grid">
                         <div class="form-group">
                             <label>Client Name</label>
-                            <input type="text" id="proformaClient" required>
+                            <input aria-label="Client Name" type="text" id="proformaClient" required>
                         </div>
                         <div class="form-group">
                             <label>Email</label>
-                            <input type="email" id="proformaEmail" required>
+                            <input aria-label="Email" type="email" id="proformaEmail" required>
                         </div>
                         <div class="form-group">
                             <label>Phone</label>
-                            <input type="tel" id="proformaPhone">
+                            <input aria-label="Phone" type="tel" id="proformaPhone">
                         </div>
                         <div class="form-group">
                             <label>Due Date</label>
-                            <input type="date" id="proformaDueDate" required>
+                            <input aria-label="Due Date" type="date" id="proformaDueDate" required>
                         </div>
                     </div>
 
@@ -3043,7 +3043,7 @@
                                 <input type="number" placeholder="Quantity" class="form-group">
                                 <input type="number" placeholder="Unit Price" class="form-group">
                                 <input type="number" placeholder="Total" readonly class="form-group">
-                                <button type="button" class="remove-item" onclick="removeItem(this)">×</button>
+                                <button aria-label="Remove item" type="button" class="remove-item" onclick="removeItem(this)">×</button>
                             </div>
                         </div>
                         <button type="button" class="add-item" onclick="addProformaItem()">+ Add Item</button>
@@ -3053,7 +3053,7 @@
                         <div class="pricing-grid">
                             <div class="form-group">
                                 <label>Discount Type</label>
-                                <select id="proformaDiscountType">
+                                <select aria-label="Discount Type" id="proformaDiscountType">
                                     <option value="none">None</option>
                                     <option value="percentage">Percentage</option>
                                     <option value="fixed">Fixed Amount</option>
@@ -3065,7 +3065,7 @@
                             </div>
                             <div class="form-group">
                                 <label>Markup Type</label>
-                                <select id="proformaMarkupType">
+                                <select aria-label="Markup Type" id="proformaMarkupType">
                                     <option value="none">None</option>
                                     <option value="percentage">Percentage</option>
                                     <option value="fixed">Fixed Amount</option>
@@ -3114,7 +3114,7 @@
         <div class="modal-content" style="max-width: 450px;">
             <div class="modal-header">
                 <h2 style="color: #7a0a14;"><i class="fas fa-credit-card"></i> Credit Sale Selection</h2>
-                <button class="close-btn" onclick="closeQuickCreditModal()">&times;</button>
+                <button aria-label="Close" class="close-btn" onclick="closeQuickCreditModal()">&times;</button>
             </div>
             <div class="modal-body">
                 <p style="font-size: 14px; color: #566176; margin-bottom: 15px;">Search and select a client to bill this
@@ -3643,19 +3643,19 @@
             itemRow.innerHTML = `
         <div class="form-group">
             <label>Product Name</label>
-            <input type="text" name="productName" required>
+            <input aria-label="Product name" type="text" name="productName" required>
         </div>
         <div class="form-group">
             <label>Quantity</label>
-            <input type="number" name="quantity" min="0.01" step="0.01" required onchange="calculateProformaTotals()">
+            <input aria-label="Quantity" type="number" name="quantity" min="0.01" step="0.01" required onchange="calculateProformaTotals()">
         </div>
         <div class="form-group">
             <label>Unit Price</label>
-            <input type="number" name="unitPrice" min="0" step="0.01" required onchange="calculateProformaTotals()">
+            <input aria-label="Unit price" type="number" name="unitPrice" min="0" step="0.01" required onchange="calculateProformaTotals()">
         </div>
         <div class="form-group">
             <label>Total</label>
-            <input type="number" name="lineTotal" readonly>
+            <input aria-label="Line total" type="number" name="lineTotal" readonly>
         </div>
         <button type="button" class="remove-item" onclick="removeItem(this)">&times;</button>
     `;
@@ -4369,7 +4369,7 @@
                 </div>
                 <div style="display:flex; align-items:center; justify-content: center; gap:3px;">
                     <button class="qty-btn" onclick="updateQuickQuantity(${index}, -1)">-</button>
-                    <input type="number" value="${item.quantity}" min="1" style="width:35px; text-align:center; padding:2px; border:1px solid #ddd; border-radius:4px; font-size: 12px;" onchange="setQuickQuantity(${index}, this.value)" onclick="this.select()">
+                    <input aria-label="Quantity" type="number" value="${item.quantity}" min="1" style="width:35px; text-align:center; padding:2px; border:1px solid #ddd; border-radius:4px; font-size: 12px;" onchange="setQuickQuantity(${index}, this.value)" onclick="this.select()">
                     <button class="qty-btn" onclick="updateQuickQuantity(${index}, 1)">+</button>
                 </div>
                 <div>
@@ -5113,12 +5113,12 @@
                         statusDisplay.innerHTML = '<i class="fas fa-check-circle" style="margin-right: 6px;"></i> Active';
                         statusDisplay.style.background = '#f0fdf4';
                         statusDisplay.style.borderColor = '#bbf7d0';
-                        statusDisplay.style.color = '#16a34a';
+                        statusDisplay.style.color = '#166534';
                     } else {
                         statusDisplay.innerHTML = '<i class="fas fa-times-circle" style="margin-right: 6px;"></i> ' + (profile.status || 'Inactive');
                         statusDisplay.style.background = '#fef2f2';
                         statusDisplay.style.borderColor = '#fecaca';
-                        statusDisplay.style.color = '#dc2626';
+                        statusDisplay.style.color = '#991b1b';
                     }
                 }
             } catch (error) {
