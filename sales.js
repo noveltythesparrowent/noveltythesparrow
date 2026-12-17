@@ -49,7 +49,7 @@ async function findPromo(db, user, code) {
     return row ? { percent: Math.min(Math.max(num(row.discount_percentage), 0), 100) } : null;
 }
 
-// Typed discounts ("10%", "SAVE5", "2.50") are a manager's privilege
+// Typed discounts ("10%", "SAVE5", "2.50") are open to every till operator; the sale keeps the code and the amount taken off
 function manualDiscount(code) {
     const percent = code.match(/^(\d+(?:\.\d+)?)%$/);
     if (percent) return { percent: Math.min(Number(percent[1]), 100) };
@@ -64,7 +64,6 @@ async function lineDiscount(db, user, code, gross) {
     if (!promo) {
         promo = manualDiscount(key);
         if (!promo) throw new SaleError(`Invalid promo code: ${key}`);
-        if (!MANAGERS.includes(user.role)) throw new SaleError('Only a manager can give a typed discount', 403);
     }
     return Math.min(promo.fixed !== undefined ? promo.fixed : gross * promo.percent / 100, gross);
 }
