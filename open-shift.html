@@ -137,11 +137,8 @@
                 const user = data.user;
                 const userRole = user.role ? user.role.toLowerCase() : '';
                 
-                // Verify user role - only cashier/teller can access this page
-                if (userRole === 'admin' || userRole === 'manager') {
-                    window.location.href = 'dashboard';
-                    return;
-                } else if (userRole !== 'cashier' && userRole !== 'teller') {
+                // Anyone who can sell needs a shift, managers included
+                if (!['cashier', 'teller', 'manager', 'store_manager', 'admin'].includes(userRole)) {
                     // For any other role, redirect to login
                     window.location.href = '/';
                     return;
@@ -155,17 +152,18 @@
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
                 
-                if (shiftCheck.ok) {
-                    const shiftData = await shiftCheck.json();
-                    if (shiftData.active) {
-                        window.location.href = 'pos';
-                        return;
-                    }
+                if (!shiftCheck.ok) throw new Error('shift check ' + shiftCheck.status);
+                if ((await shiftCheck.json()).active) {
+                    window.location.href = 'pos';
+                    return;
                 }
                 document.body.style.visibility = 'visible';
             } catch (error) {
-                console.error('Error checking session:', error);
-                window.location.href = '/';
+                // Not knowing is not the same as having no shift: never offer the form on a failed check
+                console.error('Error checking shift:', error);
+                document.body.innerHTML = '<div class="container"><p>We could not check your shift. Check the connection, then try again.</p><button type="button" class="btn-open" id="retryShift">Try again</button></div>';
+                document.getElementById('retryShift').addEventListener('click', () => location.reload());
+                document.body.style.visibility = 'visible';
             }
         });
 

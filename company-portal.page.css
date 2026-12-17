@@ -707,7 +707,7 @@ tr:hover {
 .btn-proforma:hover {
     background: var(--secondary-color);
     color: white;
-    box-shadow: 0 4px 14px rgba(178, 31, 31, 0.3);
+    box-shadow: 0 4px 14px rgba(20, 22, 27, 0.14);
     transform: translateY(-2px);
 }
 

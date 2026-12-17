@@ -2018,15 +2018,21 @@
                 window.currentUser = user;
                 currentUser = user;
 
-                // Check for active shift
-                const shiftRes = await fetch('/api/shifts/active', {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
+                // Check for active shift. A failed check is retried: it does not mean there is no shift.
+                let shiftRes;
+                for (let attempt = 1; attempt <= 3; attempt++) {
+                    shiftRes = await fetch('/api/shifts/active', {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    if (shiftRes.ok || shiftRes.status === 401) break;
+                    await new Promise(done => setTimeout(done, attempt * 1000));
+                }
 
-                if (!shiftRes.ok) {
-                    window.location.href = '/open-shift';
+                if (shiftRes.status === 401) {
+                    window.location.href = '/login';
                     return false;
                 }
+                if (!shiftRes.ok) throw new TypeError('shift check unavailable'); // fall back to the till already open on this device
 
                 const shiftData = await shiftRes.json();
                 if (!shiftData.active) {
@@ -2047,7 +2053,9 @@
                     notify('No connection. Sales are saved on this till and upload later.', 'warning', 5000);
                     return true;
                 }
-                window.location.href = '/';
+                if (!navigator.onLine) { window.location.href = '/'; return false; }
+                notify('Could not check your shift. Trying again…', 'warning', 5000);
+                setTimeout(() => location.reload(), 5000);
                 return false;
             }
         }

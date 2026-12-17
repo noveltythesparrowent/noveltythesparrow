@@ -27,12 +27,12 @@ app.post('/api/shifts/open', authenticateToken, async (req, res) => {
     const { startCash, notes } = req.body;
 
     try {
-        await pool.query(
-            "INSERT INTO shifts (user_id, start_cash, notes) VALUES ($1, $2, $3)",
+        const opened = await pool.query(
+            "INSERT INTO shifts (user_id, start_cash, notes) SELECT $1::int, $2::numeric, $3::text WHERE NOT EXISTS (SELECT 1 FROM shifts WHERE user_id = $1::int AND end_time IS NULL) RETURNING id",
             [req.user.id, startCash || 0, notes]
         );
-        await logActivity(req, 'OPEN_SHIFT', { startCash });
-        res.json({ success: true });
+        if (opened.rowCount) await logActivity(req, 'OPEN_SHIFT', { startCash });
+        res.json({ success: true, alreadyOpen: !opened.rowCount });
     } catch (err) {
         console.error('Shift open error:', err);
         res.status(500).json({ message: 'Server error' });
