@@ -329,10 +329,10 @@
                         <button class="btn btn-momo" onclick="processQuickPayment('momo')">MoMo <kbd>F2</kbd></button>
                         <button class="btn btn-card" onclick="processQuickPayment('card')">Card <kbd>F3</kbd></button>
                         <button class="btn btn-credit" onclick="processQuickPayment('credit')">Credit <kbd>F4</kbd></button>
-                        <button class="btn btn-quiet" onclick="openSplit()">Split payment</button>
                         <button class="btn btn-park btn-quiet" onclick="parkOrder()">Park sale <kbd>F5</kbd></button>
+                        <button class="btn btn-quiet" onclick="openSplit()">Split payment <kbd>F6</kbd></button>
                         <button id="returnBtn" class="btn" style="display:none;" onclick="processReturn()">Confirm Refund</button>
-                        <button class="btn btn-quiet btn-return" onclick="openReceiptSearch()">Return items</button>
+                        <button class="btn btn-quiet btn-return" onclick="openReceiptSearch()">Return items <kbd>F7</kbd></button>
                     </div>
                 </div>
             </section>
@@ -2513,7 +2513,7 @@
                 console.error('Error during initial product load:', err);
             });
 
-            // Setup Keyboard Hotkeys (F1 - F5)
+            // Setup Keyboard Hotkeys (F1 - F7)
             window.addEventListener('keydown', function (e) {
                 // Ignore hotkeys if any modal is active to prevent accidental triggers
                 if (document.querySelector('.token-modal.active')) return;
@@ -2538,6 +2538,14 @@
                     case 'F5':
                         e.preventDefault();
                         parkOrder();
+                        break;
+                    case 'F6':
+                        e.preventDefault();
+                        openSplit();
+                        break;
+                    case 'F7':
+                        e.preventDefault();
+                        openReceiptSearch();
                         break;
                 }
             });

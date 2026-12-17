@@ -88,9 +88,10 @@ header :focus-visible { outline-color: #fff; }
 .actions .btn { grid-column: span 2; min-height: 44px; border-radius: var(--r); border: 1px solid var(--line-strong); background: var(--surface); font-weight: 800; font-size: 14px; text-align: center; }
 .actions .btn kbd { margin-left: 4px; font: 600 10px var(--font); color: var(--ink-3); }
 .actions .btn-cash kbd { color: #fff; }
-.actions .btn-cash { grid-column: 1 / -1; min-height: 54px; font-size: 18px; background: var(--ok); border-color: var(--ok); color: #fff; }
+.actions :is(.btn-cash, .btn-momo, .btn-card, .btn-credit) { grid-column: span 3; }
+.actions .btn-cash { background: var(--ok); border-color: var(--ok); color: #fff; }
 .actions .btn-cash:hover { background: var(--ok-dark); }
-.actions .btn-quiet { grid-column: span 3; min-height: 40px; color: var(--ink-2); font-weight: 700; }
+.actions .btn-quiet { grid-column: span 2; padding-inline: 4px; min-height: 40px; color: var(--ink-2); font-weight: 700; }
 .actions #returnBtn { grid-column: 1 / -1; min-height: 60px; background: var(--warn); border-color: var(--warn); color: #fff; font-size: 17px; }
 
 /* dialogs */
@@ -146,10 +147,12 @@ header :focus-visible { outline-color: #fff; }
   .container { padding-bottom: 84px; }
   .actions .btn-cash { position: fixed; left: 10px; right: 10px; bottom: 10px; z-index: 40; box-shadow: var(--shadow-lg); }
   .actions .btn-cash[data-total]::after { content: ' · ' attr(data-total); }
+  .actions .btn-momo { grid-column: 1 / -1; } /* Cash is pinned to the bottom, so MoMo takes the row */
 }
 
 /* a return has nothing to park or discount */
 .cart-section:has(#selectAllReturns) :is(.btn-park, .promo-row) { display: none; }
+.cart-section:has(#selectAllReturns) .actions .btn-return { grid-column: span 4; }
 
 .promo-row { margin-bottom: auto; padding-bottom: 12px; }
 .suggestion-meta { display: flex; gap: 10px; font-size: 12px; color: var(--ink-3); }
