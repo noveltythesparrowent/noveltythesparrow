@@ -554,3 +554,20 @@ table .status-processing {
     color: #075985 !important;
     border: 1px solid transparent !important;
 }
+
+/* The profile name and sign-out box stays on screen: it sticks to the bottom of the sidebar however
+   tall the menu is or short the window is, and the menu scrolls instead of pushing it out of view */
+.sidebar .user-profile,
+.sidebar > div:last-child {
+    position: sticky !important;
+    bottom: 0 !important;
+    margin-top: auto !important;
+    z-index: 3 !important;
+}
+.sidebar .nav-links { flex: 1 1 auto !important; min-height: 0 !important; overflow-y: auto !important; }
+@media (max-height: 720px) {
+    .sidebar .brand { padding: 10px 12px 8px !important; gap: 4px !important; }
+    .sidebar .brand img { max-height: 34px !important; width: auto !important; }
+    .sidebar .nav-item { padding-top: 6px !important; padding-bottom: 6px !important; }
+    .sidebar .user-profile, .sidebar > div:last-child { margin: 6px 8px 8px !important; padding: 6px 8px !important; }
+}
