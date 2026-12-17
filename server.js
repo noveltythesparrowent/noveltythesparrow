@@ -268,9 +268,11 @@ async function initDb() {
             );
         `);
 
-        // Databases built from migrations/003 lack these two columns
+        // Databases built from migrations/003 lack these columns
         await pool.query('ALTER TABLE company_users ADD COLUMN IF NOT EXISTS company_id INTEGER REFERENCES companies(id)');
         await pool.query("ALTER TABLE company_users ADD COLUMN IF NOT EXISTS role VARCHAR(50) DEFAULT 'business_client'");
+        await pool.query('ALTER TABLE company_users ADD COLUMN IF NOT EXISTS reset_token VARCHAR(255)');
+        await pool.query('ALTER TABLE company_users ADD COLUMN IF NOT EXISTS reset_token_expiry TIMESTAMPTZ');
 
         await pool.query(`
             CREATE TABLE IF NOT EXISTS proforma_invoices (
@@ -1108,7 +1110,7 @@ const sessionConfig = {
     resave: false,
     saveUninitialized: false,
     cookie: {
-        secure: process.env.NODE_ENV === 'production',
+        secure: process.env.CSRF_COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production',
         httpOnly: true,
         sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
         maxAge: 24 * 60 * 60 * 1000, // 24 hours
@@ -1240,12 +1242,13 @@ app.use((req, res, next) => {
 // Server-side Route Guard Middleware for HTML page endpoints (Defense-in-depth)
 const PAGE_ROLES = {
     CEO_ONLY: ['ceo', 'admin'],
+    LEADERSHIP: ['ceo', 'admin', 'manager', 'store_manager', 'company', 'business_client'],
     MANAGERS: ['admin', 'manager', 'store_manager'],
     STAFF_ALL: ['admin', 'manager', 'store_manager', 'cashier', 'teller'],
     COMPANY: ['company', 'business_client'],
     MANAGERS_AND_CEO: ['ceo', 'admin', 'manager', 'store_manager'],
     WAREHOUSE: ['admin', 'ceo', 'manager', 'store_manager', 'warehouse'],
-    ALL_USERS: ['ceo', 'admin', 'manager', 'store_manager', 'cashier', 'teller', 'company', 'business_client']
+    ALL_USERS: ['warehouse', 'ceo', 'admin', 'manager', 'store_manager', 'cashier', 'teller', 'company', 'business_client']
 };
 
 const guardPageRoute = (allowedRoles, htmlFile) => (req, res) => {
@@ -1283,11 +1286,11 @@ app.get('/terms', (req, res) => {
     res.sendFile(path.join(__dirname, 'terms.html'));
 });
 
-// CEO & Admin Portal
+// CEO & Admin Portal + Shared Leadership Config
 app.get('/ceo-portal', guardPageRoute(PAGE_ROLES.CEO_ONLY, 'ceo-portal.html'));
-app.get('/tax-management', guardPageRoute(PAGE_ROLES.CEO_ONLY, 'tax-management.html'));
-app.get('/settings', guardPageRoute(PAGE_ROLES.CEO_ONLY, 'settings.html'));
-app.get('/locations', guardPageRoute(PAGE_ROLES.CEO_ONLY, 'locations.html'));
+app.get('/tax-management', guardPageRoute(PAGE_ROLES.LEADERSHIP, 'tax-management.html'));
+app.get('/settings', guardPageRoute(PAGE_ROLES.LEADERSHIP, 'settings.html'));
+app.get('/locations', guardPageRoute(PAGE_ROLES.LEADERSHIP, 'locations.html'));
 
 // Management & Executive Portals
 app.get('/dashboard', guardPageRoute(PAGE_ROLES.MANAGERS, 'dashboard.html'));
@@ -1324,62 +1327,98 @@ app.get('/company-portal', guardPageRoute(PAGE_ROLES.COMPANY, 'company-portal.ht
 // Profile & Account
 app.get('/profile', guardPageRoute(PAGE_ROLES.ALL_USERS, 'profile.html'));
 
-// Forgot Password Endpoint
-app.post('/forgot-password', async (req, res) => {
-    const { email } = req.body;
+// Rate limit password reset requests & confirmations
+const passwordResetLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    message: { message: 'Too many password reset attempts. Please try again in 15 minutes.' }
+});
+
+// Forgot Password Endpoint (supports both staff users and B2B company_users)
+app.post('/forgot-password', passwordResetLimiter, async (req, res) => {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+    if (!email || !email.includes('@')) {
+        return res.status(400).json({ message: 'Please enter a valid email address.' });
+    }
     try {
-        const userResult = await pool.query('SELECT id, email, name FROM users WHERE LOWER(email) = LOWER($1)', [email]);
-        if (userResult.rows.length === 0) {
-            // To prevent email enumeration, we send a success response even if the user is not found.
+        let account = null;
+        let targetTable = 'users';
+
+        const userResult = await pool.query(
+            'SELECT id, email, name FROM users WHERE LOWER(email) = LOWER($1) AND deleted_at IS NULL',
+            [email]
+        );
+        if (userResult.rows.length > 0) {
+            account = userResult.rows[0];
+        } else {
+            const compResult = await pool.query(
+                'SELECT id, email, COALESCE(contact_person, company_name, email) AS name FROM company_users WHERE LOWER(email) = LOWER($1)',
+                [email]
+            );
+            if (compResult.rows.length > 0) {
+                account = compResult.rows[0];
+                targetTable = 'company_users';
+            }
+        }
+
+        if (!account) {
+            // Prevent email enumeration
             console.log(`Password reset attempt for non-existent user: ${email}`);
             return res.json({
                 success: true,
                 message: 'If an account with this email exists, a password reset link has been sent.'
             });
         }
-        const user = userResult.rows[0];
 
         // Generate unique reset token
         const resetToken = crypto.randomBytes(32).toString('hex');
         const hashedToken = crypto.createHash('sha256').update(resetToken).digest('hex');
 
-        const baseUrl = process.env.BASE_URL || `http://localhost:${port}`;
+        const baseUrl = (process.env.BASE_URL || `http://localhost:${port}`).replace(/\/+$/, '');
         const resetLink = `${baseUrl}/reset-password?token=${resetToken}`;
 
-        // Store the hashed token and expiry in the database
+        // Store the hashed token and expiry in the matching account table
         const expiry = new Date(Date.now() + 3600000); // Token expires in 1 hour
         await pool.query(
-            'UPDATE users SET reset_token = $1, reset_token_expiry = $2 WHERE id = $3',
-            [hashedToken, expiry, user.id]
+            `UPDATE ${targetTable} SET reset_token = $1, reset_token_expiry = $2 WHERE id = $3`,
+            [hashedToken, expiry, account.id]
         );
 
         // Nodemailer setup
         const transporter = nodemailer.createTransport({
             host: process.env.SMTP_HOST,
-            port: process.env.SMTP_PORT,
-            secure: process.env.SMTP_SECURE === 'true', // true for 465, false for other ports
+            port: Number(process.env.SMTP_PORT) || 587,
+            secure: process.env.SMTP_SECURE === 'true',
             auth: {
                 user: process.env.SMTP_USER,
                 pass: process.env.SMTP_PASS
             }
         });
 
-        // Email content
+        const safeName = String(account.name || 'there').replace(/[<>]/g, '');
         const mailOptions = {
-            from: `"Footprint Retail Store" <${process.env.ADMIN_EMAIL}>`,
-            to: user.email,
-            subject: 'Your Password Reset Request',
+            from: `"Novelty The Sparrow" <${process.env.ADMIN_EMAIL || process.env.SMTP_USER}>`,
+            to: account.email,
+            subject: 'Reset Your Novelty The Sparrow Password',
             html: `
-                <p>Hello ${user.name},</p>
-                <p>You requested a password reset for your Footprint Retail Store account.</p>
-                <p>Please click the following link to reset your password. This link is valid for 1 hour:</p>
-                <a href="${resetLink}" style="background-color: #1a2a6c; color: white; padding: 10px 15px; text-decoration: none; border-radius: 5px;">Reset Password</a>
-                <p>If you did not request a password reset, please ignore this email.</p>
-                <p>Thank you,<br>The Footprint Team</p>
+                <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; color: #14161b; max-width: 540px; margin: 0 auto; line-height: 1.6;">
+                    <div style="background: #7a0a14; color: #ffffff; padding: 22px 26px; border-radius: 10px 10px 0 0;">
+                        <h2 style="margin: 0; font-size: 20px; font-weight: 700;">Novelty The Sparrow</h2>
+                    </div>
+                    <div style="background: #ffffff; border: 1px solid #e5e7eb; border-top: none; padding: 26px; border-radius: 0 0 10px 10px;">
+                        <p style="margin-top: 0;">Hello ${safeName},</p>
+                        <p>You requested a password reset for your <strong>Novelty The Sparrow</strong> account.</p>
+                        <p>Click the button below to set a new password. This link expires in 1 hour:</p>
+                        <p style="margin: 24px 0;">
+                            <a href="${resetLink}" style="background-color: #7a0a14; color: #ffffff; padding: 12px 22px; text-decoration: none; border-radius: 8px; font-weight: 600; display: inline-block;">Reset Password</a>
+                        </p>
+                        <p style="font-size: 13px; color: #6b7280;">If you did not request a password reset, you can safely ignore this email.</p>
+                        <p style="margin-bottom: 0; font-size: 13px; color: #6b7280;">&mdash; Novelty The Sparrow</p>
+                    </div>
+                </div>
             `
         };
 
-        // Send email
         await transporter.sendMail(mailOptions);
 
         res.json({
@@ -1389,7 +1428,6 @@ app.post('/forgot-password', async (req, res) => {
 
     } catch (error) {
         console.error('Forgot password error:', error);
-        // Generic error to prevent leaking information
         res.status(500).json({ message: 'An error occurred while processing your request' });
     }
 });
@@ -4587,16 +4625,108 @@ app.get('/api/sales-summary', authenticateToken, async (req, res) => {
     }
 });
 
-// Mock Mobile Money Payment Endpoints (auth required)
-app.post('/pay/momo', authenticateToken, (req, res) => {
+// Mobile Money Payment Endpoints (MTN MoMo Collections API with in-person fallback)
+const momoPendingRefs = new Map();
+
+async function getMtnMomoToken() {
+    const env = (process.env.MTN_MOMO_ENV || 'sandbox').toLowerCase();
+    const subKey = process.env.MTN_MOMO_SUBSCRIPTION_KEY;
+    const userId = process.env.MTN_MOMO_USER_ID;
+    const apiKey = process.env.MTN_MOMO_API_KEY;
+    if (!subKey || !userId || !apiKey) return null;
+
+    const baseUrl = env === 'production'
+        ? 'https://proxy.momoapi.mtn.com'
+        : 'https://sandbox.momodeveloper.mtn.com';
+    const basic = Buffer.from(`${userId}:${apiKey}`).toString('base64');
+    const tokenRes = await axios.post(`${baseUrl}/collection/token/`, null, {
+        headers: {
+            'Authorization': `Basic ${basic}`,
+            'Ocp-Apim-Subscription-Key': subKey
+        },
+        timeout: 6000
+    });
+    return { token: tokenRes.data?.access_token, baseUrl, env, subKey };
+}
+
+app.post('/pay/momo', authenticateToken, async (req, res) => {
+    const amount = Number(req.body?.amount);
+    const rawPhone = String(req.body?.phone || '').replace(/\D/g, '');
+    if (!(amount > 0)) {
+        return res.status(400).json({ success: false, message: 'Invalid payment amount' });
+    }
+
+    const env = (process.env.MTN_MOMO_ENV || 'sandbox').toLowerCase();
+    const useLiveMtn = env === 'production' || /^4673312345\d$/.test(rawPhone);
+
+    if (useLiveMtn && rawPhone) {
+        try {
+            const auth = await getMtnMomoToken();
+            if (auth && auth.token) {
+                const refId = uuidv4();
+                const msisdn = rawPhone.startsWith('0') && env === 'production' ? `233${rawPhone.slice(1)}` : rawPhone;
+                await axios.post(`${auth.baseUrl}/collection/v1_0/requesttopay`, {
+                    amount: amount.toFixed(2),
+                    currency: auth.env === 'production' ? 'GHS' : 'EUR',
+                    externalId: `POS-${Date.now()}`,
+                    payer: { partyIdType: 'MSISDN', partyId: msisdn },
+                    payerMessage: 'Novelty The Sparrow POS Payment',
+                    payeeNote: 'POS Checkout'
+                }, {
+                    headers: {
+                        'Authorization': `Bearer ${auth.token}`,
+                        'X-Reference-Id': refId,
+                        'X-Target-Environment': auth.env,
+                        'Ocp-Apim-Subscription-Key': auth.subKey,
+                        'Content-Type': 'application/json'
+                    },
+                    timeout: 8000
+                });
+                momoPendingRefs.set(refId, { live: true, createdAt: Date.now() });
+                return res.json({ success: true, transactionId: refId, message: 'MoMo prompt sent' });
+            }
+        } catch (err) {
+            console.error('MTN MoMo API error:', err.response?.data || err.message);
+            if (env === 'production') {
+                return res.status(502).json({ success: false, message: 'Could not reach Mobile Money gateway' });
+            }
+        }
+    }
+
+    const localId = 'MOMO-' + Date.now();
+    momoPendingRefs.set(localId, { live: false, createdAt: Date.now() });
     res.json({
         success: true,
-        transactionId: 'MOMO-' + Date.now(),
+        transactionId: localId,
         message: 'Payment initiated'
     });
 });
 
-app.get('/pay/momo/status/:id', authenticateToken, (req, res) => {
+app.get('/pay/momo/status/:id', authenticateToken, async (req, res) => {
+    const refId = req.params.id;
+    const entry = momoPendingRefs.get(refId);
+    if (entry?.live) {
+        try {
+            const auth = await getMtnMomoToken();
+            if (auth && auth.token) {
+                const statusRes = await axios.get(`${auth.baseUrl}/collection/v1_0/requesttopay/${encodeURIComponent(refId)}`, {
+                    headers: {
+                        'Authorization': `Bearer ${auth.token}`,
+                        'X-Target-Environment': auth.env,
+                        'Ocp-Apim-Subscription-Key': auth.subKey
+                    },
+                    timeout: 6000
+                });
+                const status = String(statusRes.data?.status || 'PENDING').toUpperCase();
+                if (status === 'SUCCESSFUL' || status === 'FAILED') momoPendingRefs.delete(refId);
+                return res.json({ status });
+            }
+        } catch (err) {
+            console.error('MTN MoMo status check error:', err.response?.data || err.message);
+            return res.json({ status: 'PENDING' });
+        }
+    }
+    momoPendingRefs.delete(refId);
     res.json({ status: 'SUCCESSFUL' });
 });
 
@@ -6788,40 +6918,45 @@ app.post('/api/customers/:id/email-statement', authenticateToken, async (req, re
         }
 
         // Prepare email with PDF attachment
+        const settingsInfo = (await pool.query('SELECT store_name, phone FROM system_settings ORDER BY branch_id ASC LIMIT 1').catch(() => ({ rows: [] }))).rows[0] || {};
+        const brandName = settingsInfo.store_name || 'Novelty The Sparrow';
+        const brandPhone = settingsInfo.phone || '';
+        const brandEmail = process.env.ADMIN_EMAIL || process.env.SMTP_USER || '';
+
         const transporter = nodemailer.createTransport({
             host: process.env.SMTP_HOST,
-            port: process.env.SMTP_PORT,
+            port: Number(process.env.SMTP_PORT) || 587,
             secure: process.env.SMTP_SECURE === 'true',
             auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
         });
 
 
         const emailHtml = `
-            <div style="font-family: 'Arial', sans-serif; line-height: 1.6; color: #333; max-width: 600px;">
-                <div style="background: linear-gradient(135deg, #1a2a6c, #b21f1f); padding: 30px; border-radius: 8px 8px 0 0; color: white; text-align: center;">
-                    <h1 style="margin: 0; font-size: 28px;">FOOTPRINT RETAIL SYSTEMS</h1>
-                    <p style="margin: 10px 0 0 0; font-size: 14px; opacity: 0.9;">Account Statement</p>
+            <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; line-height: 1.6; color: #14161b; max-width: 600px;">
+                <div style="background: linear-gradient(135deg, #7a0a14, #5e0003); padding: 28px; border-radius: 10px 10px 0 0; color: white; text-align: center;">
+                    <h1 style="margin: 0; font-size: 24px; letter-spacing: 0.5px;">${brandName.toUpperCase()}</h1>
+                    <p style="margin: 8px 0 0 0; font-size: 14px; opacity: 0.9;">Account Statement</p>
                 </div>
                 
-                <div style="background: #f9f9f9; padding: 30px; border-radius: 0 0 8px 8px; border: 1px solid #e0e0e0;">
+                <div style="background: #f9fafb; padding: 30px; border-radius: 0 0 10px 10px; border: 1px solid #e5e7eb; border-top: none;">
                     <p style="font-size: 14px; margin-bottom: 20px;">Dear <strong>${customer.name}</strong>,</p>
                     
                     <p style="font-size: 14px; margin-bottom: 20px;">
-                        Please find attached your account statement for <strong style="color: #1a2a6c;">${monthName} ${year}</strong>.
+                        Please find attached your account statement for <strong style="color: #7a0a14;">${monthName} ${year}</strong>.
                     </p>
                     
-                    <div style="background: white; padding: 20px; border-left: 4px solid #b21f1f; margin: 20px 0; border-radius: 4px;">
+                    <div style="background: white; padding: 20px; border-left: 4px solid #7a0a14; margin: 20px 0; border-radius: 6px;">
                         <div style="display: flex; justify-content: space-between; margin-bottom: 15px;">
                             <span style="font-size: 13px; color: #666;">Credit Limit:</span>
                             <span style="font-size: 14px; font-weight: bold;">GHS ${parseFloat(customer.credit_limit).toFixed(2)}</span>
                         </div>
-                            <div style="display: flex; justify-content: space-between; margin-bottom: 15px;">
-                            <span style="font-size: 13px; color: #666;">Amount Used:</span>
-                            <span style="font-size: 14px; font-weight: bold; color: #c62828;">GHS ${amountUsed.toFixed(2)}</span>
-                        </div>
                         <div style="display: flex; justify-content: space-between; margin-bottom: 15px;">
+                            <span style="font-size: 13px; color: #666;">Amount Used:</span>
+                            <span style="font-size: 14px; font-weight: bold; color: #7a0a14;">GHS ${amountUsed.toFixed(2)}</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between;">
                             <span style="font-size: 13px; color: #666;">Available Credit:</span>
-                            <span style="font-size: 14px; font-weight: bold; color: #27ae60;">GHS ${(parseFloat(customer.credit_limit) - amountUsed).toFixed(2)}</span>
+                            <span style="font-size: 14px; font-weight: bold; color: #0d7441;">GHS ${(parseFloat(customer.credit_limit) - amountUsed).toFixed(2)}</span>
                         </div>
                     </div>
                     
@@ -6831,20 +6966,20 @@ app.post('/api/customers/:id/email-statement', authenticateToken, async (req, re
                     
                     <p style="font-size: 13px; color: #666; margin: 15px 0;">
                         <strong>Contact Us:</strong><br>
-                        Phone: +233 (0) XXX XXX XXX<br>
-                        Email: accounts@footprint.com
+                        ${brandPhone ? `Phone: ${brandPhone}<br>` : ''}
+                        ${brandEmail ? `Email: ${brandEmail}` : ''}
                     </p>
                     
                     <p style="font-size: 12px; color: #999; margin-top: 30px; border-top: 1px solid #eee; padding-top: 20px;">
                         This is an automated message. Please do not reply to this email.<br>
-                        © 2026 Footprint Retail Systems. All rights reserved.
+                        &copy; 2026 ${brandName}. All rights reserved.
                     </p>
                 </div>
             </div>
         `;
 
         const mailOptions = {
-            from: `"Footprint Accounts" <${process.env.ADMIN_EMAIL}>`,
+            from: `"${brandName} Accounts" <${brandEmail}>`,
             to: customer.email,
             subject: `Account Statement - ${monthName} ${year}`,
             html: emailHtml,
@@ -6899,38 +7034,56 @@ app.post('/api/customers/:id/email-statement', authenticateToken, async (req, re
     }
 });
 
-// Reset Password Route (after email confirmation)
-app.post('/api/reset-password', async (req, res) => {
-    const { token, newPassword } = req.body;
+// Reset Password Route (after email confirmation - supports staff users and B2B company_users)
+app.post('/api/reset-password', passwordResetLimiter, async (req, res) => {
+    const token = typeof req.body?.token === 'string' ? req.body.token.trim()
+        : (typeof req.query?.token === 'string' ? req.query.token.trim() : '');
+    const rawPassword = req.body?.newPassword ?? req.body?.password;
+
+    if (!token) {
+        return res.status(400).json({ message: 'Invalid or missing reset link. Please request a new one.' });
+    }
+    if (!validPassword(rawPassword)) {
+        return res.status(400).json({ message: `Password must be at least ${MIN_PASSWORD} characters long.` });
+    }
 
     try {
         // Hash the token from the user to compare with the stored hashed token
         const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
 
-        // 1. Validate token and expiry
-        const userRes = await pool.query(
-            'SELECT id FROM users WHERE reset_token = $1 AND reset_token_expiry > NOW()',
+        // 1. Validate token and expiry in users, falling back to company_users
+        let targetTable = 'users';
+        let accountRes = await pool.query(
+            'SELECT id FROM users WHERE reset_token = $1 AND reset_token_expiry > NOW() AND deleted_at IS NULL',
             [hashedToken]
         );
 
-        if (userRes.rows.length === 0) {
+        if (accountRes.rows.length === 0) {
+            accountRes = await pool.query(
+                'SELECT id FROM company_users WHERE reset_token = $1 AND reset_token_expiry > NOW()',
+                [hashedToken]
+            );
+            targetTable = 'company_users';
+        }
+
+        if (accountRes.rows.length === 0) {
             return res.status(400).json({ message: 'Invalid or expired reset link. Please try again.' });
         }
 
-        const userId = userRes.rows[0].id;
+        const userId = accountRes.rows[0].id;
 
         // 2. Hash new password
         const salt = await bcrypt.genSalt(10);
-        const hashedPassword = await bcrypt.hash(newPassword, salt);
+        const hashedPassword = await bcrypt.hash(rawPassword, salt);
 
         // 3. Update password and clear reset token fields
         await pool.query(
-            'UPDATE users SET password = $1, reset_token = NULL, reset_token_expiry = NULL WHERE id = $2',
+            `UPDATE ${targetTable} SET password = $1, reset_token = NULL, reset_token_expiry = NULL WHERE id = $2`,
             [hashedPassword, userId]
         );
 
         // Log activity
-        await logActivity({ user: { id: userId } }, 'PASSWORD_RESET_CONFIRMED', { userId });
+        await logActivity({ user: { id: targetTable === 'users' ? userId : null } }, 'PASSWORD_RESET_CONFIRMED', { userId, accountType: targetTable });
 
         res.json({ success: true, message: 'Password has been reset successfully.' });
 

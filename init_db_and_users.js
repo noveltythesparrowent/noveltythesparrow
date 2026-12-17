@@ -50,23 +50,23 @@ const run = async () => {
             {
                 name: 'Ceo profile',
                 email: 'ceo@faithway.com',
-                password: 'Faith2026',
+                password: process.env.DEFAULT_CEO_PASS || 'Faith2026',
                 role: 'ceo',
                 location: process.env.MAIN_BRANCH_LOCATION || 'Amasaman'
             },
             {
                 name: 'Manager',
                 email: 'Manager@faithway.com',
-                password: 'Manager2026',
+                password: process.env.DEFAULT_MANAGER_PASS || 'Manager2026',
                 role: 'manager',
                 location: process.env.MAIN_BRANCH_LOCATION || 'Amasaman'
             },
             {
                 name: 'Cashier',
                 email: 'Cashier@faithway.com',
-                password: 'Cashier2026',
+                password: process.env.DEFAULT_CASHIER_PASS || 'Cashier2026',
                 role: 'cashier',
-                location: 'Accra Branch'
+                location: process.env.MAIN_BRANCH_LOCATION || 'Amasaman'
             }
         ];
 

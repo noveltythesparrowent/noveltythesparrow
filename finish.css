@@ -1,0 +1,32 @@
+/* One finish for the older pages: same page edge, headings, cards, tables and controls as the new ones. */
+html, body { background: #f3f4f6 !important; overscroll-behavior: none; }
+body:has(> .sidebar) { margin: 0; }
+.main-content { max-width: none !important; min-width: 0; background: #f3f4f6 !important; padding: 28px 32px !important; box-sizing: border-box; }
+.main-content #settingsForm { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 18px; align-items: start; }
+.main-content #settingsForm > * { margin: 0 !important; min-width: 0; }
+.main-content #settingsForm > :not(.settings-card) { grid-column: 1 / -1; }
+.main-content .settings-card { background: #fff; border: 1px solid #e4e6eb !important; border-radius: 16px !important; box-shadow: none !important; }
+body > footer, .main-content ~ footer { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+
+.main-content :is(h1, .page-header h2, .header-title h2, .header h2) { font-size: 30px !important; font-weight: 800 !important; letter-spacing: -.035em; color: #15171c !important; }
+.main-content :is(.page-header p, .header-title p) { color: #5d6270 !important; font-size: 14px; }
+.main-content :is(.card, .recent-section, .table-card, .chart-card, .form-card, .stat-card, .stats-card, .menu-card, .table-container, .settings-section) { background: #fff; border: 1px solid #e4e6eb !important; border-radius: 16px !important; box-shadow: none !important; }
+.main-content :is(table thead th) { background: #f7f8fa !important; color: #5d6270 !important; font-size: 12.5px !important; text-transform: none !important; letter-spacing: 0 !important; }
+.main-content table tbody tr:hover { background: #fbf5f5; }
+.main-content :is(input:not([type=checkbox], [type=radio]), select) { min-height: 42px; border-radius: 10px !important; box-sizing: border-box; }
+.main-content :is(.btn, .btn-primary, .btn-control, button[type=submit]) { border-radius: 10px !important; font-weight: 700; min-height: 40px; }
+
+/* Menu pages: larger, evenly spaced choices */
+.main-content :is(.inventory-menu-grid, .menu-grid) { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)) !important; gap: 14px !important; max-width: none !important; }
+.main-content .menu-card { display: flex; flex-direction: row; align-items: center; gap: 16px; text-align: left; padding: 20px !important; min-height: 104px; cursor: pointer; transition: border-color .15s, transform .15s; }
+.main-content .menu-card:hover { border-color: #7a0a14 !important; transform: translateY(-2px); }
+.main-content .menu-card > i { flex: none; display: grid; place-items: center; width: 48px; height: 48px; margin: 0 !important; border-radius: 12px; background: #f8ecee; color: #7a0a14; font-size: 19px !important; }
+.hub-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin: 0 0 18px; }
+.hub-kpis > div { background: #fff; border: 1px solid #e4e6eb; border-radius: 16px; padding: 16px 20px; }
+.hub-kpis > p { grid-column: 1 / -1; }
+.hub-kpis span { display: block; font-size: 13px; font-weight: 600; color: #5d6270; }
+.hub-kpis strong { display: block; margin-top: 6px; font-size: 24px; font-weight: 800; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.hub-kpis > div:first-child { background: #7a0a14; border-color: #7a0a14; color: #fff; } .hub-kpis > div:first-child span { color: #f3d7da; }
+
+@media (max-width: 768px) { .main-content #settingsForm { grid-template-columns: 1fr; } .main-content { padding: 64px 16px 24px !important; } .main-content :is(h1, .page-header h2, .header-title h2, .header h2) { font-size: 24px !important; } }
+@media (prefers-reduced-motion: reduce) { .main-content .menu-card { transition: none; } }
