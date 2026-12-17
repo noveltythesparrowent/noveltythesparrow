@@ -127,14 +127,17 @@
 
         <section id="tab-send" hidden>
             <form class="panel" id="sendForm">
-                <h2>Delivery to the shop</h2>
+                <h2>Delivery to a shop</h2>
+                <div class="bar">
+                    <div style="flex:1;min-width:220px"><label for="sShop">Send to</label><select id="sShop"></select></div>
+                </div>
                 <div class="bar">
                     <div style="flex:2;min-width:220px"><label for="sItem">Item (type or scan)</label><input id="sItem" list="itemList" autocomplete="off"></div>
                     <div style="width:110px"><label for="sQty">Quantity</label><input id="sQty" type="number" min="1" step="1"></div>
                     <button type="button" class="btn" id="sAdd">Add item</button>
                 </div>
                 <p class="sub" id="sStock" aria-live="polite"></p>
-                <div class="scroll"><table><thead><tr><th>Item</th><th class="num">Quantity</th><th class="num">In warehouse now</th><th class="num">After sending</th><th class="num">In shop now</th><th></th></tr></thead><tbody id="sendRows"></tbody></table></div>
+                <div class="scroll"><table><thead><tr><th>Item</th><th class="num">Quantity</th><th class="num">In warehouse now</th><th class="num">After sending</th><th class="num">In that shop now</th><th></th></tr></thead><tbody id="sendRows"></tbody></table></div>
                 <div class="bar" style="margin-top:14px">
                     <div style="flex:1;min-width:220px"><label for="notes">Note for the shop (optional)</label><input id="notes"></div>
                     <button type="submit" class="btn main">Send delivery</button>

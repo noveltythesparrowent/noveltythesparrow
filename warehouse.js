@@ -32,6 +32,12 @@ async function shopName(db) {
     return row ? row.name : process.env.MAIN_BRANCH_LOCATION || 'Amasaman';
 }
 
+/** Every shop a delivery can go to, the main one first. */
+async function shopNames(db) {
+    const rows = (await db.query('SELECT name FROM branches WHERE deleted_at IS NULL ORDER BY is_main DESC NULLS LAST, id')).rows;
+    return rows.length ? rows.map(r => r.name) : [await shopName(db)];
+}
+
 /** Locks the row until the transaction ends, so two people cannot move the same units. */
 async function lockProduct(db, user, id) {
     const row = (await db.query(
@@ -57,9 +63,10 @@ async function move(db, user, product, place, change, action, reference, referen
 }
 
 async function overview(db, user) {
-    const shop = await shopName(db);
+    const shops = await shopNames(db);
+    const shop = shops[0];
     const products = (await db.query(
-        `SELECT id, barcode, name, category, selling_unit, packaging_unit, conversion_rate, reorder_level,
+        `SELECT id, barcode, name, category, selling_unit, packaging_unit, conversion_rate, reorder_level, stock_levels,
             COALESCE((stock_levels->>$2)::int, 0) AS warehouse, COALESCE((stock_levels->>$3)::int, 0) AS shop
          FROM products WHERE COALESCE(tenant_id, 1) = $1 AND deleted_at IS NULL ORDER BY name`,
         [user.tenant_id || 1, WAREHOUSE, shop])).rows;
@@ -67,7 +74,12 @@ async function overview(db, user) {
         `SELECT id, transfer_date, status, items, from_location, to_location, notes FROM stock_transfers
          WHERE from_location = $1 AND COALESCE(tenant_id, 1) = $2 ORDER BY id DESC LIMIT 50`,
         [WAREHOUSE, user.tenant_id || 1])).rows;
-    return { shop, warehouse: WAREHOUSE, products, transfers };
+    for (const p of products) {
+        const levels = typeof p.stock_levels === 'string' ? JSON.parse(p.stock_levels) : p.stock_levels || {};
+        p.at = Object.fromEntries(shops.map(name => [name, parseInt(levels[name]) || 0]));
+        delete p.stock_levels;
+    }
+    return { shop, shops, warehouse: WAREHOUSE, products, transfers };
 }
 
 async function history(db, user) {
@@ -188,7 +200,9 @@ async function receive(db, user, body) {
 }
 
 async function send(db, user, body) {
-    const shop = await shopName(db);
+    const shops = await shopNames(db);
+    const shop = text(body.to, 255) || shops[0];
+    if (!shops.includes(shop)) throw new StockError('Choose which shop this is going to');
     const sent = [];
     const transfer = (await db.query(
         `INSERT INTO stock_transfers (from_location, to_location, items, status, created_by, branch_id, notes, tenant_id)

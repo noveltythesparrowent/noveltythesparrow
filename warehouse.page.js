@@ -57,7 +57,10 @@
 
         async function load() {
             data = await api('overview');
-            $('shopName').textContent = data.shop;
+            $('shopName').textContent = data.shops.length > 1 ? 'the shops' : data.shop;
+            const chosen = $('sShop').value;
+            $('sShop').innerHTML = data.shops.map(n => `<option>${esc(n)}</option>`).join('');
+            if (data.shops.includes(chosen)) $('sShop').value = chosen;
             if ($('fUnits')) $('fUnits').textContent = data.products.reduce((s, p) => s + (Number(p.warehouse) || 0), 0).toLocaleString();
             $('fRestock').textContent = data.products.filter(needsRestock).length.toLocaleString();
             $('fLow').textContent = data.products.filter(lowHere).length.toLocaleString();
@@ -97,7 +100,7 @@
                 const buttons = t.status !== 'In Transit' ? '' :
                     `${isManager ? `<button class="btn small main" data-settle="receive" data-id="${t.id}">Shop received it</button> ` : ''}<button class="btn small" data-settle="cancel" data-id="${t.id}">Cancel</button>`;
                 return `<tr><td>${new Date(t.transfer_date).toLocaleString()}</td>
-                    <td>${items.map(i => `${esc(i.qty)} × ${esc(i.name || i.barcode)}`).join('<br>')}${t.notes ? `<br><span style="color:#5f6470">${esc(t.notes)}</span>` : ''}</td>
+                    <td><strong>To ${esc(t.to_location)}</strong><br>${items.map(i => `${esc(i.qty)} × ${esc(i.name || i.barcode)}`).join('<br>')}${t.notes ? `<br><span style="color:#5f6470">${esc(t.notes)}</span>` : ''}</td>
                     <td><span class="tag ${kind[t.status] || ''}">${t.status === 'In Transit' ? 'On the way' : esc(t.status)}</span></td>
                     <td style="text-align:right;white-space:nowrap">${buttons}</td></tr>`;
             }).join('') || '<tr><td colspan="4">No deliveries yet. Use Send to shop to make one.</td></tr>';
@@ -112,7 +115,7 @@
                 const counts = `<td class="num">${before}</td><td class="num"${after < 0 ? ' style="color:#b3261e;font-weight:700"' : ''}>${after}</td>`;
                 return `<tr><td>${esc(p.name)}</td><td class="num">${l.qty}</td>${kind === 'receive'
                     ? `<td>${esc(l.batch || '')}</td><td>${esc(l.expiry || '')}</td>${counts}`
-                    : `${counts}<td class="num">${p.shop ?? 0}</td>`}<td style="text-align:right"><button type="button" class="btn small" data-remove="${kind}" data-i="${i}">Remove</button></td></tr>`;
+                    : `${counts}<td class="num">${p.at?.[$('sShop').value] ?? 0}</td>`}<td style="text-align:right"><button type="button" class="btn small" data-remove="${kind}" data-i="${i}">Remove</button></td></tr>`;
             }).join('') || `<tr><td colspan="7">No items yet. Pick an item, enter a quantity, then Add item.</td></tr>`;
             if (kind === 'receive') {
                 const units = lines.receive.reduce((sum, l) => sum + l.qty, 0);
@@ -126,7 +129,8 @@
         function showStock() {
             for (const [input, out] of [['rItem', 'rStock'], ['sItem', 'sStock'], ['retItem', 'retStock']]) {
                 const p = findItem($(input).value);
-                $(out).textContent = p ? `${p.name}: ${p.warehouse} in the warehouse, ${p.shop} in the shop now.` : '';
+                const to = input === 'sItem' ? $('sShop').value : data.shop;
+                $(out).textContent = p ? `${p.name}: ${p.warehouse} in the warehouse, ${p.at[to] ?? 0} at ${to} now.` : '';
             }
         }
 
@@ -138,6 +142,10 @@
             const line = { id: p.id, qty };
             if (kind === 'receive' && $('rCost')) line.cost = $('rCost').value;
             if (kind === 'receive') { line.batch = $('rBatch').value.trim(); line.expiry = $('rExpiry').value; }
+            if (kind === 'send') {
+                const free = p.warehouse - lines.send.filter(l => l.id === p.id).reduce((sum, l) => sum + l.qty, 0);
+                if (qty > free) return say(`Only ${Math.max(free, 0)} of ${p.name} left in the warehouse to send`, true);
+            }
             lines[kind].push(line);
             for (const f of kind === 'receive' ? ['rItem', 'rQty', 'rBatch', 'rExpiry', 'rCost'] : ['sItem', 'sQty']) if ($(f)) $(f).value = '';
             $(prefix + 'Item').focus();
@@ -178,7 +186,9 @@
                 else addLine(kind, prefix);
             });
         }
+        $('sShop').addEventListener('change', () => { drawLines('send'); showStock(); });
         $('fillRestock').addEventListener('click', () => {
+            $('sShop').value = data.shop; // restock levels are worked out for the main shop
             lines.send = data.products.filter(p => needsRestock(p) && p.warehouse > 0)
                 .map(p => ({ id: p.id, qty: Math.min(p.warehouse, Math.max((p.reorder_level ?? 0) * 2 - p.shop, 1)) }));
             if (!lines.send.length) return say('Nothing to send: the shop has enough, or the warehouse is empty');
@@ -199,7 +209,7 @@
             if ($('sItem').value.trim()) { const had = lines.send.length; addLine('send', 's'); if (lines.send.length === had) return; }
             if (!lines.send.length) return say('Add at least one item', true);
           
-            if (await save('send', 'POST', { notes: $('notes').value, items: lines.send }, 'Delivery sent. The shop confirms it when it arrives.')) {
+            if (await save('send', 'POST', { to: $('sShop').value, notes: $('notes').value, items: lines.send }, `Delivery sent to ${$('sShop').value}. It is confirmed there when it arrives.`)) {
                 lines.send = []; $('notes').value = ''; drawLines('send'); showTab('deliveries');
             }
         });
