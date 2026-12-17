@@ -137,8 +137,11 @@
                 const user = data.user;
                 const userRole = user.role ? user.role.toLowerCase() : '';
                 
-                // Anyone who can sell needs a shift, managers included
-                if (!['cashier', 'teller', 'manager', 'store_manager', 'admin'].includes(userRole)) {
+                // Only cashiers run shifts; managers use the till without one
+                if (['admin', 'manager', 'store_manager'].includes(userRole)) {
+                    window.location.href = 'pos';
+                    return;
+                } else if (userRole !== 'cashier' && userRole !== 'teller') {
                     // For any other role, redirect to login
                     window.location.href = '/';
                     return;

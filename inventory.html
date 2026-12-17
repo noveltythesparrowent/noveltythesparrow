@@ -1028,9 +1028,10 @@
                     <!-- Input Row -->
                     <div style="display:grid; grid-template-columns: 3fr 1fr 1fr auto; gap:10px; margin-bottom:15px;">
                         <div>
-                            <select aria-label="Product" id="poProduct" style="width:100%; padding:8px; border:1px solid #ddd; border-radius:4px;">
+                            <select aria-label="Product" id="poProduct" onchange="showPoStock()" style="width:100%; padding:8px; border:1px solid #ddd; border-radius:4px;">
                                 <option value="">Select Product</option>
                             </select>
+                            <div id="poStock" aria-live="polite" style="font-size:13px; color:#474c58; margin-top:4px;"></div>
                         </div>
                         <div>
                             <input type="number" id="poQty" placeholder="Qty" min="1" style="width:100%; padding:8px; border:1px solid #ddd; border-radius:4px;">

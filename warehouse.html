@@ -103,18 +103,23 @@
         <section id="tab-receive" hidden>
             <form class="panel" id="receiveForm">
                 <h2>Goods arriving at the warehouse</h2>
+                <p class="sub">One delivery can hold many items: choose the supplier, add each item, then receive them all together.</p>
+                <div class="bar">
+                    <div style="flex:1;min-width:200px"><label for="rSupplier">Supplier</label><select id="rSupplier" class="supplierPick"></select></div>
+                    <div style="flex:1;min-width:220px"><label for="invoice">Supplier invoice number (optional)</label><input id="invoice"></div>
+                </div>
                 <div class="bar">
                     <div style="flex:2;min-width:220px"><label for="rItem">Item (type or scan)</label><input id="rItem" list="itemList" autocomplete="off"></div>
                     <div style="width:110px"><label for="rQty">Quantity</label><input id="rQty" type="number" min="1" step="1"></div>
                     <div style="width:150px"><label for="rBatch">Batch (optional)</label><input id="rBatch"></div>
                     <div style="width:170px"><label for="rExpiry">Expiry (optional)</label><input id="rExpiry" type="date"></div>
                     <div style="width:130px" data-money><label for="rCost">Unit cost</label><input id="rCost" type="number" min="0" step="0.01"></div>
-                    <button type="button" class="btn" id="rAdd">Add line</button>
+                    <button type="button" class="btn" id="rAdd">Add item</button>
                 </div>
-                <div class="scroll"><table><thead><tr><th>Item</th><th class="num">Quantity</th><th>Batch</th><th>Expiry</th><th></th></tr></thead><tbody id="receiveRows"></tbody></table></div>
-                <div class="bar" style="margin-top:14px">
-                    <div style="flex:1;min-width:200px"><label for="rSupplier">Supplier</label><select id="rSupplier" class="supplierPick"></select></div>
-                    <div style="flex:1;min-width:220px"><label for="invoice">Supplier invoice number (optional)</label><input id="invoice"></div>
+                <p class="sub" id="rStock" aria-live="polite"></p>
+                <div class="scroll"><table><thead><tr><th>Item</th><th class="num">Quantity</th><th>Batch</th><th>Expiry</th><th class="num">In warehouse now</th><th class="num">After receiving</th><th></th></tr></thead><tbody id="receiveRows"></tbody></table></div>
+                <div class="bar" style="margin-top:14px;justify-content:space-between">
+                    <p class="sub" id="rTotal" style="margin:0"></p>
                     <button type="submit" class="btn main">Receive into warehouse</button>
                 </div>
             </form>
@@ -126,9 +131,10 @@
                 <div class="bar">
                     <div style="flex:2;min-width:220px"><label for="sItem">Item (type or scan)</label><input id="sItem" list="itemList" autocomplete="off"></div>
                     <div style="width:110px"><label for="sQty">Quantity</label><input id="sQty" type="number" min="1" step="1"></div>
-                    <button type="button" class="btn" id="sAdd">Add line</button>
+                    <button type="button" class="btn" id="sAdd">Add item</button>
                 </div>
-                <div class="scroll"><table><thead><tr><th>Item</th><th class="num">Quantity</th><th class="num">In warehouse</th><th></th></tr></thead><tbody id="sendRows"></tbody></table></div>
+                <p class="sub" id="sStock" aria-live="polite"></p>
+                <div class="scroll"><table><thead><tr><th>Item</th><th class="num">Quantity</th><th class="num">In warehouse now</th><th class="num">After sending</th><th class="num">In shop now</th><th></th></tr></thead><tbody id="sendRows"></tbody></table></div>
                 <div class="bar" style="margin-top:14px">
                     <div style="flex:1;min-width:220px"><label for="notes">Note for the shop (optional)</label><input id="notes"></div>
                     <button type="submit" class="btn main">Send delivery</button>
@@ -213,6 +219,7 @@
         <form id="returnForm">
             <h2>Return goods to supplier</h2>
             <div class="field"><label for="retItem">Item (type or scan)</label><input id="retItem" list="itemList" autocomplete="off" required></div>
+            <p class="sub" id="retStock" aria-live="polite"></p>
             <div class="field"><label for="retQty">Quantity</label><input id="retQty" type="number" min="1" step="1" required></div>
             <div class="field"><label for="retReason">Why is it going back?</label><input id="retReason" placeholder="Damaged, expired, wrong item" required></div>
             <p class="sub">The quantity leaves warehouse stock.</p>

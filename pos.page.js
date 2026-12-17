@@ -2018,27 +2018,32 @@
                 window.currentUser = user;
                 currentUser = user;
 
-                // Check for active shift. A failed check is retried: it does not mean there is no shift.
-                let shiftRes;
-                for (let attempt = 1; attempt <= 3; attempt++) {
-                    shiftRes = await fetch('/api/shifts/active', {
-                        headers: { 'Authorization': `Bearer ${token}` }
-                    });
-                    if (shiftRes.ok || shiftRes.status === 401) break;
-                    await new Promise(done => setTimeout(done, attempt * 1000));
-                }
+                // Only cashiers run shifts; managers sell without one
+                if (['cashier', 'teller'].includes(String(user.role).toLowerCase())) {
+                    // Check for active shift. A failed check is retried: it does not mean there is no shift.
+                    let shiftRes;
+                    for (let attempt = 1; attempt <= 3; attempt++) {
+                        shiftRes = await fetch('/api/shifts/active', {
+                            headers: { 'Authorization': `Bearer ${token}` }
+                        });
+                        if (shiftRes.ok || shiftRes.status === 401) break;
+                        await new Promise(done => setTimeout(done, attempt * 1000));
+                    }
 
-                if (shiftRes.status === 401) {
-                    window.location.href = '/login';
-                    return false;
-                }
-                if (!shiftRes.ok) throw new TypeError('shift check unavailable'); // fall back to the till already open on this device
+                    if (shiftRes.status === 401) {
+                        window.location.href = '/login';
+                        return false;
+                    }
+                    if (!shiftRes.ok) throw new TypeError('shift check unavailable'); // fall back to the till already open on this device
 
-                const shiftData = await shiftRes.json();
-                if (!shiftData.active) {
-                    localStorage.removeItem('tillOpen');
-                    window.location.href = '/open-shift';
-                    return false;
+                    const shiftData = await shiftRes.json();
+                    if (!shiftData.active) {
+                        localStorage.removeItem('tillOpen');
+                        window.location.href = '/open-shift';
+                        return false;
+                    }
+                } else {
+                    document.querySelector('a[href="close-shift"]')?.remove();
                 }
 
                 // Lets the till reopen without a network. The server still checks every sale when it uploads.

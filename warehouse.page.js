@@ -16,11 +16,20 @@
         }
 
         async function api(path, method = 'GET', body) {
-            const res = await fetch('/api/warehouse/' + path, {
-                method,
-                headers: { 'Authorization': `Bearer ${localStorage.getItem('authToken')}`, 'Content-Type': 'application/json' },
-                body: body && JSON.stringify(body)
-            });
+            // Reading is retried: the server can be slow to wake. Saving is never repeated.
+            let res;
+            for (let attempt = 1; ; attempt++) {
+                const last = method !== 'GET' || attempt === 3;
+                try {
+                    res = await fetch('/api/warehouse/' + path, {
+                        method,
+                        headers: { 'Authorization': `Bearer ${localStorage.getItem('authToken')}`, 'Content-Type': 'application/json' },
+                        body: body && JSON.stringify(body)
+                    });
+                    if (res.status < 500 || last) break;
+                } catch (err) { if (last) throw err; }
+                await new Promise(done => setTimeout(done, attempt * 1000));
+            }
             const out = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(out.message || 'The request failed');
             return out;
@@ -54,8 +63,15 @@
             $('fLow').textContent = data.products.filter(lowHere).length.toLocaleString();
             $('fTransit').textContent = data.transfers.filter(t => t.status === 'In Transit').length.toLocaleString();
             $('itemList').innerHTML = data.products.map(p => `<option value="${esc(label(p))}">`).join('');
-            drawStock(); drawDeliveries(); drawLines('send');
+            drawStock(); drawDeliveries(); drawLines('receive'); drawLines('send'); showStock();
         }
+
+        // A table that could not be filled says so and offers another try, instead of staying empty
+        function failed(err, ...ids) {
+            say(err.message, true);
+            for (const id of ids) if (!$(id).querySelector('td:nth-child(2)')) $(id).innerHTML = `<tr><td colspan="9">Could not load this list. <button type="button" class="btn small" data-retry>Try again</button></td></tr>`;
+        }
+        const reload = () => load().catch(err => failed(err, 'stockRows', 'deliveryRows'));
 
         function drawStock() {
             const q = $('search').value.trim().toLowerCase();
@@ -88,17 +104,34 @@
         }
 
         function drawLines(kind) {
+            const sign = kind === 'receive' ? 1 : -1, running = {};
             $(kind + 'Rows').innerHTML = lines[kind].map((l, i) => {
                 const p = data.products.find(x => x.id === l.id) || {};
+                const before = running[l.id] ?? Number(p.warehouse ?? 0);
+                const after = running[l.id] = before + sign * l.qty;
+                const counts = `<td class="num">${before}</td><td class="num"${after < 0 ? ' style="color:#b3261e;font-weight:700"' : ''}>${after}</td>`;
                 return `<tr><td>${esc(p.name)}</td><td class="num">${l.qty}</td>${kind === 'receive'
-                    ? `<td>${esc(l.batch || '')}</td><td>${esc(l.expiry || '')}</td>`
-                    : `<td class="num">${p.warehouse ?? 0}</td>`}<td style="text-align:right"><button type="button" class="btn small" data-remove="${kind}" data-i="${i}">Remove</button></td></tr>`;
-            }).join('') || `<tr><td colspan="5">No lines yet. Pick an item, enter a quantity, then Add line.</td></tr>`;
+                    ? `<td>${esc(l.batch || '')}</td><td>${esc(l.expiry || '')}</td>${counts}`
+                    : `${counts}<td class="num">${p.shop ?? 0}</td>`}<td style="text-align:right"><button type="button" class="btn small" data-remove="${kind}" data-i="${i}">Remove</button></td></tr>`;
+            }).join('') || `<tr><td colspan="7">No items yet. Pick an item, enter a quantity, then Add item.</td></tr>`;
+            if (kind === 'receive') {
+                const units = lines.receive.reduce((sum, l) => sum + l.qty, 0);
+                $('rTotal').textContent = lines.receive.length ? `${lines.receive.length} ${lines.receive.length === 1 ? 'line' : 'lines'}, ${units} units in this delivery` : '';
+            }
+        }
+
+        const findItem = typed => { const t = typed.trim().toLowerCase(); return t ? data.products.find(x => label(x).toLowerCase() === t || String(x.barcode).toLowerCase() === t || x.name.toLowerCase() === t) : undefined; };
+
+        // What is in stock for the item being picked, before anything moves
+        function showStock() {
+            for (const [input, out] of [['rItem', 'rStock'], ['sItem', 'sStock'], ['retItem', 'retStock']]) {
+                const p = findItem($(input).value);
+                $(out).textContent = p ? `${p.name}: ${p.warehouse} in the warehouse, ${p.shop} in the shop now.` : '';
+            }
         }
 
         function addLine(kind, prefix) {
-            const typed = $(prefix + 'Item').value.trim().toLowerCase();
-            const p = data.products.find(x => label(x).toLowerCase() === typed || String(x.barcode).toLowerCase() === typed || x.name.toLowerCase() === typed);
+            const p = findItem($(prefix + 'Item').value);
             const qty = Number($(prefix + 'Qty').value);
             if (!p) return say('Pick an item from the list', true);
             if (!Number.isInteger(qty) || qty < 1) return say('Enter a whole quantity of at least 1', true);
@@ -109,13 +142,16 @@
             for (const f of kind === 'receive' ? ['rItem', 'rQty', 'rBatch', 'rExpiry', 'rCost'] : ['sItem', 'sQty']) if ($(f)) $(f).value = '';
             $(prefix + 'Item').focus();
             drawLines(kind);
+            showStock();
         }
 
         function showTab(name) {
             document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
             document.querySelectorAll('main section').forEach(s => { s.hidden = s.id !== 'tab-' + name; });
+            // Each tab shows current figures
             if (name === 'history') drawHistory();
-            if (name === 'suppliers') loadSuppliers().catch(err => say(err.message, true));
+            else if (name === 'suppliers') { loadSuppliers().catch(err => failed(err, 'supplierRows')); reload(); }
+            else reload();
         }
 
         async function drawHistory() {
@@ -124,9 +160,10 @@
                 $('historyRows').innerHTML = rows.map(r => `<tr><td>${new Date(r.created_at).toLocaleString()}</td><td>${esc(r.action_type)}</td><td>${esc(r.product)}</td>
                     <td class="num">${esc(r.quantity_before)}</td><td class="num">${esc(r.quantity_after)}</td><td>${esc(r.staff)}</td><td>${esc(r.notes)}</td></tr>`).join('')
                     || '<tr><td colspan="7">Nothing has moved yet.</td></tr>';
-            } catch (err) { say(err.message, true); }
+            } catch (err) { failed(err, 'historyRows'); }
         }
 
+        for (const id of ['rItem', 'sItem', 'retItem']) $(id).addEventListener('input', showStock);
         document.querySelector('.tabs').addEventListener('click', e => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
         $('search').addEventListener('input', drawStock);
         $('filter').addEventListener('change', drawStock);
@@ -150,14 +187,17 @@
         });
         $('receiveForm').addEventListener('submit', async e => {
             e.preventDefault();
-            if (!lines.receive.length) return say('Add at least one line', true);
+            // An item typed in but not yet added is part of the delivery
+            if ($('rItem').value.trim()) { const had = lines.receive.length; addLine('receive', 'r'); if (lines.receive.length === had) return; }
+            if (!lines.receive.length) return say('Add at least one item', true);
             if (await save('receive', 'POST', { invoice: $('invoice').value, supplier_id: $('rSupplier').value, items: lines.receive }, 'Goods received into the warehouse')) {
                 lines.receive = []; $('invoice').value = ''; drawLines('receive');
             }
         });
         $('sendForm').addEventListener('submit', async e => {
             e.preventDefault();
-            if (!lines.send.length) return say('Add at least one line', true);
+            if ($('sItem').value.trim()) { const had = lines.send.length; addLine('send', 's'); if (lines.send.length === had) return; }
+            if (!lines.send.length) return say('Add at least one item', true);
           
             if (await save('send', 'POST', { notes: $('notes').value, items: lines.send }, 'Delivery sent. The shop confirms it when it arrives.')) {
                 lines.send = []; $('notes').value = ''; drawLines('send'); showTab('deliveries');
@@ -167,6 +207,7 @@
             const b = e.target.closest('button');
             if (!b) return;
             if (b.hasAttribute('data-close')) return b.closest('dialog').close();
+            if (b.hasAttribute('data-retry')) { reload(); if (!$('tab-suppliers').hidden) loadSuppliers().catch(err => failed(err, 'supplierRows')); if (!$('tab-history').hidden) drawHistory(); return; }
             if (b.dataset.remove) { lines[b.dataset.remove].splice(Number(b.dataset.i), 1); return drawLines(b.dataset.remove); }
             if (b.dataset.settle) {
                 const receiving = b.dataset.settle === 'receive';
@@ -245,7 +286,7 @@
             $('supplierDialog').showModal();
         }
         $('newSupplier').addEventListener('click', () => supplierForm(null));
-        $('startReturn').addEventListener('click', () => { $('returnForm').reset(); $('returnDialog').showModal(); });
+        $('startReturn').addEventListener('click', () => { $('returnForm').reset(); $('retStock').textContent = ''; $('returnDialog').showModal(); });
         $('startPayment')?.addEventListener('click', () => { $('payForm').reset(); $('payDialog').showModal(); });
         $('supplierRows').addEventListener('click', e => {
             const b = e.target.closest('button');
@@ -269,10 +310,10 @@
             if (await save(`suppliers/${openSupplier.id}/payment`, 'POST', { amount: $('payAmount').value, note: $('payNote').value }, 'Payment recorded')) await afterSupplierChange('payDialog');
         });
         hideMoney();
-        loadSuppliers().catch(err => say(err.message, true));
+        loadSuppliers().catch(err => failed(err, 'supplierRows'));
 
         $('userName').textContent = me.name || me.email || 'Staff';
         $('userRole').textContent = me.role === 'warehouse' ? 'Warehouse staff' : me.role || '';
         drawLines('receive');
         document.querySelector('main').addEventListener('click', e => { if (!e.target.closest('.menu-btn')) document.querySelector('.sidebar').classList.remove('active'); });
-        load().catch(err => say(err.message, true));
+        reload();

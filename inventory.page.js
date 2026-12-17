@@ -1382,6 +1382,12 @@
             }
         }
 
+        // Stock already held, so the order is sized with that in view
+        function showPoStock() {
+            const p = products.find(x => String(x.barcode) === document.getElementById('poProduct').value);
+            document.getElementById('poStock').textContent = p ? `In stock now: ${p.stock ?? 0}` : '';
+        }
+
         function addPOItem() {
             const select = document.getElementById('poProduct');
             if (!select.value) return showNotification("Please select a product", "error");
@@ -1805,10 +1811,12 @@
                 }
                 
                 if (available > 0) {
+                    document.getElementById('transferProduct').dataset.available = available;
                     stockSummaryDisplay.innerHTML = `<i class="fas fa-check-circle"></i> <span><strong>${product.name}</strong>: ${available} units available at ${fromLoc}</span>`;
                     stockSummaryDisplay.style.background = '#e8f5e9';
                     stockSummaryDisplay.style.color = '#27ae60';
                 } else {
+                    document.getElementById('transferProduct').dataset.available = 0;
                     stockSummaryDisplay.innerHTML = `<i class="fas fa-exclamation-triangle"></i> <span><strong>${product.name}</strong>: 0 units available at ${fromLoc}. Cannot transfer.</span>`;
                     stockSummaryDisplay.style.background = '#ffebee';
                     stockSummaryDisplay.style.color = '#7a0a14';
@@ -1852,7 +1860,7 @@
             if (isNaN(qty) || qty <= 0) return showNotification("Please enter a valid quantity", "error");
 
             // Add item with product_id for accurate stock tracking
-            const item = { barcode, name, qty, product_id: productId };
+            const item = { barcode, name, qty, product_id: productId, available: Number(document.getElementById('transferProduct').dataset.available) };
             if (batch) item.batch = batch;
             
             transferItems.push(item);
@@ -1933,7 +1941,7 @@
                 if(emptyState) emptyState.style.display = 'none';
                 tbody.innerHTML = transferItems.map((item, i) => `
                     <tr>
-                        <td style="padding:8px;">${item.name}</td>
+                        <td style="padding:8px;">${item.name}${Number.isFinite(item.available) ? `<br><span style="font-size:12px; color:#474c58;">Here now: ${item.available}, after this: ${item.available - transferItems.slice(0, i + 1).filter(x => x.barcode === item.barcode).reduce((sum, x) => sum + x.qty, 0)}</span>` : ''}</td>
                         <td style="padding:8px; color:#666; font-size:12px;">${item.batch || 'Auto'}</td>
                         <td style="padding:8px; text-align:center;">${item.qty}</td>
                         <td style="padding:8px; text-align:center;">
