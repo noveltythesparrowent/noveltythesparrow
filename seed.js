@@ -1,6 +1,7 @@
 const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
 require('dotenv').config();
+function need(name) { if (!process.env[name]) throw new Error(`Set ${name} in .env first`); return process.env[name]; }
 
 const connStr = process.env.DATABASE_URL;
 const ssl = connStr && (connStr.includes('sslmode=require') || connStr.includes('supabase')) 
@@ -181,7 +182,7 @@ const run = async () => {
         
         const mainLocation = process.env.MAIN_BRANCH_LOCATION || 'Amasaman';
         const email = 'admin@footprint.com';
-        const password = process.env.DEFAULT_ADMIN_PASS || 'password123';
+        const password = need('DEFAULT_ADMIN_PASS');
         const hash = await bcrypt.hash(password, 10);
         
         // Check if user exists
@@ -199,7 +200,7 @@ const run = async () => {
 
         // Create CEO User
         const ceoEmail = 'ceo@footprint.com';
-        const ceoPass = process.env.DEFAULT_CEO_PASS || password;
+        const ceoPass = need('DEFAULT_CEO_PASS');
         const ceoHash = await bcrypt.hash(ceoPass, 10);
         const ceoRes = await pool.query('SELECT * FROM users WHERE email = $1', [ceoEmail]);
         if (ceoRes.rows.length === 0) {
@@ -215,7 +216,7 @@ const run = async () => {
 
         // Create Cashier User
         const cashierEmail = 'cashier@footprint.com';
-        const cashierPass = process.env.DEFAULT_CASHIER_PASS || 'cashier123';
+        const cashierPass = need('DEFAULT_CASHIER_PASS');
         const cashierHash = await bcrypt.hash(cashierPass, 10);
         const cashierRes = await pool.query('SELECT * FROM users WHERE email = $1', [cashierEmail]);
 
@@ -234,7 +235,7 @@ const run = async () => {
 
         // Create Manager User
         const managerEmail = 'manager@footprint.com';
-        const managerPass = process.env.DEFAULT_MANAGER_PASS || 'manager123';
+        const managerPass = need('DEFAULT_MANAGER_PASS');
         const managerHash = await bcrypt.hash(managerPass, 10);
         const managerRes = await pool.query('SELECT * FROM users WHERE email = $1', [managerEmail]);
 

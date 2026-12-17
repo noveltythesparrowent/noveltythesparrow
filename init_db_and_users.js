@@ -2,6 +2,7 @@ const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
 const fs = require('fs');
 require('dotenv').config();
+function need(name) { if (!process.env[name]) throw new Error(`Set ${name} in .env first`); return process.env[name]; }
 
 let pool;
 try {
@@ -50,21 +51,21 @@ const run = async () => {
             {
                 name: 'Ceo profile',
                 email: 'ceo@faithway.com',
-                password: process.env.DEFAULT_CEO_PASS || 'Faith2026',
+                password: need('DEFAULT_CEO_PASS'),
                 role: 'ceo',
                 location: process.env.MAIN_BRANCH_LOCATION || 'Amasaman'
             },
             {
                 name: 'Manager',
                 email: 'Manager@faithway.com',
-                password: process.env.DEFAULT_MANAGER_PASS || 'Manager2026',
+                password: need('DEFAULT_MANAGER_PASS'),
                 role: 'manager',
                 location: process.env.MAIN_BRANCH_LOCATION || 'Amasaman'
             },
             {
                 name: 'Cashier',
                 email: 'Cashier@faithway.com',
-                password: process.env.DEFAULT_CASHIER_PASS || 'Cashier2026',
+                password: need('DEFAULT_CASHIER_PASS'),
                 role: 'cashier',
                 location: process.env.MAIN_BRANCH_LOCATION || 'Amasaman'
             }
