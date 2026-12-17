@@ -2000,109 +2000,94 @@ footer {
                 <div style="display: flex; align-items: center;">
                     <button class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
                     <div class="header-title">
-                    <h2 style="display: flex; align-items: center; gap: 8px; font-size: 24px; font-weight: 800;">
-                        Operational Intelligence 
-                        <i class="fas fa-chart-network" style="font-size: 14px; color: var(--primary-color); opacity: 0.5;"></i>
-                    </h2>
-                    <p style="font-size: 12px; font-weight: 500; color: #566176;">Enterprise Financial Health & Credit Risk Analytics</p>
+                        <h2>Business overview</h2>
+                        <p>Revenue, quotations, credit exposure, and recent invoice activity</p>
                     </div>
                 </div>
             </header>
 
             <div class="quick-dock">
                 <button class="dock-btn" onclick="document.querySelector('[data-tab=\'quick-sale\']').click()">
-                    <i class="fas fa-plus"></i> NEW SALE
+                    <i class="fas fa-plus"></i> New quick sale
                 </button>
                 <button class="dock-btn" onclick="document.querySelector('[data-tab=\'proforma\']').click()">
-                    <i class="fas fa-file-invoice"></i> INVOICES
+                    <i class="fas fa-file-invoice"></i> Proforma quotes
                 </button>
+                <a class="dock-btn" href="/company-pricing" style="text-decoration:none">
+                    <i class="fas fa-tags"></i> Price list
+                </a>
                 <button class="dock-btn" onclick="loadDashboard()">
-                    <i class="fas fa-sync"></i> REFRESH
+                    <i class="fas fa-sync"></i> Refresh
                 </button>
             </div>
 
             <div class="analytic-grid">
                 <!-- KPI Card 1: Revenue -->
                 <div class="kpi-card">
-                    <div class="kpi-label">
-                        REVENUE 
-                        <i class="fas fa-sack-dollar"></i>
-                    </div>
-                    <div class="kpi-value" id="totalRevenue">--</div>
+                    <div class="kpi-label">Total sales revenue</div>
+                    <div class="kpi-value" id="totalRevenue">GH₵ 0.00</div>
                 </div>
 
                 <!-- KPI Card 2: Credit Owed -->
                 <div class="kpi-card">
-                    <div class="kpi-label">
-                        CREDIT EXPOSURE
-                        <i class="fas fa-hand-holding-dollar"></i>
-                    </div>
-                    <div class="kpi-value" id="totalCreditOwed">--</div>
+                    <div class="kpi-label">Credit exposure</div>
+                    <div class="kpi-value" id="totalCreditOwed">GH₵ 0.00</div>
                 </div>
 
                 <!-- KPI Card 3: Debtors -->
                 <div class="kpi-card">
-                    <div class="kpi-label">
-                        ACTIVE DEBTORS
-                        <i class="fas fa-user-tag"></i>
-                    </div>
+                    <div class="kpi-label">Active debtors</div>
                     <div class="kpi-value" id="activeDebtors">0</div>
-                    <div style="margin-top: 15px; font-size: 12px; font-weight: 600; color: #566176;">
-                        CURRENT UTILIZATION
+                    <div style="margin-top: 10px; font-size: 12px; font-weight: 600; color: #5d6270;">
+                        Credit utilization
                         <div class="progress-container">
                             <div class="progress-fill" id="creditUsageBar" style="width: 0%"></div>
                         </div>
                         <div style="display: flex; justify-content: space-between; margin-top: 4px;">
                             <span id="creditUsageLabel">0%</span>
-                            <span>Target: < 30%</span>
+                            <span>Target &lt; 30%</span>
                         </div>
                     </div>
                 </div>
 
                 <!-- KPI Card 4: Proformas -->
                 <div class="kpi-card">
-                    <div class="kpi-label">
-                        PENDING INVOICES
-                        <i class="fas fa-file-invoice"></i>
-                    </div>
+                    <div class="kpi-label">Proforma quotes</div>
                     <div class="kpi-value" id="totalProforma">0</div>
-                    <div style="margin-top: 15px; display: flex; gap: 4px; flex-wrap: wrap;">
-                        <span style="background: #f1f5f9; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 700;">PAYMENTS: <span id="pendingPayments" style="color:var(--primary-color)">0</span></span>
+                    <div style="margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap;">
+                        <span style="background: #f2f3f5; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #474c58;">Drafts: <span id="pendingPayments" style="color:var(--primary-color)">0</span></span>
                     </div>
                 </div>
             </div>
 
             <div class="analytic-section">
                 <div class="section-header-v3">
-                    <div class="section-title-v3">
-                        TRANSACTION ACTIVITY LOG
-                    </div>
-                    <button class="dock-btn" style="font-size: 12px; padding: 4px 10px;" onclick="document.querySelector('[data-tab=\'transactions\']').click()">
-                        FULL REPORT <i class="fas fa-external-link-alt"></i>
+                    <div class="section-title-v3">Recent invoices &amp; quotes</div>
+                    <button class="dock-btn" style="font-size: 12.5px; padding: 4px 12px; min-height: 34px;" onclick="document.querySelector('[data-tab=\'transactions\']').click()">
+                        View all transactions
                     </button>
                 </div>
                 <div style="overflow-x: auto;">
                     <table class="analytic-table">
                         <thead>
                             <tr>
-                                <th>Timestamp</th>
+                                <th>Date</th>
                                 <th>Reference</th>
-                                <th>Transaction Type</th>
-                                <th>Principal Amount</th>
+                                <th>Document type</th>
+                                <th style="text-align:right">Amount</th>
                                 <th>Status</th>
                             </tr>
                         </thead>
                         <tbody id="analyticActivityBody">
                             <tr>
-                                <td colspan="5" style="text-align: center; padding: 40px; color: #5f6470;">
-                                    <i class="fas fa-spinner fa-spin"></i> Initializing data streams...
+                                <td colspan="5" style="text-align: center; padding: 32px; color: #5f6470;">
+                                    Loading activity…
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
             </div>
-        </div>
         </div>
 
         <!-- Proforma Invoices Tab -->
@@ -2265,7 +2250,7 @@ footer {
                             <button onclick="toggleScanner()" title="Scan with Camera">
                                 <i class="fas fa-camera"></i>
                             </button>
-                            <button onclick="toggleKeyboardMode()" title="Keyboard Mode" style="background: #ff9800;">
+                            <button onclick="toggleKeyboardMode()" title="Keyboard Mode">
                                 <i class="fas fa-keyboard"></i>
                             </button>
                         </div>
@@ -2425,6 +2410,7 @@ footer {
                         <thead>
                             <tr>
                                 <th>Period</th>
+                                <th style="text-align:right;">Invoices</th>
                                 <th style="text-align:right;">Gross Sales</th>
                                 <th style="text-align:right;">Net Sales</th>
                                 <th style="text-align:right; color:var(--primary-color);">Total Tax</th>
@@ -2432,8 +2418,8 @@ footer {
                         </thead>
                         <tbody id="taxReportTableBody">
                             <tr>
-                                <td colspan="4" style="text-align: center; padding: 2rem; color: #6c757d;">
-                                    Select dates and click Generate.
+                                <td colspan="5" style="text-align: center; padding: 2rem; color: #6c757d;">
+                                    Loading tax liability summary…
                                 </td>
                             </tr>
                         </tbody>
@@ -2455,33 +2441,31 @@ footer {
             </header>
 
             <!-- Profile Header Card -->
-            <div class="content-section" style="background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 60%, var(--accent-color) 100%); color: white; position: relative; overflow: hidden;">
-                <div style="position: absolute; top: -30px; right: -30px; width: 180px; height: 180px; border-radius: 50%; background: rgba(255,255,255,0.06);"></div>
-                <div style="position: absolute; bottom: -50px; right: 60px; width: 120px; height: 120px; border-radius: 50%; background: rgba(255,255,255,0.04);"></div>
-                <div style="display: flex; align-items: center; gap: 24px; position: relative; z-index: 1;">
-                    <div style="width: 80px; height: 80px; border-radius: 16px; background: rgba(255,255,255,0.15); display: flex; align-items: center; justify-content: center; font-size: 36px; backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.2);">
+            <div class="content-section profile-hero-banner" style="background: linear-gradient(180deg, #7a0a14, #5e0003); color: white; border-color: #5e0003 !important;">
+                <div style="display: flex; align-items: center; gap: 20px;">
+                    <div style="width: 64px; height: 64px; border-radius: 14px; background: rgba(255,255,255,0.14); display: flex; align-items: center; justify-content: center; font-size: 26px; border: 1px solid rgba(255,255,255,0.22);">
                         <i class="fas fa-building"></i>
                     </div>
                     <div style="flex: 1;">
-                        <h2 id="profileCompanyName" style="font-size: 28px; font-weight: 800; margin-bottom: 4px; letter-spacing: -0.5px;">Loading...</h2>
-                        <p style="opacity: 0.85; font-size: 14px; margin-bottom: 8px;"><i class="fas fa-envelope" style="margin-right: 6px;"></i> <span id="profileEmail">—</span></p>
-                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                            <span id="profileStatusBadge" style="background: rgba(39,174,96,0.2); border: 1px solid rgba(39,174,96,0.4); color: #0d7441; padding: 3px 12px; border-radius: 20px; font-size: 12px; font-weight: 600;">Active</span>
-                            <span style="background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); padding: 3px 12px; border-radius: 20px; font-size: 12px; font-weight: 600;"><i class="fas fa-briefcase" style="margin-right: 4px;"></i> Business Client</span>
+                        <h2 id="profileCompanyName" style="font-size: 24px; font-weight: 800; margin-bottom: 4px; letter-spacing: -0.02em; color: #ffffff !important;">Loading…</h2>
+                        <p style="color: #f5d8db !important; font-size: 13.5px; margin-bottom: 8px;"><i class="fas fa-envelope" style="margin-right: 6px;"></i> <span id="profileEmail">—</span></p>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                            <span id="profileStatusBadge" style="background: #e5f5ec; color: #0d7441; padding: 3px 11px; border-radius: 999px; font-size: 12px; font-weight: 700;">Active</span>
+                            <span style="background: rgba(255,255,255,0.14); color: #ffffff; padding: 3px 11px; border-radius: 999px; font-size: 12px; font-weight: 700;">Business account</span>
                         </div>
                     </div>
                 </div>
             </div>
 
             <!-- Profile Details Grid -->
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 24px; margin-top: 24px;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 18px; margin-top: 18px;">
                 
                 <!-- Contact Information Card -->
-                <div class="content-section">
-                    <div class="section-header" style="border-bottom-color: #f0f0f0;">
+                <div class="content-section" style="margin-bottom:0">
+                    <div class="section-header" style="border-bottom-color: #eef0f3;">
                         <h3 class="section-title" style="display: flex; align-items: center; gap: 10px;">
-                            <span style="width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, var(--primary-color), #3d5af1); display: flex; align-items: center; justify-content: center; color: white; font-size: 14px;"><i class="fas fa-address-card"></i></span>
-                            Contact Information
+                            <span style="width: 34px; height: 34px; border-radius: 9px; background: #f8ebec; display: flex; align-items: center; justify-content: center; color: #7a0a14; font-size: 14px;"><i class="fas fa-address-card"></i></span>
+                            Contact information
                         </h3>
                     </div>
                     <form id="profileContactForm">
@@ -2507,11 +2491,11 @@ footer {
                 </div>
 
                 <!-- Business Details Card -->
-                <div class="content-section">
-                    <div class="section-header" style="border-bottom-color: #f0f0f0;">
+                <div class="content-section" style="margin-bottom:0">
+                    <div class="section-header" style="border-bottom-color: #eef0f3;">
                         <h3 class="section-title" style="display: flex; align-items: center; gap: 10px;">
-                            <span style="width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, #9a5b00, #e67e22); display: flex; align-items: center; justify-content: center; color: white; font-size: 14px;"><i class="fas fa-id-badge"></i></span>
-                            Business Details
+                            <span style="width: 34px; height: 34px; border-radius: 9px; background: #f8ebec; display: flex; align-items: center; justify-content: center; color: #7a0a14; font-size: 14px;"><i class="fas fa-id-badge"></i></span>
+                            Business details
                         </h3>
                     </div>
                     <form id="profileBusinessForm">
@@ -2540,11 +2524,11 @@ footer {
             </div>
 
             <!-- Change Password Section -->
-            <div class="content-section" style="margin-top: 24px;">
-                <div class="section-header" style="border-bottom-color: #f0f0f0;">
+            <div class="content-section" style="margin-top: 18px;">
+                <div class="section-header" style="border-bottom-color: #eef0f3;">
                     <h3 class="section-title" style="display: flex; align-items: center; gap: 10px;">
-                        <span style="width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, #b3261e, #c0392b); display: flex; align-items: center; justify-content: center; color: white; font-size: 14px;"><i class="fas fa-lock"></i></span>
-                        Security — Change Password
+                        <span style="width: 34px; height: 34px; border-radius: 9px; background: #f8ebec; display: flex; align-items: center; justify-content: center; color: #7a0a14; font-size: 14px;"><i class="fas fa-lock"></i></span>
+                        Change password
                     </h3>
                 </div>
                 <form id="profilePasswordForm" onsubmit="handleChangePassword(event)">
@@ -2562,7 +2546,7 @@ footer {
                             <input type="password" id="profileConfirmPassword" placeholder="Re-enter new password" required minlength="6">
                         </div>
                     </div>
-                    <button type="submit" class="btn" style="background: linear-gradient(135deg, #b3261e, #c0392b); color: white; margin-top: 10px;"><i class="fas fa-key"></i> Update Password</button>
+                    <button type="submit" class="btn btn-primary" style="margin-top: 10px;"><i class="fas fa-key"></i> Update password</button>
                 </form>
             </div>
 
@@ -4449,10 +4433,10 @@ document.addEventListener('DOMContentLoaded', () => {
     loadQuickSaleProducts();
     loadTaxes();
 
-    // Initialize report dates
+    // Initialize report dates (year-to-date so existing invoices are immediately visible)
     const now = new Date();
     document.getElementById('reportEnd').valueAsDate = now;
-    document.getElementById('reportStart').valueAsDate = new Date(now.getFullYear(), now.getMonth(), 1);
+    document.getElementById('reportStart').valueAsDate = new Date(now.getFullYear(), 0, 1);
     
     // Automatically generate tax report
     generateCompanyTaxReport();
@@ -4514,16 +4498,28 @@ async function logout() {
     }
 }
 
+const getCompanyToken = () => localStorage.getItem('companyToken') || localStorage.getItem('authToken') || '';
+const escTaxHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
 // Tax Management Functions
 async function loadTaxes() {
     const modalList = document.getElementById('taxList');
-    const token = localStorage.getItem('companyToken');
+    const token = getCompanyToken();
     try {
         const response = await fetch('/api/company/taxes', {
             headers: { 'Authorization': `Bearer ${token}` }
         });
         if (response.ok) {
-            const taxes = await response.json();
+            const rawTaxes = await response.json();
+            // Deduplicate defensively by normalized tax name so duplicate rules never stack visually
+            const seen = new Set();
+            const taxes = [];
+            for (const t of rawTaxes) {
+                const key = String(t.name || '').trim().toLowerCase();
+                if (!key || seen.has(key)) continue;
+                seen.add(key);
+                taxes.push(t);
+            }
 
             // Update global activeTaxes and calculate total rate
             activeTaxes = taxes.filter(t => t.status === 'Active');
@@ -4534,32 +4530,29 @@ async function loadTaxes() {
             }
             updateQuickTotals();
 
-            // Update list using the two-column layout
             if (modalList) {
                 if (taxes.length === 0) {
-                    modalList.innerHTML = '<p style="text-align:center; color:#666; padding:20px;">No tax rules found.</p>';
+                    modalList.innerHTML = '<div style="text-align:center; color:#5d6270; padding:28px 16px; font-size:13.5px;">No tax rules configured yet. Add VAT or levies on the left to apply them automatically to quotes and invoices.</div>';
                 } else {
-                    modalList.innerHTML = taxes.map(tax => `
-                        <div class="tax-item">
-                            <div style="flex: 1;">
-                                <strong style="font-size: 14px;">${tax.name}</strong>
-                                <span class="tax-badge">${tax.rate}%</span>
-                                <span class="status-badge ${tax.status === 'Active' ? 'status-active' : 'status-inactive'}" style="margin-left: 10px;">
-                                    ${tax.status}
-                                </span>
+                    modalList.innerHTML = taxes.map(tax => {
+                        const isActive = tax.status === 'Active';
+                        return `
+                        <div class="tax-rule-row">
+                            <div class="tax-rule-info">
+                                <strong>${escTaxHtml(tax.name)}</strong>
+                                <span class="tax-rate-pill">${Number(tax.rate || 0).toFixed(2)}%</span>
+                                <span class="tax-state-pill ${isActive ? 'is-on' : 'is-off'}">${isActive ? 'Active' : 'Paused'}</span>
                             </div>
-                            <div style="display: flex; gap: 5px;">
-                                <button class="btn-sm" onclick="toggleTaxStatus(${tax.id}, ${tax.status === 'Active'})" 
-                                        style="background: ${tax.status === 'Active' ? '#ffc107' : '#28a745'}; color: white; padding: 4px 8px; font-size: 12px;">
-                                    <i class="fas ${tax.status === 'Active' ? 'fa-pause' : 'fa-play'}"></i>
+                            <div class="tax-rule-actions">
+                                <button type="button" class="btn-tax-act" onclick="toggleTaxStatus(${Number(tax.id)}, ${isActive})">
+                                    ${isActive ? 'Pause' : 'Enable'}
                                 </button>
-                                <button class="btn-sm" onclick="deleteTax(${tax.id})" 
-                                        style="background: #dc3545; color: white; padding: 4px 8px; font-size: 12px;">
-                                    <i class="fas fa-trash"></i>
+                                <button type="button" class="btn-tax-act danger" onclick="deleteTax(${Number(tax.id)})">
+                                    Remove
                                 </button>
                             </div>
-                        </div>
-                    `).join('');
+                        </div>`;
+                    }).join('');
                 }
             }
         }
@@ -4570,15 +4563,19 @@ async function loadTaxes() {
 
 async function handleAddTax(event) {
     event.preventDefault();
-    const name = document.getElementById('newTaxName').value.trim();
-    const rate = parseFloat(document.getElementById('newTaxRate').value);
-    const token = localStorage.getItem('companyToken');
+    const nameInput = document.getElementById('newTaxName');
+    const rateInput = document.getElementById('newTaxRate');
+    const submitBtn = event.target?.querySelector('button[type="submit"]');
+    const name = nameInput.value.trim();
+    const rate = parseFloat(rateInput.value);
+    const token = getCompanyToken();
 
     if (!name || isNaN(rate) || rate < 0 || rate > 100) {
-        showToast('Please enter valid tax name and rate.', 'warning');
+        showToast('Please enter a valid tax name and rate (0–100%).', 'warning');
         return;
     }
-    
+
+    if (submitBtn) submitBtn.disabled = true;
     try {
         const response = await fetch('/api/company/taxes', {
             method: 'POST',
@@ -4590,39 +4587,35 @@ async function handleAddTax(event) {
         });
 
         if (response.ok) {
-            const result = await response.json();
-            showToast('Tax rule added successfully!');
-            
-            // Clear form
-            document.getElementById('newTaxName').value = '';
-            document.getElementById('newTaxRate').value = '';
-            
-            // Reload taxes
-            loadTaxes();
+            showToast('Tax rule added');
+            nameInput.value = '';
+            rateInput.value = '';
+            await loadTaxes();
         } else {
-            const error = await response.json();
+            const error = await response.json().catch(() => ({}));
             showToast(error.message || 'Failed to add tax rule', 'error');
         }
     } catch (error) {
         console.error('Error adding tax:', error);
         showToast('Connection error. Please try again.', 'error');
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
     }
 }
 
-async function toggleTaxStatus(taxId, currentStatus) {
-    const token = localStorage.getItem('companyToken');
+async function toggleTaxStatus(taxId) {
+    const token = getCompanyToken();
     try {
         const response = await fetch(`/api/company/taxes/${taxId}/toggle`, {
             method: 'PUT',
             headers: { 'Authorization': `Bearer ${token}` }
         });
-        
         if (response.ok) {
             showToast('Tax status updated');
             loadTaxes();
         } else {
-            const error = await response.json();
-            showToast(error.message || 'Failed to toggle status', 'error');
+            const error = await response.json().catch(() => ({}));
+            showToast(error.message || 'Failed to update status', 'error');
         }
     } catch (error) {
         console.error('Error toggling tax:', error);
@@ -4631,51 +4624,52 @@ async function toggleTaxStatus(taxId, currentStatus) {
 }
 
 function deleteTax(taxId) {
-    showConfirm('Delete Tax Rule', 'Are you sure you want to delete this tax rule?', async () => {
-        const token = localStorage.getItem('companyToken');
+    showConfirm('Remove Tax Rule', 'Remove this tax rule from future quotes and invoices?', async () => {
+        const token = getCompanyToken();
         try {
             const response = await fetch(`/api/company/taxes/${taxId}`, {
                 method: 'DELETE',
                 headers: { 'Authorization': `Bearer ${token}` }
             });
-            
             if (response.ok) {
-                showToast('Tax rule deleted');
+                showToast('Tax rule removed');
                 loadTaxes();
             } else {
-                const error = await response.json();
+                const error = await response.json().catch(() => ({}));
                 showToast(error.message || 'Error deleting tax', 'error');
             }
-            } catch (error) {
-                console.error('Error deleting tax:', error);
-                showToast('Connection error. Please try again.', 'error');
-            }
+        } catch (error) {
+            console.error('Error deleting tax:', error);
+            showToast('Connection error. Please try again.', 'error');
         }
-    );
+    });
 }
 
 async function generateCompanyTaxReport() {
     const start = document.getElementById('reportStart').value;
     const end = document.getElementById('reportEnd').value;
     const tbody = document.getElementById('taxReportTableBody');
-    const token = localStorage.getItem('companyToken');
+    const token = getCompanyToken();
     
-    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:30px;">Generating...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px; color:#5d6270;">Loading…</td></tr>';
 
     try {
-        const response = await fetch(`/api/company/tax-report?startDate=${start}&endDate=${end}`, {
+        const response = await fetch(`/api/company/tax-report?startDate=${encodeURIComponent(start)}&endDate=${encodeURIComponent(end)}`, {
             headers: { 'Authorization': `Bearer ${token}` }
         });
         if (response.ok) {
             const data = await response.json();
+            window.__lastCompanyTaxReport = data;
             tbody.innerHTML = data.map(row => `
                 <tr>
-                    <td data-label="Period">${row.period}</td>
+                    <td data-label="Period" style="font-weight:700">${escTaxHtml(row.period)}</td>
+                    <td data-label="Invoices" style="text-align:right;">${Number(row.invoice_count || 0).toLocaleString()}</td>
                     <td data-label="Gross Sales" style="text-align:right;">${formatCurrency(row.gross_sales)}</td>
                     <td data-label="Net Sales" style="text-align:right;">${formatCurrency(row.net_sales)}</td>
-                    <td data-label="Total Tax" style="text-align:right; font-weight:bold; color:var(--primary-color);">${formatCurrency(row.total_tax)}</td>
+                    <td data-label="Total Tax" style="text-align:right; font-weight:800; color:var(--primary-color);">${formatCurrency(row.total_tax)}</td>
                 </tr>
             `).join('');
+            document.dispatchEvent(new CustomEvent('company-tax-report-updated'));
         }
     } catch (e) { console.error(e); }
 }

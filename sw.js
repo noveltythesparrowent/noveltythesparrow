@@ -3,7 +3,7 @@
  * Novelty The Sparrow / Footprint Enterprise POS & ERP
  */
 
-const CACHE_NAME = 'novelty-pos-v21';
+const CACHE_NAME = 'novelty-pos-v30';
 const STATIC_ASSETS = [
     '/logo.png',
 

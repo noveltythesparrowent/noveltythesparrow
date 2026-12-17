@@ -10,7 +10,6 @@
     "migrate:inventory": "node scripts/migrate.js 001_enhanced_inventory.sql",
     "seed": "node seed.js",
     "init-db": "node init_db_and_users.js",
-    "setup:momo": "node setup_momo.js",
     "hash-passwords": "node hash-passwords.js"
   },
   "keywords": [

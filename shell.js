@@ -1,8 +1,9 @@
-/* One menu for every staff page, and click-to-sort on every table. */
+/* One menu, workspace status bar, live hub KPIs, and click-to-sort on every portal page. */
 (() => {
-    const token = localStorage.getItem('authToken');
-    let role = '';
-    try { role = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role; } catch { }
+    const rawToken = localStorage.getItem('authToken') || localStorage.getItem('companyToken');
+    let payload = {};
+    try { payload = JSON.parse(atob(rawToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch { }
+    const role = (payload.role || payload.type || '').toLowerCase();
 
     const EXEC = [
         ['', [['ceo-portal#overview', 'chart-pie', 'Overview'], ['analytics', 'file-alt', 'Reports'], ['day-report', 'calendar-check', 'End of day']]],
@@ -18,19 +19,46 @@
     ];
     const SHOP = ['Shop', [['dashboard', 'home', 'Dashboard'], ...MANAGER[1][1].slice(0, 5), ...MANAGER[2][1].filter(l => l[0] !== 'warehouse')]];
     const MENUS = { ceo: EXEC, admin: [...EXEC, SHOP], manager: MANAGER, store_manager: MANAGER, warehouse: [['', [['warehouse', 'boxes', 'Warehouse']]]] };
-    // The price list is its own page; give it the portal's menu
-    if (location.pathname.startsWith('/company-pricing')) MENUS.company = MENUS.business_client = [['', [['company-portal#dashboard', 'home', 'Dashboard'], ['company-portal#proforma', 'file-invoice', 'Proforma Invoices'],
-        ['company-portal#transactions', 'exchange-alt', 'Transactions'], ['company-portal#quick-sale', 'shopping-cart', 'Quick Sale'], ['company-portal#tax-management', 'percentage', 'Tax Management'],
-        ['company-pricing', 'tags', 'Prices'], ['company-portal#company-profile', 'building', 'Company Profile'], ['company-portal#settings', 'cog', 'Settings']]]];
+    // The price list is its own page; give it the business portal's menu
+    if (location.pathname.startsWith('/company-pricing')) {
+        MENUS.company = MENUS.business_client = [['', [
+            ['company-portal#dashboard', 'home', 'Dashboard'],
+            ['company-portal#proforma', 'file-invoice', 'Proforma Invoices'],
+            ['company-portal#transactions', 'exchange-alt', 'Transactions'],
+            ['company-portal#quick-sale', 'shopping-cart', 'Quick Sale'],
+            ['company-portal#tax-management', 'percentage', 'Tax Management'],
+            ['company-pricing', 'tags', 'Prices'],
+            ['company-portal#company-profile', 'building', 'Company Profile'],
+            ['company-portal#settings', 'cog', 'Settings']
+        ]]];
+    }
+
+    let reports = [];
+    try { reports = JSON.parse(sessionStorage.getItem(`reportMenu:${role}`)) || []; } catch { }
+    if (!reports.length && MENUS[role]?.some(g => g[1].some(l => l[0] === 'analytics'))) {
+        fetch('/api/reports-centre', { headers: { Authorization: `Bearer ${rawToken}` } }).then(r => r.ok ? r.json() : []).then(list => {
+            if (!list.length) return;
+            reports = list;
+            sessionStorage.setItem(`reportMenu:${role}`, JSON.stringify(list));
+            drawMenu();
+        }).catch(() => { });
+    }
+    // Put the report groups after the first block of links, in place of the single Reports link
+    function withReports(menu) {
+        if (!reports.length || !menu.some(g => g[1].some(l => l[0] === 'analytics'))) return menu;
+        const groups = ['Money', 'Sales', 'Stock'].map(name => [`${name} reports`, reports.filter(r => r.group === name).map(r => [`analytics?r=${r.key}`, 'file-alt', r.title])]).filter(g => g[1].length);
+        const rest = menu.map(([title, links]) => [title, links.filter(l => l[0] !== 'analytics')]);
+        return [rest[0], ...groups, ...rest.slice(1)];
+    }
 
     function drawMenu() {
         const box = document.querySelector('.sidebar .nav-links');
-        const menu = MENUS[role];
+        const menu = MENUS[role] && withReports(MENUS[role]);
         if (!box || !menu) return;
         const page = location.pathname.replace(/^\/|\.html$|\/$/g, '') || 'dashboard';
-        const here = page === 'ceo-portal' ? `${page}#${location.hash.slice(1) || 'overview'}` : page;
+        const here = page === 'ceo-portal' ? `${page}#${location.hash.slice(1) || 'overview'}`
+            : page === 'analytics' && reports.length ? `analytics?r=${new URLSearchParams(location.search).get('r') || 'profit-loss'}` : page;
         const link = ([href, icon, label]) => `<a href="/${href}" class="nav-item${href === here ? ' active' : ''}"${href === here ? ' aria-current="page"' : ''}><i class="fas fa-${icon}"></i> ${label}</a>`;
-        // Groups stay shut until clicked; the one holding this page starts open
         box.innerHTML = menu.map(([title, links]) => {
             if (!title) return links.map(link).join('');
             const open = links.some(l => l[0] === here) || openGroups.has(title);
@@ -42,13 +70,66 @@
     document.addEventListener('click', e => {
         const head = e.target.closest('.nav-group');
         if (!head) return;
-        e.stopPropagation(); // on phones the menu must stay open
+        e.stopPropagation();
         const open = head.getAttribute('aria-expanded') !== 'true';
         head.setAttribute('aria-expanded', open);
         head.nextElementSibling.hidden = !open;
         openGroups[open ? 'add' : 'delete'](head.textContent.trim());
         localStorage.setItem('menuOpen', JSON.stringify([...openGroups]));
     }, true);
+
+    /* POS-standard Workspace Top Bar across every portal surface */
+    function drawTopBar() {
+        const host = document.querySelector('main.sv, main.main-content, div.main-content');
+        if (!host || host.querySelector('.ws-topbar')) return;
+        const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const isCompany = role === 'company' || role === 'business_client';
+        const suiteName = role === 'ceo' ? 'Executive Suite'
+            : role === 'admin' ? 'Enterprise Admin'
+            : isCompany ? `Business Portal${payload.company_name ? ' · ' + payload.company_name : ''}`
+            : role === 'warehouse' ? 'Warehouse Operations'
+            : `Store Management${payload.store_location ? ' · ' + payload.store_location : ''}`;
+        const dateLabel = new Date().toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+
+        let quickActions = '';
+        if (['admin', 'manager', 'store_manager'].includes(role)) {
+            quickActions = `<a href="/pos" class="ws-quick-link primary"><i class="fas fa-cash-register"></i> Open POS till</a>`
+                + `<a href="/day-report" class="ws-quick-link">End of day</a>`;
+        } else if (role === 'ceo') {
+            quickActions = `<a href="/analytics" class="ws-quick-link">Reports</a>`
+                + `<a href="/day-report" class="ws-quick-link primary">End of day</a>`;
+        } else if (isCompany) {
+            quickActions = `<a href="/company-pricing" class="ws-quick-link">Price list</a>`;
+        }
+
+        const profileHref = isCompany ? '/company-portal#company-profile' : '/profile';
+        const bar = document.createElement('div');
+        bar.className = 'ws-topbar';
+        bar.innerHTML = `<div class="ws-topbar-left">
+                <span class="ws-suite-pill">${esc(suiteName)}</span>
+                <span class="ws-date">${esc(dateLabel)}</span>
+            </div>
+            <div class="ws-topbar-right">
+                <span class="ws-online-badge" id="wsOnlineBadge">${navigator.onLine ? 'Online' : 'Offline'}</span>
+                ${quickActions}
+                <a href="${profileHref}" class="ws-quick-link" title="Account profile"><i class="fas fa-user-circle"></i> ${esc(payload.name || payload.company_name || payload.email || 'Account')}</a>
+            </div>`;
+        if (host.classList.contains('sv')) {
+            bar.style.margin = '-24px -32px 20px';
+        }
+        const menuBtn = host.querySelector(':scope > .menu-btn');
+        if (menuBtn) menuBtn.after(bar);
+        else host.prepend(bar);
+
+        const syncOnline = () => {
+            const b = document.getElementById('wsOnlineBadge');
+            if (!b) return;
+            b.textContent = navigator.onLine ? 'Online' : 'Offline';
+            b.classList.toggle('offline', !navigator.onLine);
+        };
+        window.addEventListener('online', syncOnline);
+        window.addEventListener('offline', syncOnline);
+    }
 
     /* Sorting for ordinary tables. Tables drawn by ui.js sort their own data. */
     const value = text => {
@@ -63,7 +144,8 @@
         const body = table.tBodies[0];
         const rows = [...body.rows].filter(r => r.cells.length > column && !r.cells[0].hasAttribute('colspan'));
         const sorted = [...rows].sort((a, b) => {
-            const x = value(a.cells[column].querySelector('input')?.value ?? a.cells[column].innerText), y = value(b.cells[column].querySelector('input')?.value ?? b.cells[column].innerText);
+            const x = value(a.cells[column].querySelector('input')?.value ?? a.cells[column].innerText);
+            const y = value(b.cells[column].querySelector('input')?.value ?? b.cells[column].innerText);
             return (typeof x === typeof y ? (x > y) - (x < y) : String(x).localeCompare(String(y))) * direction;
         });
         if (sorted.some((r, i) => r !== rows[i])) sorted.forEach(r => body.appendChild(r));
@@ -78,7 +160,6 @@
         [...th.parentElement.cells].forEach(c => c.removeAttribute('aria-sort'));
         th.setAttribute('aria-sort', direction > 0 ? 'ascending' : 'descending');
         sort(table);
-        // Keep the order when the page redraws its rows
         if (!table.watching) {
             table.watching = new MutationObserver(() => { table.watching.disconnect(); sort(table); table.watching.observe(table.tBodies[0], { childList: true }); });
             table.watching.observe(table.tBodies[0], { childList: true });
@@ -96,41 +177,83 @@
         .sidebar .nav-group[aria-expanded="true"] i { transform: rotate(180deg); }
         .sidebar .nav-sub { margin-left: 12px; padding-left: 8px; border-left: 1px solid rgb(255 255 255 / .18); }
         .sidebar .nav-sub[hidden] { display: none; }`;
+
     const start = () => {
         document.head.appendChild(style);
-        // Added last, so it settles each older page's own styles
         document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="/finish.css">');
         drawMenu();
+        drawTopBar();
         summary();
     };
 
-    /* The menu pages (Inventory, Credit, Staff) open with the numbers that matter. */
+    /* Live KPI strips for operational hubs & configuration screens */
     async function summary() {
         const page = location.pathname.replace(/^\/|\.html$|\/$/g, '');
-        const menu = document.querySelector('#tab-overview :is(.inventory-menu-grid, .menu-grid)');
-        const get = async url => { const r = await fetch(url, { headers: { Authorization: `Bearer ${token}` } }); if (!r.ok) throw new Error(url); return r.json(); };
-        const whole = n => Number(n).toLocaleString();
-        const amount = n => window.formatCurrency ? window.formatCurrency(n) : Number(n).toFixed(2);
+        const get = async url => { const r = await fetch(url, { headers: { Authorization: `Bearer ${rawToken}` } }); if (!r.ok) throw new Error(url); return r.json(); };
+        const whole = n => Number(n || 0).toLocaleString();
+        const amount = n => window.formatCurrency ? window.formatCurrency(Number(n) || 0) : Number(n || 0).toFixed(2);
+
+        const targets = {
+            inventory: () => document.querySelector('#tab-overview :is(.inventory-menu-grid, .menu-grid)'),
+            'credit-customers': () => document.querySelector('#tab-overview :is(.inventory-menu-grid, .menu-grid)'),
+            'pos-register': () => document.querySelector('#tab-overview :is(.inventory-menu-grid, .menu-grid)'),
+            categories: () => document.querySelector('.main-content .card, .main-content form'),
+            settings: () => document.querySelector('#settingsForm')
+        };
+
         const sources = {
             inventory: async () => (await get('/api/reports-centre/stock')).kpis.map(k => [k.label, k.type === 'money' ? amount(k.value) : whole(k.value)]),
             'credit-customers': async () => {
                 const c = await get('/api/insights/customers');
-                return [['Customers', whole(c.length)], ['Owed to us', amount(c.reduce((s, x) => s + Number(x.current_balance), 0))], ['With a balance', whole(c.filter(x => Number(x.current_balance) > 0).length)], ['Credit allowed', amount(c.reduce((s, x) => s + Number(x.credit_limit), 0))]];
+                return [
+                    ['Total owed to us', amount(c.reduce((s, x) => s + Number(x.current_balance || 0), 0))],
+                    ['Credit customers', whole(c.length)],
+                    ['With active balance', whole(c.filter(x => Number(x.current_balance) > 0).length)],
+                    ['Approved credit limit', amount(c.reduce((s, x) => s + Number(x.credit_limit || 0), 0))]
+                ];
             },
             'pos-register': async () => {
                 const u = await get('/api/users');
-                return [['Staff accounts', whole(u.length)], ['Active', whole(u.filter(x => x.status === 'Active').length)], ['Cashiers', whole(u.filter(x => x.role === 'cashier').length)], ['Managers', whole(u.filter(x => /manager/.test(x.role)).length)]];
+                return [
+                    ['Staff accounts', whole(u.length)],
+                    ['Active staff', whole(u.filter(x => x.status === 'Active').length)],
+                    ['Cashiers', whole(u.filter(x => x.role === 'cashier' || x.role === 'teller').length)],
+                    ['Managers', whole(u.filter(x => /manager/.test(x.role)).length)]
+                ];
+            },
+            categories: async () => {
+                const [cats, stock] = await Promise.all([get('/api/categories'), get('/api/reports-centre/items').catch(() => ({ rows: [] }))]);
+                const items = stock.rows || [];
+                return [
+                    ['Active categories', whole(cats.length)],
+                    ['Catalog products', whole(items.length)],
+                    ['Categorized items', whole(items.filter(i => i.category && i.category !== 'Uncategorized').length)],
+                    ['Needs reorder', whole(items.filter(i => Number(i.stock) <= Number(i.reorder || 0)).length)]
+                ];
+            },
+            settings: async () => {
+                const [s, branches] = await Promise.all([get('/api/settings'), get('/api/branches').catch(() => [])]);
+                return [
+                    ['Store profile', s.store_name || 'Novelty The Sparrow'],
+                    ['Standard VAT rate', `${Number(s.vat_rate || 0).toFixed(2)}%`],
+                    ['Monthly target', amount(s.monthly_target || 0)],
+                    ['Active branches', whole(branches.length || 1)]
+                ];
             }
         };
-        if (!menu || !sources[page]) return;
+
+        const anchor = targets[page]?.();
+        if (!anchor || !sources[page] || document.querySelector('.hub-kpis')) return;
         const box = document.createElement('div');
         box.className = 'hub-kpis';
         box.innerHTML = '<p>Loading…</p>';
-        menu.before(box);
+        anchor.before(box);
         try {
             box.innerHTML = (await sources[page]()).map(([label, v]) => `<div><span>${label}</span><strong>${v}</strong></div>`).join('');
         } catch { box.remove(); }
     }
+
     window.addEventListener('hashchange', drawMenu);
+    window.addEventListener('reportchange', drawMenu);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

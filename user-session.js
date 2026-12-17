@@ -53,23 +53,26 @@ document.addEventListener('DOMContentLoaded', async () => {
             const user = data.user;
             
             // 4. Render User Info & Logout Button
-            // Using inline styles to ensure it looks good without external CSS
+            const displayName = user.name || user.company_name || user.contact_person || user.email || 'User';
+            const displayRole = (user.role || 'staff').replace(/_/g, ' ');
             userContainer.innerHTML = `
-                <div style="display: flex; align-items: center; gap: 15px; color: #333; font-family: 'Poppins', sans-serif;">
-                    <div style="text-align: right; line-height: 1.2;">
-                        <div style="font-weight: 600; font-size: 14px;">${escapeHtml(user.name)}</div>
-                        <div style="font-size: 11px; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.5px;">${escapeHtml(user.role)}</div>
+                <div style="display: flex; align-items: center; gap: 14px; color: #14161b; font-family: 'Plus Jakarta Sans', 'Jakarta', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;">
+                    <div style="text-align: right; line-height: 1.25;">
+                        <div style="font-weight: 600; font-size: 14px;">${escapeHtml(displayName)}</div>
+                        <div style="font-size: 11px; color: #5b616e; text-transform: uppercase; letter-spacing: 0.5px;">${escapeHtml(displayRole)}</div>
                     </div>
                     <button id="logout-btn" style="
-                        background: #b21f1f; 
+                        background: #7a0a14; 
                         border: none; 
-                        color: white; 
+                        color: #ffffff; 
+                        min-height: 40px;
                         padding: 8px 16px; 
-                        border-radius: 6px; 
+                        border-radius: 8px; 
                         cursor: pointer; 
+                        font-family: inherit;
                         font-size: 13px; 
-                        font-weight: 500;
-                        transition: all 0.2s;
+                        font-weight: 600;
+                        transition: background 0.15s ease;
                         display: flex;
                         align-items: center;
                         gap: 6px;

@@ -257,14 +257,9 @@
 
             <!-- MOMO SECTION -->
             <div id="momo-section" class="payment-input-group">
-                <label class="input-label">Select Provider</label>
-                <select class="provider-select">
-                    <option value="mtn">MTN Mobile Money</option>
-                    <option value="voda">Vodafone Cash</option>
-                    <option value="tigo">AirtelTigo Money</option>
-                </select>
-                <label class="input-label">Customer Phone Number</label>
-                <input type="tel" id="momoPhone" class="input-field" placeholder="024XXXXXXX" oninput="validatePayment()">
+                <p style="margin:0 0 14px;color:#4a4f5c">Check the money has arrived on the shop's phone before confirming.</p>
+                <label class="input-label" for="momoRef">Transaction ID (optional)</label>
+                <input type="text" id="momoRef" class="input-field" placeholder="From the MoMo message">
             </div>
 
             <!-- CARD SECTION -->
@@ -488,9 +483,7 @@
                 // Allow payment if tendered is sufficient (floating point tolerance)
                 btn.disabled = tendered < (totalDue - 0.01);
             } else if (selectedMethod === 'momo') {
-                // For Momo, require phone number length (e.g., 10 digits)
-                const phone = document.getElementById('momoPhone').value;
-                btn.disabled = phone.length < 10;
+                btn.disabled = false;
             } else if (selectedMethod === 'card') {
                 // Require transaction reference
                 const ref = document.getElementById('cardRef').value.trim();
@@ -584,40 +577,9 @@
             btn.textContent = "Processing...";
 
             if (selectedMethod === 'momo') {
-                const phone = document.getElementById('momoPhone').value;
-                const provider = document.querySelector('.provider-select').value;
-
-                const token = localStorage.getItem('authToken');
-                try {
-                    const res = await fetch('/pay/momo', {
-                        method: 'POST',
-                        headers: { 
-                            'Content-Type': 'application/json',
-                            'Authorization': `Bearer ${token}`
-                        },
-                        body: JSON.stringify({
-                            amount: totalDue,
-                            phone: phone,
-                            provider: provider
-                        })
-                    });
-
-                    const data = await res.json();
-
-                    if (res.ok) {
-                        // Start polling for status instead of immediate success
-                        checkStatus(data.transactionId);
-                    } else {
-                        alert("Payment Failed: " + data.message);
-                        btn.disabled = false;
-                        btn.textContent = "Confirm Payment";
-                    }
-                } catch (err) {
-                    console.error(err);
-                    alert("Connection Error");
-                    btn.disabled = false;
-                    btn.textContent = "Confirm Payment";
-                }
+                // Received in person: the cashier has checked the money arrived
+                const ref = document.getElementById('momoRef').value.trim();
+                await finalizeSale('momo', ref || null, null, 'Mobile Money payment recorded');
             } else if (selectedMethod === 'credit') {
                 // Store Credit
                 await finalizeSale('credit', null, currentCustomer ? currentCustomer.id : null,
@@ -653,42 +615,6 @@
                 console.error(e);
                 alert("Verification failed. Check connection.");
             }
-        }
-
-        async function checkStatus(referenceId) {
-            const btn = document.getElementById('confirmBtn');
-            btn.textContent = "Waiting for approval...";
-            
-            let attempts = 0;
-            const maxAttempts = 15; // 30 seconds timeout
-
-            const poll = setInterval(async () => {
-                attempts++;
-                try {
-                    const token = localStorage.getItem('authToken');
-                    const res = await fetch(`/pay/momo/status/${referenceId}`, {
-                        headers: { 'Authorization': `Bearer ${token}` }
-                    });
-                    const data = await res.json();
-                    
-                    console.log('Payment Status:', data.status);
-
-                    if (data.status === 'SUCCESSFUL') {
-                        clearInterval(poll);
-                        finalizeSale('momo', referenceId);
-                    } else if (data.status === 'FAILED') {
-                        clearInterval(poll);
-                        alert("Payment Failed or Declined.");
-                        btn.disabled = false;
-                        btn.textContent = "Confirm Payment";
-                    } else if (attempts >= maxAttempts) {
-                        clearInterval(poll);
-                        alert("Payment timed out. Please check phone or try again.");
-                        btn.disabled = false;
-                        btn.textContent = "Confirm Payment";
-                    }
-                } catch (err) { console.error(err); }
-            }, 2000); // Check every 2 seconds
         }
 
         async function finalizeSale(method, reference, customerId = null, successMessage = null) {

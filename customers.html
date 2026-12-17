@@ -112,22 +112,34 @@
     </div>
 
     <div class="main-content">
-        <h2 style="margin-bottom: 30px;">Customer Database</h2>
+        <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px">
+            <div>
+                <h2>Customers</h2>
+                <p>Purchase frequency, lifetime spend, and store-credit balances across registered customers.</p>
+            </div>
+            <a href="/credit-customers" class="btn-add" style="padding:0 16px;min-height:40px;display:inline-flex;align-items:center;border-radius:10px;background:#fff;border:1px solid #c9ccd4;color:#14161b;text-decoration:none;font-weight:700;font-size:13.5px">Manage store credit</a>
+        </div>
+        <div class="hub-kpis" id="customerKpis">
+            <div><span>Total customer spend</span><strong id="cTotalSpent">GH₵ 0.00</strong></div>
+            <div><span>Registered customers</span><strong id="cCount">0</strong></div>
+            <div><span>Repeat buyers (2+ visits)</span><strong id="cRepeat">0</strong></div>
+            <div><span>Credit balance owed</span><strong id="cOwed">GH₵ 0.00</strong></div>
+        </div>
         <div class="card">
             <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
                 <input id="customerSearch" type="search" placeholder="Find by name or phone" aria-label="Find a customer" style="flex:1;min-width:200px">
-                <button type="button" class="btn-add" id="customerCsv" style="padding:0 16px;background:#7a0a14;color:#fff;border:0">Download list</button>
+                <button type="button" class="btn-add" id="customerCsv" style="padding:0 16px;background:#7a0a14;color:#fff;border:0">Download CSV</button>
             </div>
             <table>
                 <thead>
                     <tr>
                         <th>Name</th>
                         <th>Phone</th>
-                        <th>Visits</th>
-                        <th>Total bought</th>
+                        <th style="text-align:right">Visits</th>
+                        <th style="text-align:right">Total bought</th>
                         <th>Last visit</th>
-                        <th>Credit limit</th>
-                        <th>Balance owed</th>
+                        <th style="text-align:right">Credit limit</th>
+                        <th style="text-align:right">Balance owed</th>
                     </tr>
                 </thead>
                 <tbody id="customerRows"><tr><td colspan="7">Loading customers…</td></tr></tbody>
@@ -236,7 +248,15 @@
         return list.filter(c => !q || `${c.name} ${c.phone || ''}`.toLowerCase().includes(q));
     };
     const draw = () => {
-        body.innerHTML = shown().map(c => `<tr><td>${esc(c.name)}</td><td>${esc(c.phone || '-')}</td><td>${c.visits}</td><td>${money(c.spent)}</td><td>${day(c.last_visit)}</td><td>${money(c.credit_limit)}</td><td>${money(c.current_balance)}</td></tr>`).join('')
+        const totalSpent = list.reduce((s, c) => s + (Number(c.spent) || 0), 0);
+        const totalOwed = list.reduce((s, c) => s + (Number(c.current_balance) || 0), 0);
+        const repeats = list.filter(c => Number(c.visits) >= 2).length;
+        document.getElementById('cTotalSpent').textContent = typeof formatCurrency === 'function' ? formatCurrency(totalSpent) : totalSpent.toFixed(2);
+        document.getElementById('cCount').textContent = list.length.toLocaleString();
+        document.getElementById('cRepeat').textContent = repeats.toLocaleString();
+        document.getElementById('cOwed').textContent = typeof formatCurrency === 'function' ? formatCurrency(totalOwed) : totalOwed.toFixed(2);
+
+        body.innerHTML = shown().map(c => `<tr><td style="font-weight:700">${esc(c.name)}</td><td>${esc(c.phone || '-')}</td><td style="text-align:right">${Number(c.visits || 0).toLocaleString()}</td><td style="text-align:right">${money(c.spent)}</td><td>${day(c.last_visit)}</td><td style="text-align:right">${money(c.credit_limit)}</td><td style="text-align:right;font-weight:${Number(c.current_balance) > 0 ? '800;color:#7a0a14' : '500'}">${money(c.current_balance)}</td></tr>`).join('')
             || '<tr><td colspan="7">No customers found.</td></tr>';
     };
     document.getElementById('customerSearch').addEventListener('input', draw);

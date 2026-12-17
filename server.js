@@ -1024,6 +1024,26 @@ async function initDb() {
             
             -- Add soft-delete column for tax_rules
             ALTER TABLE tax_rules ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+
+            -- The column must exist before the clean-up below reads it (new databases lack it)
+            ALTER TABLE tax_rules ADD COLUMN IF NOT EXISTS tenant_id INTEGER DEFAULT 1;
+
+            -- Deduplicate any active tax_rules with the same (tenant_id, branch_id, lower(name))
+            UPDATE tax_rules t
+            SET deleted_at = NOW()
+            WHERE t.deleted_at IS NULL
+              AND EXISTS (
+                  SELECT 1 FROM tax_rules newer
+                  WHERE newer.deleted_at IS NULL
+                    AND COALESCE(newer.tenant_id, 1) = COALESCE(t.tenant_id, 1)
+                    AND COALESCE(newer.branch_id, 1) = COALESCE(t.branch_id, 1)
+                    AND LOWER(TRIM(newer.name)) = LOWER(TRIM(t.name))
+                    AND newer.id > t.id
+              );
+
+            CREATE UNIQUE INDEX IF NOT EXISTS tax_rules_branch_name_active_idx
+                ON tax_rules (COALESCE(tenant_id, 1), COALESCE(branch_id, 1), LOWER(TRIM(name)))
+                WHERE deleted_at IS NULL;
         `);
         // MULTI-TENANT ISOLATION MIGRATIONS
         await pool.query(`
@@ -1467,6 +1487,8 @@ app.post('/login', loginLimiter, [
                         company_name: compUser.company_name,
                         email: compUser.email,
                         role: 'company',
+                        type: 'company',
+                        store_id: compUser.id + 1000,
                         tenant_id: compUser.tenant_id || 1
                     };
                     const token = jwt.sign(req.session.companyUser, JWT_SECRET, { expiresIn: '8h' });
@@ -4625,111 +4647,6 @@ app.get('/api/sales-summary', authenticateToken, async (req, res) => {
     }
 });
 
-// Mobile Money Payment Endpoints (MTN MoMo Collections API with in-person fallback)
-const momoPendingRefs = new Map();
-
-async function getMtnMomoToken() {
-    const env = (process.env.MTN_MOMO_ENV || 'sandbox').toLowerCase();
-    const subKey = process.env.MTN_MOMO_SUBSCRIPTION_KEY;
-    const userId = process.env.MTN_MOMO_USER_ID;
-    const apiKey = process.env.MTN_MOMO_API_KEY;
-    if (!subKey || !userId || !apiKey) return null;
-
-    const baseUrl = env === 'production'
-        ? 'https://proxy.momoapi.mtn.com'
-        : 'https://sandbox.momodeveloper.mtn.com';
-    const basic = Buffer.from(`${userId}:${apiKey}`).toString('base64');
-    const tokenRes = await axios.post(`${baseUrl}/collection/token/`, null, {
-        headers: {
-            'Authorization': `Basic ${basic}`,
-            'Ocp-Apim-Subscription-Key': subKey
-        },
-        timeout: 6000
-    });
-    return { token: tokenRes.data?.access_token, baseUrl, env, subKey };
-}
-
-app.post('/pay/momo', authenticateToken, async (req, res) => {
-    const amount = Number(req.body?.amount);
-    const rawPhone = String(req.body?.phone || '').replace(/\D/g, '');
-    if (!(amount > 0)) {
-        return res.status(400).json({ success: false, message: 'Invalid payment amount' });
-    }
-
-    const env = (process.env.MTN_MOMO_ENV || 'sandbox').toLowerCase();
-    const useLiveMtn = env === 'production' || /^4673312345\d$/.test(rawPhone);
-
-    if (useLiveMtn && rawPhone) {
-        try {
-            const auth = await getMtnMomoToken();
-            if (auth && auth.token) {
-                const refId = uuidv4();
-                const msisdn = rawPhone.startsWith('0') && env === 'production' ? `233${rawPhone.slice(1)}` : rawPhone;
-                await axios.post(`${auth.baseUrl}/collection/v1_0/requesttopay`, {
-                    amount: amount.toFixed(2),
-                    currency: auth.env === 'production' ? 'GHS' : 'EUR',
-                    externalId: `POS-${Date.now()}`,
-                    payer: { partyIdType: 'MSISDN', partyId: msisdn },
-                    payerMessage: 'Novelty The Sparrow POS Payment',
-                    payeeNote: 'POS Checkout'
-                }, {
-                    headers: {
-                        'Authorization': `Bearer ${auth.token}`,
-                        'X-Reference-Id': refId,
-                        'X-Target-Environment': auth.env,
-                        'Ocp-Apim-Subscription-Key': auth.subKey,
-                        'Content-Type': 'application/json'
-                    },
-                    timeout: 8000
-                });
-                momoPendingRefs.set(refId, { live: true, createdAt: Date.now() });
-                return res.json({ success: true, transactionId: refId, message: 'MoMo prompt sent' });
-            }
-        } catch (err) {
-            console.error('MTN MoMo API error:', err.response?.data || err.message);
-            if (env === 'production') {
-                return res.status(502).json({ success: false, message: 'Could not reach Mobile Money gateway' });
-            }
-        }
-    }
-
-    const localId = 'MOMO-' + Date.now();
-    momoPendingRefs.set(localId, { live: false, createdAt: Date.now() });
-    res.json({
-        success: true,
-        transactionId: localId,
-        message: 'Payment initiated'
-    });
-});
-
-app.get('/pay/momo/status/:id', authenticateToken, async (req, res) => {
-    const refId = req.params.id;
-    const entry = momoPendingRefs.get(refId);
-    if (entry?.live) {
-        try {
-            const auth = await getMtnMomoToken();
-            if (auth && auth.token) {
-                const statusRes = await axios.get(`${auth.baseUrl}/collection/v1_0/requesttopay/${encodeURIComponent(refId)}`, {
-                    headers: {
-                        'Authorization': `Bearer ${auth.token}`,
-                        'X-Target-Environment': auth.env,
-                        'Ocp-Apim-Subscription-Key': auth.subKey
-                    },
-                    timeout: 6000
-                });
-                const status = String(statusRes.data?.status || 'PENDING').toUpperCase();
-                if (status === 'SUCCESSFUL' || status === 'FAILED') momoPendingRefs.delete(refId);
-                return res.json({ status });
-            }
-        } catch (err) {
-            console.error('MTN MoMo status check error:', err.response?.data || err.message);
-            return res.json({ status: 'PENDING' });
-        }
-    }
-    momoPendingRefs.delete(refId);
-    res.json({ status: 'SUCCESSFUL' });
-});
-
 // --- DEBUG: Check Database Schema (admin only) ---
 app.get('/api/debug/schema/:tableName', authenticateToken, async (req, res) => {
     if (req.user.role !== 'admin' && req.user.role !== 'ceo') {
@@ -7184,12 +7101,16 @@ app.get('/api/taxes', authenticateToken, async (req, res) => {
         const branchId = req.user.store_id || 1;
         const userType = req.user.type || 'staff';
 
-        let query = 'SELECT * FROM tax_rules WHERE branch_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC';
+        let query = 'SELECT * FROM tax_rules WHERE branch_id = $1 AND deleted_at IS NULL ORDER BY name ASC';
         let params = [branchId];
 
-        // Management Isolation: CEO/Admin can see all company tax rules
+        // Management Isolation: CEO/Admin see retail branch tax rules only (company portals use branch_id >= 1000)
         if (userType !== 'company' && (req.user.role === 'ceo' || req.user.role === 'admin')) {
-            query = 'SELECT * FROM tax_rules WHERE (tenant_id = $1 OR tenant_id IS NULL OR branch_id = 1) AND deleted_at IS NULL ORDER BY created_at DESC';
+            query = `SELECT * FROM tax_rules
+                     WHERE (tenant_id = $1 OR tenant_id IS NULL)
+                       AND COALESCE(branch_id, 1) < 1000
+                       AND deleted_at IS NULL
+                     ORDER BY name ASC`;
             params = [req.user.tenant_id || 1];
         }
 
@@ -7208,27 +7129,58 @@ app.post('/api/taxes', authenticateToken, async (req, res) => {
         return res.status(403).json({ message: 'Unauthorized' });
     }
 
-    const { name, rate } = req.body;
+    const rawName = String(req.body?.name || '').trim();
+    const rate = Number(req.body?.rate);
+    if (!rawName || Number.isNaN(rate) || rate < 0 || rate > 100) {
+        return res.status(400).json({ message: 'Enter a valid tax name and rate (0–100%).' });
+    }
     try {
-        const branchId = req.user.store_id || 1;
+        const userType = req.user.type || (req.user.role === 'company' || req.user.role === 'business_client' ? 'company' : 'staff');
+        const branchId = userType === 'company' ? (req.user.store_id || (1000 + req.user.id)) : (req.user.store_id || 1);
+
+        // For retail branches, "VAT" lives in system_settings.vat_rate so it is never duplicated
+        if (userType !== 'company' && rawName.toUpperCase() === 'VAT') {
+            await pool.query(
+                `INSERT INTO system_settings (id, branch_id, vat_rate) VALUES ($1, $1, $2)
+                 ON CONFLICT (branch_id) DO UPDATE SET vat_rate = EXCLUDED.vat_rate, updated_at = NOW()`,
+                [branchId, rate]
+            );
+            await logActivity(req, 'UPDATE_VAT_RATE', { rate, branchId });
+            return res.json({ success: true, updatedVat: true });
+        }
+
+        // Update if active rule with same name already exists for this branch
+        const existingActive = await pool.query(
+            'SELECT id FROM tax_rules WHERE LOWER(TRIM(name)) = LOWER($1) AND branch_id = $2 AND deleted_at IS NULL LIMIT 1',
+            [rawName, branchId]
+        );
+        if (existingActive.rows.length > 0) {
+            await pool.query(
+                'UPDATE tax_rules SET name = $1, rate = $2, status = $3 WHERE id = $4',
+                [rawName, rate, 'Active', existingActive.rows[0].id]
+            );
+            await logActivity(req, 'UPDATE_TAX_RULE', { id: existingActive.rows[0].id, name: rawName, rate, branchId });
+            return res.json({ success: true, updated: true });
+        }
+
         // Restore if soft-deleted tax rule with same name exists for this branch
         const deletedRes = await pool.query(
-            'SELECT id FROM tax_rules WHERE name = $1 AND branch_id = $2 AND deleted_at IS NOT NULL LIMIT 1',
-            [name, branchId]
+            'SELECT id FROM tax_rules WHERE LOWER(TRIM(name)) = LOWER($1) AND branch_id = $2 AND deleted_at IS NOT NULL ORDER BY id DESC LIMIT 1',
+            [rawName, branchId]
         );
         if (deletedRes.rows.length > 0) {
             await pool.query(
-                'UPDATE tax_rules SET rate = $1, deleted_at = NULL, status = $2 WHERE id = $3',
-                [rate, 'Active', deletedRes.rows[0].id]
+                'UPDATE tax_rules SET name = $1, rate = $2, deleted_at = NULL, status = $3 WHERE id = $4',
+                [rawName, rate, 'Active', deletedRes.rows[0].id]
             );
-            await logActivity(req, 'RESTORE_TAX_RULE', { name, rate, branchId });
+            await logActivity(req, 'RESTORE_TAX_RULE', { name: rawName, rate, branchId });
             return res.json({ success: true, restored: true });
         }
-        await pool.query('INSERT INTO tax_rules (name, rate, branch_id) VALUES ($1, $2, $3)', [name, rate, branchId]);
-        await logActivity(req, 'CREATE_TAX_RULE', { name, rate, branchId });
+        await pool.query('INSERT INTO tax_rules (name, rate, branch_id) VALUES ($1, $2, $3)', [rawName, rate, branchId]);
+        await logActivity(req, 'CREATE_TAX_RULE', { name: rawName, rate, branchId });
         res.json({ success: true });
     } catch (err) {
-        if (err.code === '23505') return res.status(409).json({ message: `Tax rule "${name}" already exists.` });
+        if (err.code === '23505') return res.status(409).json({ message: `Tax rule "${rawName}" already exists.` });
         console.error(err);
         res.status(500).json({ message: 'Error creating tax rule' });
     }
@@ -7274,21 +7226,20 @@ app.get('/api/ceo/tax-report', authenticateToken, async (req, res) => {
     const { startDate, endDate, branch } = req.query;
 
     try {
-        // 1. Get Active Tax Rules (for Columns) - Isolated from Company Portal
+        // 1. Get Active Tax Rules (for Columns) - Isolated from Company Portal (branch_id < 1000)
         const branchId = req.user.store_id || 1;
         const rulesRes = await pool.query(
-            "SELECT * FROM tax_rules WHERE status = 'Active' AND deleted_at IS NULL AND (branch_id = $1 OR branch_id = 1) ORDER BY created_at DESC",
+            "SELECT * FROM tax_rules WHERE status = 'Active' AND deleted_at IS NULL AND COALESCE(branch_id, 1) < 1000 AND (branch_id = $1 OR branch_id = 1) ORDER BY name ASC",
             [branchId]
         );
-        const activeRules = rulesRes.rows;
+        const activeRules = rulesRes.rows.filter(r => String(r.name || '').trim().toUpperCase() !== 'VAT');
 
         // Fetch System VAT (Default to Branch 1)
         const settingsRes = await pool.query("SELECT vat_rate FROM system_settings WHERE branch_id = 1");
         const systemVat = settingsRes.rows.length > 0 ? parseFloat(settingsRes.rows[0].vat_rate) : 0.0;
 
-        // Define Report Columns (VAT + Active Rules)
-        // Using 'VAT' to match POS storage naming
-        const reportRules = [{ name: 'VAT', rate: systemVat }, ...activeRules];
+        // Define Report Columns (VAT + Active non-VAT Rules, deduplicated by name)
+        const reportRules = [...(systemVat > 0 ? [{ name: 'VAT', rate: systemVat }] : []), ...activeRules];
 
         // 2. Build Transaction Query
         let whereClause = "LOWER(status) = 'completed'";
@@ -7393,15 +7344,17 @@ app.get('/api/ceo/tax-report', authenticateToken, async (req, res) => {
 
 
 // Company Tax Management Endpoints
+const resolveCompanyBranchId = user => user?.store_id || (user?.id ? 1000 + Number(user.id) : null);
+
 app.get('/api/company/taxes', authenticateToken, async (req, res) => {
     try {
         // Strict isolation: Only return taxes belonging to THIS company account
-        const companyBranchId = req.user.store_id;
+        const companyBranchId = resolveCompanyBranchId(req.user);
         if (!companyBranchId) {
-            return res.json([]); // No store context = no taxes
+            return res.json([]);
         }
         const result = await pool.query(
-            'SELECT * FROM tax_rules WHERE branch_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC',
+            'SELECT * FROM tax_rules WHERE branch_id = $1 AND deleted_at IS NULL ORDER BY name ASC',
             [companyBranchId]
         );
         res.json(result.rows);
@@ -7413,27 +7366,53 @@ app.get('/api/company/taxes', authenticateToken, async (req, res) => {
 
 app.post('/api/company/taxes', authenticateToken, async (req, res) => {
     try {
-        const { name, rate } = req.body;
+        const rawName = String(req.body?.name || '').trim();
+        const rate = Number(req.body?.rate);
 
-        if (!name || rate === undefined || rate === null) {
-            return res.status(400).json({ message: 'Tax name and rate are required' });
+        if (!rawName || Number.isNaN(rate) || rate < 0 || rate > 100) {
+            return res.status(400).json({ message: 'Enter a valid tax name and rate (0–100%).' });
         }
 
-        // Assign this tax to the company's unique store_id
-        const companyBranchId = req.user.store_id;
+        const companyBranchId = resolveCompanyBranchId(req.user);
         if (!companyBranchId) {
             return res.status(400).json({ message: 'No company context found. Please log out and log back in.' });
         }
 
+        // Prevent duplicate tax rules with the same name for this company
+        const existingActive = await pool.query(
+            'SELECT id FROM tax_rules WHERE LOWER(TRIM(name)) = LOWER($1) AND branch_id = $2 AND deleted_at IS NULL LIMIT 1',
+            [rawName, companyBranchId]
+        );
+        if (existingActive.rows.length > 0) {
+            return res.status(409).json({ message: `A tax rule named "${rawName}" already exists.` });
+        }
+
+        // Restore soft-deleted rule if one existed under the same name
+        const existingDeleted = await pool.query(
+            'SELECT id FROM tax_rules WHERE LOWER(TRIM(name)) = LOWER($1) AND branch_id = $2 AND deleted_at IS NOT NULL ORDER BY id DESC LIMIT 1',
+            [rawName, companyBranchId]
+        );
+        if (existingDeleted.rows.length > 0) {
+            const restored = await pool.query(
+                'UPDATE tax_rules SET name = $1, rate = $2, status = $3, deleted_at = NULL WHERE id = $4 RETURNING *',
+                [rawName, rate, 'Active', existingDeleted.rows[0].id]
+            );
+            await logActivity(req, 'COMPANY_TAX_RESTORED', { name: rawName, rate });
+            return res.json(restored.rows[0]);
+        }
+
         const result = await pool.query(
             'INSERT INTO tax_rules (name, rate, branch_id, status, created_at) VALUES ($1, $2, $3, $4, NOW()) RETURNING *',
-            [name, rate, companyBranchId, 'Active']
+            [rawName, rate, companyBranchId, 'Active']
         );
 
-        await logActivity(req, 'COMPANY_TAX_CREATED', { name, rate });
+        await logActivity(req, 'COMPANY_TAX_CREATED', { name: rawName, rate });
 
         res.json(result.rows[0]);
     } catch (error) {
+        if (error.code === '23505') {
+            return res.status(409).json({ message: 'A tax rule with that name already exists.' });
+        }
         console.error('Add tax error:', error);
         res.status(500).json({ message: 'Error adding tax rule' });
     }
@@ -7442,7 +7421,7 @@ app.post('/api/company/taxes', authenticateToken, async (req, res) => {
 app.put('/api/company/taxes/:id/toggle', authenticateToken, async (req, res) => {
     try {
         const taxId = req.params.id;
-        const companyBranchId = req.user.store_id;
+        const companyBranchId = resolveCompanyBranchId(req.user);
 
         // Only allow toggling taxes that belong to THIS company
         const currentResult = await pool.query(
@@ -7473,7 +7452,7 @@ app.put('/api/company/taxes/:id/toggle', authenticateToken, async (req, res) => 
 app.delete('/api/company/taxes/:id', authenticateToken, async (req, res) => {
     try {
         const taxId = req.params.id;
-        const companyBranchId = req.user.store_id;
+        const companyBranchId = resolveCompanyBranchId(req.user);
 
         // Only allow deleting taxes that belong to THIS company
         const result = await pool.query(
@@ -7492,47 +7471,49 @@ app.delete('/api/company/taxes/:id', authenticateToken, async (req, res) => {
     }
 });
 
-// Company Tax Report from Transactions
+// Company Tax Report from this Company Account's Sales Invoices
 app.get('/api/company/tax-report', authenticateToken, async (req, res) => {
     try {
         const { startDate, endDate } = req.query;
-
-        let whereClause = 'ct.company_id = (SELECT id FROM companies ORDER BY id LIMIT 1)';
-        let params = [];
+        const params = [req.user.id];
+        let whereClause = 'si.created_by = $1';
 
         if (startDate && endDate) {
-            whereClause += ` AND ct.created_at >= $1 AND ct.created_at <= $2::date + INTERVAL '1 day' - INTERVAL '1 second'`;
+            whereClause += ` AND si.issue_date >= $2::date AND si.issue_date < $3::date + INTERVAL '1 day'`;
             params.push(startDate, endDate);
         }
 
-        const query = `
-            SELECT 
-                SUM(ct.amount) as gross_sales,
-                SUM(COALESCE(si.tax_amount, 0)) as total_tax,
-                SUM(ct.amount - COALESCE(si.tax_amount, 0)) as net_sales
-            FROM company_transactions ct
-            LEFT JOIN sales_invoices si ON ct.invoice_id = si.id
+        const result = await pool.query(`
+            SELECT
+                TO_CHAR(DATE_TRUNC('month', si.issue_date), 'Mon YYYY') AS period,
+                DATE_TRUNC('month', si.issue_date) AS sort_month,
+                COUNT(*)::int AS invoice_count,
+                COALESCE(SUM(si.total_amount), 0) AS gross_sales,
+                COALESCE(SUM(si.tax_amount), 0) AS total_tax,
+                COALESCE(SUM(si.total_amount - COALESCE(si.tax_amount, 0)), 0) AS net_sales
+            FROM sales_invoices si
             WHERE ${whereClause}
-        `;
+            GROUP BY 1, 2
+            ORDER BY 2 DESC
+        `, params);
 
-        const result = await pool.query(query, params);
-        const row = result.rows[0];
-
-        if (!row || !row.gross_sales) {
+        if (result.rows.length === 0) {
             return res.json([{
-                period: startDate && endDate ? `${startDate} to ${endDate}` : 'All Time',
+                period: startDate && endDate ? `${startDate} to ${endDate}` : 'No taxable invoices yet',
+                invoice_count: 0,
                 gross_sales: 0,
                 net_sales: 0,
                 total_tax: 0
             }]);
         }
 
-        res.json([{
-            period: startDate && endDate ? `${startDate} to ${endDate}` : 'All Time',
+        res.json(result.rows.map(row => ({
+            period: row.period,
+            invoice_count: row.invoice_count,
             gross_sales: parseFloat(row.gross_sales) || 0,
             net_sales: parseFloat(row.net_sales) || 0,
             total_tax: parseFloat(row.total_tax) || 0
-        }]);
+        })));
 
     } catch (error) {
         console.error('Company tax report error:', error);

@@ -121,12 +121,33 @@
     </div>
 
     <div class="main-content">
-        <h2 style="margin-bottom: 20px; color: var(--primary-color);">Sales Analytics</h2>
+        <header style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px">
+            <div class="header-title">
+                <h2>Sales analytics</h2>
+                <p>Revenue velocity, product share, and payment method breakdown.</p>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center">
+                <label for="salesRange" style="font-size:12.5px;font-weight:700;color:#5d6270">Period</label>
+                <select id="salesRange" style="width:auto;min-width:160px">
+                    <option value="7">Last 7 days</option>
+                    <option value="30" selected>Last 30 days</option>
+                    <option value="month">This month</option>
+                    <option value="all">All time</option>
+                </select>
+            </div>
+        </header>
+
+        <div class="hub-kpis" id="salesKpis">
+            <div><span>Total revenue</span><strong id="kRev">GH₵ 0.00</strong></div>
+            <div><span>Completed sales</span><strong id="kCount">0</strong></div>
+            <div><span>Average sale</span><strong id="kAvg">GH₵ 0.00</strong></div>
+            <div><span>Top payment method</span><strong id="kTopMethod">—</strong></div>
+        </div>
         
         <div class="charts-grid">
             <!-- Category Distribution -->
             <div class="chart-card">
-                <h3>Top 5 Selling Products</h3>
+                <h3>Top 5 selling products</h3>
                 <div style="height: 250px; position: relative;">
                     <canvas id="categoryChart"></canvas>
                 </div>
@@ -134,7 +155,7 @@
 
             <!-- Payment Methods -->
             <div class="chart-card">
-                <h3>Payment Methods</h3>
+                <h3>Payment methods</h3>
                 <div style="height: 250px; position: relative;">
                     <canvas id="paymentChart"></canvas>
                 </div>
@@ -142,9 +163,26 @@
 
             <!-- Sales Trend -->
             <div class="chart-card full-width">
-                <h3>Sales Revenue Trend (Last 7 Days)</h3>
-                <canvas id="salesTrendChart" height="100"></canvas>
+                <h3 id="trendHeading">Daily sales revenue</h3>
+                <canvas id="salesTrendChart" height="95"></canvas>
             </div>
+        </div>
+
+        <div class="chart-card" style="margin-top:18px">
+            <h3>Top products by revenue</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th style="text-align:right">Units sold</th>
+                        <th style="text-align:right">Revenue</th>
+                        <th style="text-align:right">Share</th>
+                    </tr>
+                </thead>
+                <tbody id="topProductsBody">
+                    <tr><td colspan="4" style="text-align:center;color:#5d6270;padding:18px">Loading…</td></tr>
+                </tbody>
+            </table>
         </div>
     </div>
 
@@ -181,6 +219,9 @@
             }
         }
 
+        let allSalesTxns = [];
+        const chartInstances = {};
+
         async function loadSalesData() {
             let transactions = [];
             try {
@@ -192,111 +233,132 @@
             } catch (e) {
                 console.error("Error loading transactions:", e);
             }
-            
-            // Fallback to localStorage if DB is empty (optional)
             if (transactions.length === 0) transactions = JSON.parse(localStorage.getItem('transactions')) || [];
+            allSalesTxns = transactions.filter(t => !t.is_return);
+            renderSalesAnalytics();
+            document.getElementById('salesRange')?.addEventListener('change', renderSalesAnalytics);
+        }
 
-            // 1. Prepare Data for Sales Trend (Last 7 Days)
-            const last7Days = [...Array(7)].map((_, i) => {
+        function renderSalesAnalytics() {
+            const mode = document.getElementById('salesRange')?.value || '30';
+            const now = new Date();
+            const cutoff = new Date(now);
+            if (mode === '7') cutoff.setDate(now.getDate() - 6);
+            else if (mode === '30') cutoff.setDate(now.getDate() - 29);
+            else if (mode === 'month') cutoff.setDate(1);
+            cutoff.setHours(0, 0, 0, 0);
+
+            const transactions = mode === 'all'
+                ? allSalesTxns
+                : allSalesTxns.filter(t => new Date(t.created_at || t.date) >= cutoff);
+
+            const totalRev = transactions.reduce((s, t) => s + (parseFloat(t.total_amount || t.total || 0) || 0), 0);
+            const count = transactions.length;
+            document.getElementById('kRev').textContent = formatCurrency(totalRev);
+            document.getElementById('kCount').textContent = count.toLocaleString();
+            document.getElementById('kAvg').textContent = formatCurrency(count ? totalRev / count : 0);
+
+            const daysCount = mode === '7' ? 7 : 14;
+            const daysList = [...Array(daysCount)].map((_, i) => {
                 const d = new Date();
                 d.setDate(d.getDate() - i);
-                return d.toDateString();
+                return d;
             }).reverse();
 
-            const salesData = last7Days.map(date => {
-                return transactions
-                    .filter(t => new Date(t.created_at || t.date).toDateString() === date)
+            const salesData = daysList.map(d => {
+                const ds = d.toDateString();
+                return allSalesTxns
+                    .filter(t => new Date(t.created_at || t.date).toDateString() === ds)
                     .reduce((sum, t) => sum + parseFloat(t.total_amount || t.total || 0), 0);
             });
 
-            // 2. Prepare Data for Top Products
             const productStats = {};
+            const productUnits = {};
             transactions.forEach(t => {
-                if (t.items && Array.isArray(t.items)) {
-                    // Calculate ratio to include tax/discount in product totals
+                let items = t.items;
+                if (typeof items === 'string') { try { items = JSON.parse(items); } catch { items = []; } }
+                if (Array.isArray(items)) {
                     let txnSubtotal = parseFloat(t.subtotal || 0);
-                    if (txnSubtotal <= 0) {
-                        txnSubtotal = t.items.reduce((sum, i) => sum + (i.price * i.qty), 0);
-                    }
+                    if (txnSubtotal <= 0) txnSubtotal = items.reduce((sum, i) => sum + ((parseFloat(i.price) || 0) * (parseFloat(i.qty) || 1)), 0);
                     const txnTotal = parseFloat(t.total_amount || 0);
                     const ratio = (txnSubtotal > 0 && txnTotal > 0) ? (txnTotal / txnSubtotal) : 1;
-
-                    t.items.forEach(item => {
-                        // Aggregate revenue by product name
-                        const itemTotal = (item.price * item.qty) * ratio;
-                        productStats[item.name] = (productStats[item.name] || 0) + itemTotal;
+                    items.forEach(item => {
+                        const qty = parseFloat(item.qty) || 1;
+                        const itemTotal = ((parseFloat(item.price) || 0) * qty) * ratio;
+                        const name = item.name || 'Item';
+                        productStats[name] = (productStats[name] || 0) + itemTotal;
+                        productUnits[name] = (productUnits[name] || 0) + qty;
                     });
                 }
             });
-            
-            // Sort by revenue descending and take top 5
-            const topProducts = Object.entries(productStats)
-                .sort((a, b) => b[1] - a[1])
-                .slice(0, 5);
 
-            // 3. Prepare Data for Payment Methods
-            const payments = { 'Cash': 0, 'Momo': 0, 'Card': 0, 'Credit': 0 };
-            transactions.flatMap(t => t.payments || [{ method: t.payment_method || t.paymentMethod }]).forEach(part => {
+            const sortedProducts = Object.entries(productStats).sort((a, b) => b[1] - a[1]);
+            const topProducts = sortedProducts.slice(0, 5);
+
+            const payments = { 'Cash': 0, 'MoMo': 0, 'Card': 0, 'Credit': 0 };
+            transactions.flatMap(t => Array.isArray(t.payments) && t.payments.length ? t.payments : [{ method: t.payment_method || t.paymentMethod }]).forEach(part => {
                 const method = String(part.method || 'Cash').toLowerCase();
-                
-                if (method === 'momo' || method.includes('mobile')) payments['Momo']++;
+                if (method === 'momo' || method.includes('mobile')) payments['MoMo']++;
                 else if (method === 'card') payments['Card']++;
                 else if (method === 'credit') payments['Credit']++;
                 else payments['Cash']++;
             });
 
-            // --- RENDER CHARTS ---
+            const topMethod = Object.entries(payments).sort((a, b) => b[1] - a[1])[0];
+            document.getElementById('kTopMethod').textContent = topMethod && topMethod[1] > 0 ? `${topMethod[0]} (${topMethod[1]})` : 'No sales';
 
-            // Line Chart
-            new Chart(document.getElementById('salesTrendChart'), {
+            const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            const tbody = document.getElementById('topProductsBody');
+            if (tbody) {
+                tbody.innerHTML = sortedProducts.slice(0, 10).map(([name, rev]) => {
+                    const share = totalRev > 0 ? ((rev / totalRev) * 100).toFixed(1) + '%' : '0.0%';
+                    return `<tr><td style="font-weight:700">${esc(name)}</td><td style="text-align:right">${(productUnits[name] || 0).toLocaleString()}</td><td style="text-align:right">${formatCurrency(rev)}</td><td style="text-align:right">${share}</td></tr>`;
+                }).join('') || '<tr><td colspan="4" style="text-align:center;color:#5d6270;padding:18px">No sales in selected period.</td></tr>';
+            }
+
+            Object.values(chartInstances).forEach(c => c?.destroy());
+
+            chartInstances.trend = new Chart(document.getElementById('salesTrendChart'), {
                 type: 'line',
                 data: {
-                    labels: last7Days.map(d => d.slice(0, 10)), // Short date
+                    labels: daysList.map(d => d.toLocaleDateString([], { month: 'short', day: 'numeric' })),
                     datasets: [{
                         label: 'Revenue',
                         data: salesData,
                         borderColor: '#7a0a14',
-                        backgroundColor: 'rgba(26, 42, 108, 0.1)',
+                        backgroundColor: 'rgba(122, 10, 20, 0.08)',
                         fill: true,
-                        tension: 0.4
+                        tension: 0.35,
+                        pointRadius: 3
                     }]
                 },
                 options: { responsive: true }
             });
 
-            // Doughnut Chart (Top Products)
-            new Chart(document.getElementById('categoryChart'), {
+            chartInstances.cat = new Chart(document.getElementById('categoryChart'), {
                 type: 'doughnut',
                 data: {
-                    labels: topProducts.map(p => p[0]),
+                    labels: topProducts.length ? topProducts.map(p => p[0]) : ['No sales'],
                     datasets: [{
                         label: 'Revenue',
-                        data: topProducts.map(p => p[1]),
-                        backgroundColor: ['#7a0a14', '#008060', '#2563eb', '#f59e0b', '#7c3aed']
+                        data: topProducts.length ? topProducts.map(p => p[1]) : [1],
+                        backgroundColor: topProducts.length ? ['#7a0a14', '#0d7441', '#1d4ed8', '#8a5200', '#6d28d9'] : ['#e2e4e9']
                     }]
                 },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: { legend: { position: 'bottom' } }
-                }
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
             });
 
-            // Doughnut Chart (Payments)
-            new Chart(document.getElementById('paymentChart'), {
+            chartInstances.pay = new Chart(document.getElementById('paymentChart'), {
                 type: 'doughnut',
                 data: {
                     labels: Object.keys(payments),
                     datasets: [{
-                        label: 'Transaction Count',
+                        label: 'Transactions',
                         data: Object.values(payments),
-                        backgroundColor: ['#108043', '#f59e0b', '#2563eb', '#8b5cf6', '#0ea5e9']
-                    }],
+                        backgroundColor: ['#0d7441', '#e0b400', '#1d4ed8', '#6d28d9']
+                    }]
                 },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false
-                }
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
             });
         }
 

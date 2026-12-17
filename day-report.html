@@ -18,6 +18,7 @@
         <div class="sv-head">
             <div><h1>End of day</h1><p class="sv-sub" id="period"></p></div>
             <div class="sv-tools">
+                <div><label for="branch">Branch</label><select id="branch"><option value="">All branches</option></select></div>
                 <div><label for="from">From</label><input id="from" type="date"></div>
                 <div><label for="to">To</label><input id="to" type="date"></div>
                 <button type="button" class="btn main" id="go">Show</button>
@@ -52,9 +53,11 @@
 
         async function load() {
             try {
-                const d = await api(`/api/insights/day?from=${$('from').value}&to=${$('to').value}`);
+                const branchParam = $('branch').value ? `&branch=${encodeURIComponent($('branch').value)}` : '';
+                const d = await api(`/api/insights/day?from=${$('from').value}&to=${$('to').value}${branchParam}`);
                 const t = d.totals;
-                $('period').textContent = d.from === d.to ? day(d.from).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : `${show(d.from, 'date')} to ${show(d.to, 'date')}`;
+                const when = d.from === d.to ? day(d.from).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : `${show(d.from, 'date')} to ${show(d.to, 'date')}`;
+                $('period').textContent = `${when} · ${d.branch || 'All branches'}`;
                 const short = d.shifts.reduce((s, x) => s + (x.difference || 0), 0);
                 $('kpis').innerHTML = kpiCards([
                     { label: 'Net sales', value: t.net, type: 'money' }, { label: 'Gross profit', value: t.profit, type: 'money' },
@@ -72,8 +75,18 @@
                 table('low', [c('name', 'Item'), c('shop', 'Shop', 'number'), c('warehouse', 'Warehouse', 'number'), c('reorder_level', 'Reorder at', 'number')], d.low, 'Nothing is running low.');
             } catch (err) { say(err.message, true); }
         }
+
         $('go').addEventListener('click', load);
-        load();
+        $('branch').addEventListener('change', load);
+
+        api('/api/branches').catch(() => []).then(branches => {
+            if (Array.isArray(branches) && branches.length) {
+                $('branch').insertAdjacentHTML('beforeend', branches.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join(''));
+                const wantedBranch = new URLSearchParams(location.search).get('branch');
+                if (wantedBranch) $('branch').value = wantedBranch;
+            }
+            load();
+        });
     </script>
 </body>
 </html>

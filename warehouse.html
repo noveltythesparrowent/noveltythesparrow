@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Novelty The Sparrow | Warehouse</title>
     <script src="auth-guard.js"></script>
+    <script src="currency.js"></script>
+    <link rel="icon" type="image/png" href="logo.png">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <link rel="stylesheet" href="sidebar.css">
     <link rel="stylesheet" href="fonts.css">
@@ -47,6 +49,9 @@
         [hidden] { display: none !important; }
         .menu-btn { display: none; margin-bottom: 12px; }
         @media (max-width: 768px) { body { display: block; } .menu-btn { display: inline-block; } .main-content { margin: 0 !important; padding: 16px; } }
+            /* Same card wording as the other pages */
+        strong + span::first-letter { text-transform: uppercase; }
+        strong + span { display: block; }
     </style>
     <script src="skeleton.js"></script>
 </head>
@@ -80,6 +85,7 @@
 
         <section id="tab-stock">
             <div class="facts">
+                <div><strong id="fUnits">0</strong><span>total warehouse units</span></div>
                 <div><strong id="fRestock">0</strong><span>items the shop needs</span></div>
                 <div><strong id="fLow">0</strong><span>low in the warehouse</span></div>
                 <div><strong id="fTransit">0</strong><span>deliveries on the way</span></div>
@@ -275,9 +281,10 @@
         async function load() {
             data = await api('overview');
             $('shopName').textContent = data.shop;
-            $('fRestock').textContent = data.products.filter(needsRestock).length;
-            $('fLow').textContent = data.products.filter(lowHere).length;
-            $('fTransit').textContent = data.transfers.filter(t => t.status === 'In Transit').length;
+            if ($('fUnits')) $('fUnits').textContent = data.products.reduce((s, p) => s + (Number(p.warehouse) || 0), 0).toLocaleString();
+            $('fRestock').textContent = data.products.filter(needsRestock).length.toLocaleString();
+            $('fLow').textContent = data.products.filter(lowHere).length.toLocaleString();
+            $('fTransit').textContent = data.transfers.filter(t => t.status === 'In Transit').length.toLocaleString();
             $('itemList').innerHTML = data.products.map(p => `<option value="${esc(label(p))}">`).join('');
             drawStock(); drawDeliveries(); drawLines('send');
         }
@@ -423,7 +430,7 @@
 
         /* Suppliers */
         let supplierList = [], openSupplier = null;
-        const cash = v => Number(v || 0).toFixed(2);
+        const cash = v => window.formatCurrency ? window.formatCurrency(Number(v) || 0) : Number(v || 0).toFixed(2);
         const day = v => v ? new Date(v).toLocaleDateString() : '';
         const owed = s => Number(s.bought) - Number(s.returned) - Number(s.paid);
         const byTyped = id => { const t = $(id).value.trim().toLowerCase(); return data.products.find(x => label(x).toLowerCase() === t || String(x.barcode).toLowerCase() === t || x.name.toLowerCase() === t); };
