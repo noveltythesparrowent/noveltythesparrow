@@ -153,8 +153,8 @@
 
     /* Company Profile & Settings KPIs */
     function profileAndSettingsCards() {
-        const profHero = $('company-profile')?.querySelector('.profile-hero-banner');
-        const setCard = $('settings')?.querySelector('.content-section');
+        // The profile and settings pages already show these values in their own fields, so no summary strip
+        const profHero = null, setCard = null;
         const syncProfile = () => {
             if (profHero) {
                 const status = $('profileStatusBadge')?.textContent?.trim() || 'Active';

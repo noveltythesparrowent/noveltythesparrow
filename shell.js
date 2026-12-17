@@ -29,7 +29,8 @@
             ['company-portal#quick-sale', 'shopping-cart', 'Quick Sale'],
             ['company-portal#tax-management', 'percentage', 'Tax Management'],
             ['company-pricing', 'tags', 'Prices'],
-            ['company-portal#company-profile', 'building', 'Profile and settings']
+            ['company-portal#company-profile', 'building', 'Company Profile'],
+            ['company-portal#settings', 'cog', 'Settings']
         ]]];
     }
 

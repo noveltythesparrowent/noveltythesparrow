@@ -544,8 +544,8 @@ app.get('/api/taxes/active', authenticateToken, async (req, res) => {
 
 // Get all tax rules for Management (isolated per portal)
 app.get('/api/taxes', authenticateToken, async (req, res) => {
-    // Allow admin, ceo, or company users
-    if (req.user.role !== 'admin' && req.user.role !== 'ceo' && req.user.type !== 'company') {
+    // Admin, CEO and company users; a shop manager sees their own shop's taxes
+    if (req.user.role !== 'admin' && req.user.role !== 'ceo' && req.user.role !== 'manager' && req.user.role !== 'store_manager' && req.user.type !== 'company') {
         return res.status(403).json({ message: 'Unauthorized' });
     }
 
@@ -576,8 +576,8 @@ app.get('/api/taxes', authenticateToken, async (req, res) => {
 
 // Add tax rule (auto-assign to current branch/portal)
 app.post('/api/taxes', authenticateToken, async (req, res) => {
-    // Allow admin, ceo, or company users
-    if (req.user.role !== 'admin' && req.user.role !== 'ceo' && req.user.type !== 'company') {
+    // Admin, CEO and company users; a shop manager sets taxes for their own shop only
+    if (req.user.role !== 'admin' && req.user.role !== 'ceo' && req.user.role !== 'manager' && req.user.role !== 'store_manager' && req.user.type !== 'company') {
         return res.status(403).json({ message: 'Unauthorized' });
     }
 
@@ -640,8 +640,12 @@ app.post('/api/taxes', authenticateToken, async (req, res) => {
 
 // Update tax rule
 app.put('/api/taxes/:id', authenticateToken, async (req, res) => {
-    if (req.user.role !== 'admin' && req.user.role !== 'ceo') return res.status(403).json({ message: 'Unauthorized' });
+    const isManager = req.user.role === 'manager' || req.user.role === 'store_manager';
+    if (req.user.role !== 'admin' && req.user.role !== 'ceo' && !isManager) return res.status(403).json({ message: 'Unauthorized' });
     const { id } = req.params;
+    if (isManager && !(await pool.query('SELECT 1 FROM tax_rules WHERE id = $1 AND branch_id = $2', [id, req.user.store_id || 0])).rows.length) {
+        return res.status(403).json({ message: 'You can only change your own shop\'s taxes' });
+    }
     const { name, rate, status } = req.body;
     try {
         await pool.query(
@@ -658,8 +662,12 @@ app.put('/api/taxes/:id', authenticateToken, async (req, res) => {
 
 // Delete tax rule
 app.delete('/api/taxes/:id', authenticateToken, async (req, res) => {
-    if (req.user.role !== 'admin' && req.user.role !== 'ceo') return res.status(403).json({ message: 'Unauthorized' });
+    const isManager = req.user.role === 'manager' || req.user.role === 'store_manager';
+    if (req.user.role !== 'admin' && req.user.role !== 'ceo' && !isManager) return res.status(403).json({ message: 'Unauthorized' });
     const { id } = req.params;
+    if (isManager && !(await pool.query('SELECT 1 FROM tax_rules WHERE id = $1 AND branch_id = $2', [id, req.user.store_id || 0])).rows.length) {
+        return res.status(403).json({ message: 'You can only change your own shop\'s taxes' });
+    }
     try {
         // Soft delete: tax rule hidden but retained for historical transaction accuracy
         await pool.query('UPDATE tax_rules SET deleted_at = NOW() WHERE id = $1', [id]);

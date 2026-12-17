@@ -60,11 +60,13 @@ allow(MANAGERS, 'POST /api/expenses', 'PUT /api/expenses/:id', 'DELETE /api/expe
 allow(MANAGERS,
     'PUT /api/company-admin/:id/customers/:customerId', 'POST /api/company-admin/:id/invoices/:invoiceId/payment');
 
+// A shop manager sets the taxes for their own shop (the routes check it is their shop)
+allow(MANAGERS, 'POST /api/taxes', 'PUT /api/taxes/:id', 'DELETE /api/taxes/:id');
+
 // Business configuration and approvals
 allow(ADMINS,
     'DELETE /api/settings/vat',
     'POST /api/branches', 'PUT /api/branches/:id', 'DELETE /api/branches/:id', 'PATCH /api/branches/:id/set-main',
-    'POST /api/taxes', 'PUT /api/taxes/:id', 'DELETE /api/taxes/:id',
     'POST /api/ceo/target',
     'POST /api/ceo/approvals/credit-customers/:id/approve',
     'POST /api/ceo/approvals/credit-customers/:id/reject');

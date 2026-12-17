@@ -116,8 +116,10 @@ function createTenantIsolation() {
         }
         if (canCacheOnClient && client.__tenant === want) return;
         client.__tenant = undefined; // unknown until both statements succeed
-        await client.query(want === null ? 'RESET ROLE' : `SET ROLE ${ROLE}`);
-        await client.query("SELECT set_config('app.current_tenant', $1, false)", [want || '']);
+        // One round trip, not two: the business number is digits only, so it is safe to write into the statement
+        if (want !== null && !/^\d+$/.test(want)) throw new Error('Bad business number');
+        await client.query(want === null ? "RESET ROLE; SELECT set_config('app.current_tenant', '', false)"
+            : `SET ROLE ${ROLE}; SELECT set_config('app.current_tenant', '${want}', false)`);
         client.__tenant = want;
     };
 

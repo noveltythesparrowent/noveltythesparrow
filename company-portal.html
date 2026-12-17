@@ -81,7 +81,10 @@
             <a href="/company-pricing" class="nav-item" style="text-decoration:none;color:inherit"><i
                     class="fas fa-tags"></i> Prices</a>
             <a href="#" class="nav-item" data-tab="company-profile">
-                <i class="fas fa-building"></i> Company profile and settings
+                <i class="fas fa-building"></i> Company Profile
+            </a>
+            <a href="#" class="nav-item" data-tab="settings">
+                <i class="fas fa-cog"></i> Settings
             </a>
         </div>
         <div class="user-profile">
@@ -568,8 +571,8 @@
                 <div style="display: flex; align-items: center;">
                     <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
                     <div class="header-title">
-                        <h2>Company profile and settings</h2>
-                        <p>Your company details, payment details for invoices, and preferences</p>
+                        <h2>Company profile</h2>
+                        <p>Who you are and how to reach you</p>
                     </div>
                 </div>
             </header>
@@ -676,15 +679,7 @@
                                     Number</label>
                                 <input type="text" id="profileRegNumber" placeholder="REG-XXXX-XXX">
                             </div>
-                            <div class="form-group">
-                                <label
-                                    style="font-size: 12px; font-weight: 700; color: #566176; text-transform: uppercase; letter-spacing: 0.5px;">Account
-                                    Status</label>
-                                <div id="profileStatusDisplay"
-                                    style="padding: 12px 16px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; color: #166534; font-weight: 600; font-size: 14px;">
-                                    <i class="fas fa-check-circle" style="margin-right: 6px;"></i> Active
-                                </div>
-                            </div>
+
                         </div>
                     </form>
                 </div>
@@ -736,25 +731,35 @@
                 <button class="btn btn-primary" onclick="handleSaveProfile()"><i class="fas fa-save"></i> Save
                     Profile</button>
             </div>
-        
-            <!-- Settings: payment details and preferences, on the same page as the profile -->
-            <div id="companySettingsPart">
 
+        </div>
+
+        <!-- Settings Tab: what appears on invoices, and the revenue target -->
+        <div id="settings" class="tab-content">
+            <header>
+                <div style="display: flex; align-items: center;">
+                    <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+                    <div class="header-title">
+                        <h2>Settings</h2>
+                        <p>How you get paid on invoices, and your monthly target</p>
+                    </div>
+                </div>
+            </header>
             <div class="content-section">
                 <div class="section-header">
-                    <h3 class="section-title">Details printed on your invoices</h3>
+                    <h3 class="section-title">Revenue target</h3>
                 </div>
                 <form id="companySettingsForm" onsubmit="handleSaveCompanySettings(event)">
                     <div class="form-grid">
-                        <div class="form-group">
+                        <div class="form-group" style="display:none">
                             <label>Name on invoices</label>
                             <input type="text" id="settingCompanyName" placeholder="NOVELTY THE SPARROW">
                         </div>
-                        <div class="form-group">
+                        <div class="form-group" style="display:none">
                             <label>Tax ID on invoices</label>
                             <input type="text" id="settingTaxId" placeholder="P000XXXXXXXX">
                         </div>
-                        <div class="form-group">
+                        <div class="form-group" style="display:none">
                             <label>Phone on invoices</label>
                             <input aria-label="Primary Phone" type="tel" id="settingPhone">
                         </div>
@@ -806,7 +811,7 @@
                 </form>
             </div>
         </div>
-        </div>
+
 
         <!-- Settings Tab -->
 

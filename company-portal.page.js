@@ -189,7 +189,8 @@
                 if (tabId === 'quick-sale') loadTaxes();
                 if (tabId === 'proforma') loadProformaInvoices();
                 if (tabId === 'transactions') loadCompanyTransactions();
-                if (tabId === 'company-profile') { loadCompanyProfile(); loadCompanySettings(); }
+                if (tabId === 'settings') loadCompanySettings();
+                if (tabId === 'company-profile') loadCompanyProfile();
             });
         });
 
@@ -1926,7 +1927,8 @@
 
                     // Status display
                     const statusDisplay = document.getElementById('profileStatusDisplay');
-                    if (profile.status === 'Active') {
+                    if (!statusDisplay) { /* the banner above carries the status */ }
+                    else if (profile.status === 'Active') {
                         statusDisplay.innerHTML = '<i class="fas fa-check-circle" style="margin-right: 6px;"></i> Active';
                         statusDisplay.style.background = '#f0fdf4';
                         statusDisplay.style.borderColor = '#bbf7d0';
@@ -2096,7 +2098,7 @@
 
         // Links such as company-portal#quick-sale open that tab; the old settings tab now lives with the profile
         const openLinkedTab = () => {
-            const wanted = location.hash.slice(1) === 'settings' ? 'company-profile' : location.hash.slice(1);
+            const wanted = location.hash.slice(1);
             if (wanted) document.querySelector(`.nav-item[data-tab="${wanted}"]`)?.click();
         };
         window.addEventListener('hashchange', openLinkedTab);

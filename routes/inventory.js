@@ -227,6 +227,11 @@ app.get('/api/products/full', authenticateToken, hideCosts, async (req, res) => 
         const dbUser = userRes.rows[0] || {};
 
         let userBranch = dbUser.store_location || req.user.store_location || 'Main Warehouse';
+        // Admins and CEOs belong to the main shop
+        if (req.user.role === 'admin' || req.user.role === 'ceo') {
+            const mainShop = (await pool.query('SELECT name FROM branches WHERE deleted_at IS NULL ORDER BY is_main DESC NULLS LAST, id LIMIT 1')).rows[0];
+            if (mainShop) userBranch = mainShop.name;
+        }
         const isRestricted = req.user.role !== 'admin' && req.user.role !== 'ceo';
 
         // Core mapping: Always link external company portals directly to the primary/main warehouse

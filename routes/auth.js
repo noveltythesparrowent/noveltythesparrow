@@ -153,7 +153,7 @@ app.get('/api/session', authenticateToken, async (req, res) => {
     if (req.user) {
         // The till needs to know whether this shop may sell below zero: only the main shop may
         let mainShop = true;
-        try {
+        if (req.user.role !== 'admin' && req.user.role !== 'ceo') try {
             const shop = (await pool.query('SELECT is_main FROM branches WHERE (id = $1 OR name = $2) AND deleted_at IS NULL ORDER BY (name = $2) DESC LIMIT 1', [req.user.store_id || null, req.user.store_location || null])).rows[0];
             if (shop) mainShop = shop.is_main === true;
         } catch { }

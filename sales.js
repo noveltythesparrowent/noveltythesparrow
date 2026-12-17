@@ -137,7 +137,9 @@ async function quote(db, user, items, promoCode) {
 
 async function branchFor(db, user) {
     // Sales always leave a shop, never the warehouse
-    const location = user.store_location || (await db.query(
+    // Admins and CEOs belong to the main shop, so what they sell comes off its shelf
+    const ownsMain = user.role === 'admin' || user.role === 'ceo';
+    const location = (!ownsMain && user.store_location) || (await db.query(
         'SELECT name FROM branches WHERE deleted_at IS NULL ORDER BY is_main DESC NULLS LAST, id LIMIT 1')).rows[0]?.name || 'Main Warehouse';
     const row = (await db.query('SELECT id, name, is_main FROM branches WHERE name = $1 OR location = $1', [location])).rows[0];
     return { id: row ? row.id : user.store_id || 1, name: row ? row.name : location, main: row ? row.is_main === true : true };

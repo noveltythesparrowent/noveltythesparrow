@@ -2107,3 +2107,6 @@ footer {
         font-size: 12px !important;
     }
 }
+
+/* Action buttons on the profile, settings and dialogs: an earlier .btn rule squeezed their padding to 2px */
+.btn.btn-primary, .btn.btn-success, .btn.btn-danger, button.btn-primary { padding: 11px 22px; text-transform: none; font-size: 14px; font-weight: 600; letter-spacing: 0; }

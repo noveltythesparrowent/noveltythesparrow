@@ -105,6 +105,20 @@
                 </div>
             </div>
 
+            <!-- Shop taxes: the manager sets the levies charged at this shop's till -->
+            <div class="settings-card" id="shopTaxCard" style="display:none">
+                <div class="card-header">
+                    <h2>Taxes charged at this shop</h2>
+                    <p>Levies added to every sale here, besides VAT above</p>
+                </div>
+                <div id="shopTaxList" class="form-group"></div>
+                <div class="form-grid">
+                    <div class="form-group"><label for="taxName">Name</label><input type="text" id="taxName" placeholder="e.g. NHIL"></div>
+                    <div class="form-group"><label for="taxRate">Rate (%)</label><input type="number" id="taxRate" step="0.01" min="0" max="100"></div>
+                </div>
+                <button type="button" class="btn-save" id="addTaxBtn" onclick="addShopTax()">Add or update tax</button>
+            </div>
+
             <!-- Receipt & POS Card -->
             <div class="settings-card">
                 <div class="card-header">

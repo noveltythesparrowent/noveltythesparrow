@@ -11,7 +11,15 @@ const show = (v, type) => v === null || v === undefined || v === '' ? '' : type 
     : type === 'datetime' ? new Date(v).toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : String(v);
 
 async function api(path, method = 'GET', body) {
-    const res = await fetch(path, { method, headers: { 'Authorization': `Bearer ${localStorage.getItem('authToken')}`, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+    // A busy server can fail a read once; reading again is harmless, writing again is not
+    let res;
+    for (let attempt = 0; ; attempt++) {
+        try {
+            res = await fetch(path, { method, headers: { 'Authorization': `Bearer ${localStorage.getItem('authToken')}`, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+        } catch (err) { if (method !== 'GET' || attempt >= 2) throw err; await new Promise(r => setTimeout(r, 700 * (attempt + 1))); continue; }
+        if (method === 'GET' && res.status >= 500 && attempt < 2) { await new Promise(r => setTimeout(r, 700 * (attempt + 1))); continue; }
+        break;
+    }
     if (res.status === 401) window.location.replace('/login');
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.message || 'The request failed');

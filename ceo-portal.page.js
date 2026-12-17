@@ -55,15 +55,16 @@
                     const picked = range.branch !== 'All Branches' ? branches.find(b => b.name === range.branch || b.location === range.branch) : null;
                     const bQuery = picked ? `&branch=${picked.id}` : '';
                     const query = `?from=${range.from}&to=${range.to}${bQuery}`;
+                    const side = p => p.catch(() => ({ rows: [], columns: [], failed: true }));
                     const [fin, daily, methods, items, staff, slow, bigRaw, hours] = await Promise.all([
                         api(`/api/ceo/financials${period()}&branch=${encodeURIComponent(range.branch)}`),
                         api(`/api/reports-centre/daily-summary${query}`),
-                        api(`/api/reports-centre/by-method${query}`),
-                        api(`/api/reports-centre/trending${query}`),
-                        api(`/api/reports-centre/sales-rep${query}`),
-                        api(`/api/reports-centre/slow-movers?branch=${picked ? picked.id : ''}`),
-                        api('/api/ceo/transactions/high-value'),
-                        api(`/api/reports-centre/hourly${query}`)
+                        side(api(`/api/reports-centre/by-method${query}`)),
+                        side(api(`/api/reports-centre/trending${query}`)),
+                        side(api(`/api/reports-centre/sales-rep${query}`)),
+                        side(api(`/api/reports-centre/slow-movers?branch=${picked ? picked.id : ''}`)),
+                        api('/api/ceo/transactions/high-value').catch(() => []),
+                        side(api(`/api/reports-centre/hourly${query}`))
                     ]);
                     const big = picked
                         ? bigRaw.filter(t => String(t.store_location || '').toLowerCase() === picked.name.toLowerCase())

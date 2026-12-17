@@ -169,3 +169,34 @@
                 window.location.replace('/login?logout=true');
             }
         }
+
+        const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+        // Shop taxes (managers set their own shop's levies; the CEO sets them for every shop)
+        async function loadShopTaxes() {
+            const card = document.getElementById('shopTaxCard');
+            try {
+                const res = await fetch('/api/taxes', { headers: { 'Authorization': `Bearer ${localStorage.getItem('authToken')}` } });
+                if (!res.ok) return;
+                const rules = await res.json();
+                card.style.display = '';
+                document.getElementById('shopTaxList').innerHTML = rules.length
+                    ? rules.map(r => `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #eee"><span>${esc(r.name)} · ${Number(r.rate)}%</span><button type="button" class="btn-link" onclick="removeShopTax(${Number(r.id)})">Remove</button></div>`).join('')
+                    : '<span style="color:#888">No extra taxes yet.</span>';
+            } catch (e) { console.error('Taxes', e); }
+        }
+        async function addShopTax() {
+            const name = document.getElementById('taxName').value.trim();
+            const rate = parseFloat(document.getElementById('taxRate').value);
+            const res = await fetch('/api/taxes', { method: 'POST', headers: { 'Authorization': `Bearer ${localStorage.getItem('authToken')}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ name, rate }) });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) return showNotification(data.message || 'Could not save the tax', 'error');
+            document.getElementById('taxName').value = ''; document.getElementById('taxRate').value = '';
+            showNotification('Tax saved', 'success'); loadShopTaxes();
+        }
+        async function removeShopTax(id) {
+            if (!confirm('Remove this tax? Future sales will no longer charge it.')) return;
+            const res = await fetch('/api/taxes/' + id, { method: 'DELETE', headers: { 'Authorization': `Bearer ${localStorage.getItem('authToken')}` } });
+            if (!res.ok) return showNotification('Could not remove the tax', 'error');
+            loadShopTaxes();
+        }
+        document.addEventListener('DOMContentLoaded', loadShopTaxes);
