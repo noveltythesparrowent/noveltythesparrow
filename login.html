@@ -284,7 +284,8 @@ function handleSuccessfulLogin(data, userType) {
         localStorage.setItem(isCompany ? 'companyUser' : 'currentUser', JSON.stringify(data.user));
         if (data.token) {
             localStorage.setItem('authToken', data.token);
-            if (isCompany) localStorage.setItem('companyToken', data.token);
+            // One identity per browser: a company sign-in and a staff sign-in must not leave each other's token behind
+            if (isCompany) localStorage.setItem('companyToken', data.token); else localStorage.removeItem('companyToken');
         }
     }
 

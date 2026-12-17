@@ -121,8 +121,12 @@ try {
             ssl,
             max: Number(process.env.DB_POOL_MAX) || (process.env.VERCEL ? 5 : (cleanConnStr.includes(':6543') ? 20 : 12)),
             statement_timeout: 15000,
-            idleTimeoutMillis: 30000,
-            connectionTimeoutMillis: 10000
+            // Serverless instances freeze between requests: drop idle connections early and keep live ones alive,
+            // so the first request after a pause is not handed a connection the database already closed
+            idleTimeoutMillis: 10000,
+            keepAlive: true,
+            keepAliveInitialDelayMillis: 5000,
+            connectionTimeoutMillis: 8000
         });
     } else {
         throw new Error('No database configuration found in environment. Set DATABASE_URL or PGHOST/PGUSER/PGPASSWORD/PGDATABASE.');
@@ -154,12 +158,24 @@ pool.connect = async function() {
 
 // Direct pool.query wrapper
 const originalPoolQuery = pool.query.bind(pool);
+const deadConnection = e => !!e && (/Connection terminated|ECONNRESET|EPIPE|ETIMEDOUT|timeout exceeded when trying to connect|connection error|Client has encountered/i.test(String(e.message)) || ['57P01', '08006', '08003', '08001'].includes(e.code));
 pool.query = async function(...args) {
-    const client = await pool.connect();
-    try {
-        return await client.query(...args);
-    } finally {
-        client.release();
+    for (let attempt = 0; ; attempt++) {
+        let client, sent = false;
+        try {
+            client = await pool.connect();
+            sent = true;
+            const result = await client.query(...args);
+            client.release();
+            return result;
+        } catch (err) {
+            if (client) client.release(deadConnection(err) ? err : undefined); // a dead connection is thrown away, not reused
+            // Try once more with a fresh connection when nothing was sent yet, or when the statement only reads
+            const sql = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].text) || '';
+            const reads = /^\s*(select|with)\b/i.test(sql);
+            if (attempt === 0 && deadConnection(err) && (!sent || reads)) continue;
+            throw err;
+        }
     }
 };
 

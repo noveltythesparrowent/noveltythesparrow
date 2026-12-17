@@ -97,7 +97,7 @@
     <script>
         const $ = id => document.getElementById(id);
         const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-        const me = (() => { try { return JSON.parse(atob((localStorage.getItem('authToken') || localStorage.getItem('companyToken')).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch { return {}; } })();
+        const me = (() => { try { return JSON.parse(atob(((/company-portal/.test(document.referrer) && localStorage.getItem('companyToken')) || localStorage.getItem('authToken') || localStorage.getItem('companyToken')).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch { return {}; } })();
         function say(text, bad) {
             $('msg').textContent = text; $('msg').className = bad ? 'bad' : ''; $('msg').hidden = false;
             clearTimeout(say.timer); say.timer = setTimeout(() => { $('msg').hidden = true; }, 5000);
@@ -115,6 +115,8 @@
         // The person in charge of an account sees only that account's prices
         const own = me.role === 'company' || me.role === 'business_client';
         const token = () => localStorage.getItem(own ? 'companyToken' : 'authToken');
+        // Whatever fails to load is said out loud, never left as a blank page
+        window.addEventListener('unhandledrejection', e => say((e.reason && e.reason.message) || 'Something went wrong. Refresh and try again.', true));
         let data = { products: [], customers: [] };
         const api = (path, method, body) => request('/api/company-admin/' + path, method, body);
         const account = () => $('account').value;

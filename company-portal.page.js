@@ -953,12 +953,18 @@
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
 
-                if (response.ok) {
-                    products = await response.json();
-                    displayProductsGrid();
+                if (response.status === 401) {
+                    showToast('Your session has ended. Please sign in again.', 'error');
+                    setTimeout(() => { window.location.href = '/login'; }, 1500);
+                    return;
                 }
+                if (!response.ok) throw new Error('Products could not be loaded (' + response.status + ')');
+                const list = await response.json();
+                products = Array.isArray(list) ? list : (list.products || list.data || []);
+                displayProductsGrid();
             } catch (error) {
                 console.error('Error loading products:', error);
+                showToast('Could not load products. Check your connection and refresh.', 'error');
             }
         }
 

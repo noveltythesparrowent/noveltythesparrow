@@ -1,6 +1,7 @@
 /* One menu, workspace status bar, live hub KPIs, and click-to-sort on every portal page. */
 (() => {
-    const rawToken = localStorage.getItem('authToken') || localStorage.getItem('companyToken');
+    // On the business portal (or a page opened from it) the company sign-in wins over any staff token left in this browser
+    const rawToken = ((/company-portal|company-pricing/.test(location.pathname) && /company-portal/.test(location.pathname + document.referrer) || /company-portal/.test(document.referrer)) && localStorage.getItem('companyToken')) || localStorage.getItem('authToken') || localStorage.getItem('companyToken');
     let payload = {};
     try { payload = JSON.parse(atob(rawToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch { }
     const role = (payload.role || payload.type || '').toLowerCase();

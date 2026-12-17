@@ -125,7 +125,7 @@
 
     // 6. Execute Immediate Synchronous Auth & RBAC Check
     const currentRoute = getCurrentRoute();
-    const token = localStorage.getItem('authToken') || localStorage.getItem('companyToken');
+    const token = ((/company-portal/.test(location.pathname) || /company-portal/.test(document.referrer)) && localStorage.getItem('companyToken')) || localStorage.getItem('authToken') || localStorage.getItem('companyToken');
     const userPayload = parseJwt(token);
 
     // Check Token Expiry
