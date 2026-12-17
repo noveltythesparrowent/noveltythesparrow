@@ -1548,10 +1548,7 @@
             e.stopPropagation();
             const open = document.getElementById('notifDropdown').classList.toggle('show');
             document.getElementById('userDropdown').classList.remove('show');
-            if (open) {
-                localStorage.setItem('pos_notifications_seen', new Date().toISOString());
-                renderNotifications();
-            }
+            if (open) renderNotifications();
         }
 
         function renderNotifications() {
@@ -1566,8 +1563,7 @@
                 badge.style.display = 'none';
                 console.log('No notifications to display');
             } else {
-                const seen = localStorage.getItem('pos_notifications_seen') || '';
-                const unread = notifications.filter(n => n.timestamp > seen).length;
+                const unread = notifications.filter(n => !n.read).length;
                 badge.textContent = unread;
                 badge.style.display = unread ? 'block' : 'none';
 
@@ -1578,8 +1574,8 @@
                     list.classList.remove('scrollable');
                 }
 
-                list.innerHTML = notifications.map(n => `
-            <div class="notif-item">
+                list.innerHTML = notifications.map((n, i) => `
+            <div class="notif-item ${n.read ? '' : 'unread'}" style="cursor:pointer;${n.read ? '' : 'border-left:3px solid var(--primary);font-weight:600;'}" onclick="readNotification(${i}, event)">
                 <div class="notif-content">
                     <div class="notif-item-title">${n.title}</div>
                     <div class="notif-item-desc">${n.message}</div>
@@ -1589,6 +1585,15 @@
         `).join('');
                 console.log('Rendered', notifications.length, 'notifications', notifications.length > 5 ? '(scrollable)' : '(no scroll)');
             }
+        }
+
+        // Clicking one alert marks only that one as read; the others keep counting
+        function readNotification(index, e) {
+            if (e) e.stopPropagation();
+            if (!notifications[index] || notifications[index].read) return;
+            notifications[index].read = true;
+            localStorage.setItem('pos_notifications', JSON.stringify(notifications));
+            renderNotifications();
         }
 
         function clearNotifications(e) {
