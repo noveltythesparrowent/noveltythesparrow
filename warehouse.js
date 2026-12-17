@@ -212,7 +212,7 @@ async function send(db, user, body) {
         const qty = whole(item.qty);
         const product = await lockProduct(db, user, item.id);
         if (product.at(WAREHOUSE) < qty) throw new StockError(`Only ${Math.max(product.at(WAREHOUSE), 0)} of ${product.name} in the warehouse`, 409);
-        await move(db, user, product, WAREHOUSE, -qty, 'Sent to shop', transfer.id, 'Transfer');
+        await move(db, user, product, WAREHOUSE, -qty, 'Sent to shop', transfer.id, 'Transfer', `to ${shop}`);
         sent.push({ product_id: product.id, barcode: product.barcode, name: product.name, qty });
     }
     await db.query('UPDATE stock_transfers SET items = $1 WHERE id = $2', [JSON.stringify(sent), transfer.id]);

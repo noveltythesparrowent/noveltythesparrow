@@ -798,9 +798,12 @@ app.post('/api/products/bulk', authenticateToken, upload.single('file'), async (
                 const stId = stRes.rows[0].id;
 
                 for (const item of stockTakeItems) {
-                    // fetch current system count (may have been just inserted)
-                    const sysRes = await pool.query('SELECT stock FROM products WHERE barcode = $1', [item.barcode]);
-                    const systemCount = (sysRes.rows[0] && sysRes.rows[0].stock) || 0;
+                    // the count to compare with is this shop's own figure, not the total across shops
+                    const sysRes = await pool.query(
+                        'SELECT COALESCE((stock_levels->>$2)::int, 0) AS branch_stock FROM products WHERE barcode = $1',
+                        [item.barcode, userBranch]
+                    );
+                    const systemCount = (sysRes.rows[0] && sysRes.rows[0].branch_stock) || 0;
                     const variance = item.physicalCount - systemCount;
                     await pool.query(
                         `INSERT INTO stock_take_items (stock_take_id, product_barcode, physical_count, system_count, variance, counted_by, counted_at)
