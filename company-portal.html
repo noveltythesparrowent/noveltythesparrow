@@ -81,10 +81,7 @@
             <a href="/company-pricing" class="nav-item" style="text-decoration:none;color:inherit"><i
                     class="fas fa-tags"></i> Prices</a>
             <a href="#" class="nav-item" data-tab="company-profile">
-                <i class="fas fa-building"></i> Company Profile
-            </a>
-            <a href="#" class="nav-item" data-tab="settings">
-                <i class="fas fa-cog"></i> Settings
+                <i class="fas fa-building"></i> Company profile and settings
             </a>
         </div>
         <div class="user-profile">
@@ -571,8 +568,8 @@
                 <div style="display: flex; align-items: center;">
                     <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
                     <div class="header-title">
-                        <h2>Company Profile</h2>
-                        <p>View and manage your company information</p>
+                        <h2>Company profile and settings</h2>
+                        <p>Your company details, payment details for invoices, and preferences</p>
                     </div>
                 </div>
             </header>
@@ -739,36 +736,26 @@
                 <button class="btn btn-primary" onclick="handleSaveProfile()"><i class="fas fa-save"></i> Save
                     Profile</button>
             </div>
-        </div>
-
-        <!-- Settings Tab -->
-        <div id="settings" class="tab-content">
-            <header>
-                <div style="display: flex; align-items: center;">
-                    <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
-                    <div class="header-title">
-                        <h2>Company Settings</h2>
-                        <p>Configure your business profile and portal preferences</p>
-                    </div>
-                </div>
-            </header>
+        
+            <!-- Settings: payment details and preferences, on the same page as the profile -->
+            <div id="companySettingsPart">
 
             <div class="content-section">
                 <div class="section-header">
-                    <h3 class="section-title">General Configuration</h3>
+                    <h3 class="section-title">Details printed on your invoices</h3>
                 </div>
                 <form id="companySettingsForm" onsubmit="handleSaveCompanySettings(event)">
                     <div class="form-grid">
                         <div class="form-group">
-                            <label>Company Name</label>
+                            <label>Name on invoices</label>
                             <input type="text" id="settingCompanyName" placeholder="NOVELTY THE SPARROW">
                         </div>
                         <div class="form-group">
-                            <label>Tax ID / TIN</label>
+                            <label>Tax ID on invoices</label>
                             <input type="text" id="settingTaxId" placeholder="P000XXXXXXXX">
                         </div>
                         <div class="form-group">
-                            <label>Primary Phone</label>
+                            <label>Phone on invoices</label>
                             <input aria-label="Primary Phone" type="tel" id="settingPhone">
                         </div>
                         <div class="form-group">
@@ -819,6 +806,10 @@
                 </form>
             </div>
         </div>
+        </div>
+
+        <!-- Settings Tab -->
+
 
         <!-- Payment Terms Modal -->
         <div id="paymentTermsModal" class="modal">

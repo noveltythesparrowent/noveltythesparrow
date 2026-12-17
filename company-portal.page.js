@@ -189,8 +189,7 @@
                 if (tabId === 'quick-sale') loadTaxes();
                 if (tabId === 'proforma') loadProformaInvoices();
                 if (tabId === 'transactions') loadCompanyTransactions();
-                if (tabId === 'settings') loadCompanySettings();
-                if (tabId === 'company-profile') loadCompanyProfile();
+                if (tabId === 'company-profile') { loadCompanyProfile(); loadCompanySettings(); }
             });
         });
 
@@ -2094,3 +2093,11 @@
             transactionsPage = 1;
             renderTable('transactions');
         }
+
+        // Links such as company-portal#quick-sale open that tab; the old settings tab now lives with the profile
+        const openLinkedTab = () => {
+            const wanted = location.hash.slice(1) === 'settings' ? 'company-profile' : location.hash.slice(1);
+            if (wanted) document.querySelector(`.nav-item[data-tab="${wanted}"]`)?.click();
+        };
+        window.addEventListener('hashchange', openLinkedTab);
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', openLinkedTab); else openLinkedTab();

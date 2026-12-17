@@ -140,8 +140,8 @@ async function branchFor(db, user) {
     // Sales always leave a shop, never the warehouse
     const location = user.store_location || (await db.query(
         'SELECT name FROM branches WHERE deleted_at IS NULL ORDER BY is_main DESC NULLS LAST, id LIMIT 1')).rows[0]?.name || 'Main Warehouse';
-    const row = (await db.query('SELECT id, name FROM branches WHERE name = $1 OR location = $1', [location])).rows[0];
-    return { id: row ? row.id : user.store_id || 1, name: row ? row.name : location };
+    const row = (await db.query('SELECT id, name, is_main FROM branches WHERE name = $1 OR location = $1', [location])).rows[0];
+    return { id: row ? row.id : user.store_id || 1, name: row ? row.name : location, main: row ? row.is_main === true : true };
 }
 
 /** direction -1 sells stock, +1 puts returned stock back. */
@@ -151,6 +151,11 @@ async function moveStock(db, user, items, direction, transactionId) {
         const productId = item.id || (await db.query('SELECT id FROM products WHERE barcode = $1 ORDER BY id LIMIT 1', [item.barcode])).rows[0]?.id;
         if (!productId) continue;
         const change = direction * item.qty;
+        // Only the main shop may sell stock it does not have; every other shop sells what is on its shelf
+        if (direction < 0 && !branch.main) {
+            const held = (await db.query('SELECT name, COALESCE((stock_levels->>$2::text)::int, 0) AS held FROM products WHERE id = $1 FOR UPDATE', [productId, branch.name])).rows[0];
+            if (held && held.held < item.qty) throw new SaleError(`Only ${Math.max(held.held, 0)} of ${held.name} left at ${branch.name}`, 409);
+        }
         await db.query(
             `UPDATE products SET stock = COALESCE(stock, 0) + $1::int,
                 stock_levels = jsonb_set(COALESCE(stock_levels, '{}'::jsonb), ARRAY[$3::text],

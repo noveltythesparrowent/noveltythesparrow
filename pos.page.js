@@ -768,7 +768,13 @@
             const price = parseFloat(product.price) || 0;
             const safeProduct = { ...product, price: price };
 
-            if (safeProduct.stock <= 0) {
+            const held = Number(safeProduct.stock) || 0;
+            const inCart = (cart.find(item => item.id === safeProduct.id)?.qty || 0);
+            if (window.currentUser && window.currentUser.can_sell_negative === false && inCart + 1 > held) {
+                notify(held <= 0 ? `${safeProduct.name} is out of stock at this shop.` : `Only ${held} of ${safeProduct.name} left at this shop.`, "error");
+                return;
+            }
+            if (held <= 0) {
                 notify(`Notice: ${safeProduct.name} is out of stock. Selling into negative.`, "warning");
             }
 
@@ -1015,6 +1021,10 @@
                 notify(`Returning ${item.qty} of ${item.name}`, 'info');
             } else {
                 // Normal mode
+                if (delta > 0 && window.currentUser && window.currentUser.can_sell_negative === false && item.qty + delta > (Number(item.stock) || 0)) {
+                    notify(`Only ${Math.max(Number(item.stock) || 0, 0)} of ${item.name} left at this shop.`, "error");
+                    return;
+                }
                 item.qty += delta;
                 if (item.qty <= 0) {
                     cart.splice(index, 1);

@@ -3,7 +3,7 @@
  * Novelty The Sparrow / Footprint Enterprise POS & ERP
  */
 
-const CACHE_NAME = 'novelty-pos-v43';
+const CACHE_NAME = 'novelty-pos-v45';
 const STATIC_ASSETS = [
     '/logo.png',
 
@@ -65,6 +65,8 @@ self.addEventListener('fetch', (event) => {
     if (event.request.method !== 'GET') return;
     const url = new URL(event.request.url);
     if (url.pathname.startsWith('/api/')) return;
+    // Scripts and fonts from other sites go straight to the browser: the worker's own fetch is held to a stricter rule and fails
+    if (url.origin !== self.location.origin) return;
 
     event.respondWith(
         fetch(event.request)
