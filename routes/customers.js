@@ -662,7 +662,7 @@ app.post('/api/customers/:id/email-statement', authenticateToken, async (req, re
                         Please find attached your account statement for <strong style="color: #7a0a14;">${monthName} ${year}</strong>.
                     </p>
                     
-                    <div style="background: white; padding: 20px; border-left: 4px solid #7a0a14; margin: 20px 0; border-radius: 6px;">
+                    <div style="background: white; padding: 20px; border: 1px solid #e5e7eb; margin: 20px 0; border-radius: 6px;">
                         <div style="display: flex; justify-content: space-between; margin-bottom: 15px;">
                             <span style="font-size: 13px; color: #666;">Credit Limit:</span>
                             <span style="font-size: 14px; font-weight: bold;">GHS ${parseFloat(customer.credit_limit).toFixed(2)}</span>

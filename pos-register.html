@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="brand.css">
     <style>h2 { font-size: 18px; } h3 { font-size: 15px; }</style>
     <script src="skeleton.js"></script>
+    <link rel="stylesheet" href="/finish.css">
 </head>
 <body>
     <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
@@ -29,29 +30,13 @@
             
         </div>
         <div class="nav-links">
-            <a href="dashboard" class="nav-item"><i class="fas fa-home"></i> Dashboard</a>
-            
-            <div class="nav-section">Sales & Finance</div>
-            <a href="sales-dashboard" class="nav-item"><i class="fas fa-chart-pie"></i> Sales</a>
-            <a href="profitability" class="nav-item"><i class="fas fa-file-invoice-dollar"></i> Profitability</a>
-            <a href="promotions" class="nav-item"><i class="fas fa-tags"></i> Promotions</a>
-
-            <div class="nav-section">Operations</div>
-            <a href="#" onclick="switchTab('overview'); return false;" class="nav-item active"><i class="fas fa-users"></i> Staff</a>
-            <a href="credit-customers" class="nav-item"><i class="fas fa-address-book"></i> Credit</a>
-            <a href="inventory" class="nav-item"><i class="fas fa-warehouse"></i> Inventory</a>
-            <a href="/warehouse" class="nav-item"><i class="fas fa-boxes"></i> Warehouse</a>
-            <a href="/company-pricing" class="nav-item"><i class="fas fa-building"></i> Company accounts</a>
-            <a href="/day-report" class="nav-item"><i class="fas fa-chart-line"></i> End of day</a>
-            <a href="reports" class="nav-item"><i class="fas fa-chart-line"></i> Reports</a>
-            <a href="settings" class="nav-item"><i class="fas fa-cog"></i> Settings</a>
         </div>
         <div class="user-profile">
             <div class="user-profile-row">
                 <div class="user-avatar"><i class="fas fa-user"></i></div>
             <div class="user-info">
-                <div style="font-weight: bold;" id="userName">...</div>
-                <div style="font-size: 12px; opacity: 0.7;" id="userRole">...</div>
+                <div style="font-weight: bold;" id="userName"></div>
+                <div style="font-size: 12px; opacity: 0.7;" id="userRole"></div>
             </div>
             </div>
             <button class="sidebar-logout-btn" onclick="logout()" title="Logout" aria-label="Logout"><i class="fas fa-sign-out-alt"></i></button>

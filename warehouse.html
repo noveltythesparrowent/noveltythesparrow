@@ -54,17 +54,17 @@
         strong + span { display: block; }
     </style>
     <script src="skeleton.js"></script>
+    <link rel="stylesheet" href="/finish.css">
 </head>
 <body>
     <div class="sidebar">
         <div class="brand"><img src="logo-mark.png" alt="Novelty" style="width:140px;height:auto"></div>
         <div class="nav-links">
-            <a href="warehouse" class="nav-item active"><i class="fas fa-boxes"></i> Warehouse</a>
         </div>
         <div class="user-profile">
             <div class="user-profile-row">
                 <div class="user-avatar"><i class="fas fa-user"></i></div>
-                <div class="user-info"><div style="font-weight:bold" id="userName">Staff</div><div style="font-size:12px;opacity:.8" id="userRole"></div></div>
+                <div class="user-info"><div style="font-weight:bold" id="userName"></div><div style="font-size:12px;opacity:.8" id="userRole"></div></div>
             </div>
             <button class="sidebar-logout-btn" onclick="window.authGuard.logout()" title="Log out" aria-label="Log out"><i class="fas fa-sign-out-alt"></i></button>
         </div>

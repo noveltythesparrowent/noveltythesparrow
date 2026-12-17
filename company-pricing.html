@@ -51,18 +51,17 @@
         @media (max-width: 768px) { body { display: block; } .menu-btn { display: inline-block; } .main-content { margin: 0 !important; padding: 16px; } }
     </style>
     <script src="skeleton.js"></script>
+    <link rel="stylesheet" href="/finish.css">
 </head>
 <body>
     <div class="sidebar">
         <div class="brand"><img src="logo-mark.png" alt="Novelty" style="width:140px;height:auto"></div>
         <div class="nav-links">
-            <a href="company-pricing" class="nav-item active"><i class="fas fa-building"></i> Company prices</a>
-            <a href="company-portal" class="nav-item"><i class="fas fa-arrow-left"></i> Back</a>
         </div>
         <div class="user-profile">
             <div class="user-profile-row">
                 <div class="user-avatar"><i class="fas fa-user"></i></div>
-                <div class="user-info"><div style="font-weight:bold" id="userName">Staff</div><div style="font-size:12px;opacity:.8" id="userRole"></div></div>
+                <div class="user-info"><div style="font-weight:bold" id="userName"></div><div style="font-size:12px;opacity:.8" id="userRole"></div></div>
             </div>
             <button class="sidebar-logout-btn" onclick="window.authGuard.logout()" title="Log out" aria-label="Log out"><i class="fas fa-sign-out-alt"></i></button>
         </div>
@@ -166,7 +165,6 @@
             document.title = 'Novelty The Sparrow | Company accounts';
             document.querySelector('h1').textContent = 'Company accounts';
             document.querySelector('h1').nextElementSibling.textContent = 'Payments received and credit accounts for each business.';
-            document.querySelector('.nav-item.active').lastChild.textContent = ' Company accounts';
         }
         const start = own ? load() : api('accounts').then(list => {
             $('account').innerHTML = list.map(a => `<option value="${a.id}">${esc(a.company_name)} (${esc(a.email)})</option>`).join('');

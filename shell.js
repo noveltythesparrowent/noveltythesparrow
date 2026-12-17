@@ -17,8 +17,9 @@
         ['Sales and finance', [['sales-dashboard', 'receipt', 'Sales'], ['profitability', 'coins', 'Profitability'], ['promotions', 'tags', 'Promotions'], ['credit-customers', 'address-book', 'Credit'], ['customers', 'user-friends', 'Customers'], ['company-pricing', 'briefcase', 'Company accounts']]],
         ['Operations', [['inventory', 'warehouse', 'Inventory'], ['warehouse', 'boxes', 'Warehouse'], ['pos-register', 'user-plus', 'Staff'], ['settings', 'cog', 'Settings']]]
     ];
+    const TILL = [['', [['pos', 'cash-register', 'Till'], ['transactions', 'receipt', 'Transactions']]]];
     const SHOP = ['Shop', [['dashboard', 'home', 'Dashboard'], ...MANAGER[1][1].slice(0, 5), ...MANAGER[2][1].filter(l => l[0] !== 'warehouse')]];
-    const MENUS = { ceo: EXEC, admin: [...EXEC, SHOP], manager: MANAGER, store_manager: MANAGER, warehouse: [['', [['warehouse', 'boxes', 'Warehouse']]]] };
+    const MENUS = { cashier: TILL, ceo: EXEC, admin: [...EXEC, SHOP], manager: MANAGER, store_manager: MANAGER, warehouse: [['', [['warehouse', 'boxes', 'Warehouse']]]] };
     // The price list is its own page; give it the business portal's menu
     if (location.pathname.startsWith('/company-pricing')) {
         MENUS.company = MENUS.business_client = [['', [
@@ -180,10 +181,18 @@
 
     const start = () => {
         document.head.appendChild(style);
-        document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="/finish.css">');
+        if (!document.querySelector('link[href="/finish.css"]')) document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="/finish.css">');
+        const draw = () => {
         drawMenu();
         drawTopBar();
-        summary();
+        const name = document.getElementById('userName'), kind = document.getElementById('userRole');
+        if (name && !name.textContent.trim()) name.textContent = payload.name || payload.company_name || payload.email || '';
+        if (kind && !kind.textContent.trim()) kind.textContent = role.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+        };
+        draw();
+        // Some pages build their menu after this script, and the figures need every script: finish when the page is complete
+        const finish = () => { draw(); summary(); };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', finish); else finish();
     };
 
     /* Live KPI strips for operational hubs & configuration screens */
@@ -255,5 +264,6 @@
 
     window.addEventListener('hashchange', drawMenu);
     window.addEventListener('reportchange', drawMenu);
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+    // This script sits at the end of the page: draw the menu and header now, not after every other download
+    start();
 })();
