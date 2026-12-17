@@ -180,3 +180,21 @@ header :focus-visible { outline-color: #fff; }
 .actions .btn-park { background: #475569; border-color: #475569; color: #fff; }
 .actions .btn-return { background: #9a4d00; border-color: #9a4d00; color: #fff; }
 .actions .btn:hover:not(:disabled) { filter: brightness(1.08); }
+
+/* Customer picker: a small box, adding someone new stays folded away */
+#customerModal .token-content { max-width: 340px; padding: 16px; text-align: left; }
+.cust-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.cust-head h3 { margin: 0; font-size: 16px; }
+.cust-close { width: 32px; height: 32px; margin: -4px -6px -4px 0; border: 0; border-radius: var(--r); background: none; font-size: 22px; line-height: 1; color: var(--ink-3); cursor: pointer; }
+.cust-close:hover { background: var(--line); }
+.cust-input { width: 100%; min-height: 42px; margin-bottom: 8px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r); font-size: 14px; }
+#custMatches { max-height: 176px; overflow-y: auto; }
+#custMatches p { margin: 2px 0 8px; font-size: 13px; color: var(--ink-3); }
+.cust-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px; border: 0; border-bottom: 1px solid var(--line); background: none; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+.cust-row:hover, .cust-row:focus-visible { background: var(--line); }
+.cust-row small { font-weight: 400; color: var(--ink-3); white-space: nowrap; }
+#custNew summary { padding: 8px 0; list-style: none; font-size: 14px; font-weight: 700; color: var(--brand); cursor: pointer; }
+#custNew summary::-webkit-details-marker { display: none; }
+#custNew .ui-btn { width: 100%; min-height: 42px; margin-bottom: 4px; }
+.cust-none { display: block; width: 100%; margin-top: 8px; padding: 10px 0 0; border: 0; border-top: 1px solid var(--line); background: none; font-size: 13px; color: var(--ink-3); cursor: pointer; }
+.cust-none:hover { color: var(--brand); }

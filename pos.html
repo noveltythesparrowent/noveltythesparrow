@@ -342,18 +342,20 @@
 
     <!-- Customer on this sale -->
     <div id="customerModal" class="token-modal" role="dialog" aria-modal="true" aria-labelledby="custTitle">
-        <form class="token-content" onsubmit="event.preventDefault(); saveCustomer();">
-            <h3 id="custTitle">Customer</h3>
-            <input id="custSearch" class="token-input" placeholder="Find by name or phone" aria-label="Find a customer" autocomplete="off" oninput="findCustomer()">
-            <div id="custMatches" style="max-height:180px;overflow:auto;margin-bottom:12px"></div>
-            <p style="margin-bottom:8px;color:var(--ink-3)">Or add a new one</p>
-            <input id="custName" class="token-input" placeholder="Name" aria-label="New customer name" autocomplete="off">
-            <input id="custPhone" class="token-input" type="tel" placeholder="Phone number" aria-label="New customer phone" autocomplete="off">
-            <div class="pay-buttons">
-                <button type="button" class="ui-btn" onclick="setCustomer(null); closeModal('customerModal')">No customer</button>
-                <button type="button" class="ui-btn" onclick="closeModal('customerModal')">Close</button>
-                <button type="submit" class="ui-btn ok">Save new</button>
+        <form class="token-content" onsubmit="event.preventDefault(); if (document.getElementById('custNew').open) saveCustomer();">
+            <div class="cust-head">
+                <h3 id="custTitle">Customer</h3>
+                <button type="button" class="cust-close" aria-label="Close" onclick="closeModal('customerModal')">&times;</button>
             </div>
+            <input id="custSearch" class="cust-input" placeholder="Find by name or phone" aria-label="Find a customer" autocomplete="off" oninput="findCustomer()">
+            <div id="custMatches" aria-live="polite"></div>
+            <details id="custNew">
+                <summary>+ New customer</summary>
+                <input id="custName" class="cust-input" placeholder="Name" aria-label="New customer name" autocomplete="off">
+                <input id="custPhone" class="cust-input" type="tel" placeholder="Phone number" aria-label="New customer phone" autocomplete="off">
+                <button type="submit" class="ui-btn ok">Save customer</button>
+            </details>
+            <button type="button" class="cust-none" onclick="setCustomer(null); closeModal('customerModal')">Continue without a customer</button>
         </form>
     </div>
 
@@ -1568,6 +1570,7 @@
         async function openCustomer() {
             for (const id of ['custSearch', 'custName', 'custPhone']) document.getElementById(id).value = '';
             document.getElementById('custMatches').innerHTML = '';
+            document.getElementById('custNew').open = false;
             openModal('customerModal');
             document.getElementById('custSearch').focus();
             try {
@@ -1580,7 +1583,8 @@
             const q = document.getElementById('custSearch').value.trim().toLowerCase();
             const found = q.length < 2 ? [] : customerList.filter(c => `${c.name} ${c.phone || ''}`.toLowerCase().includes(q)).slice(0, 8);
             document.getElementById('custMatches').innerHTML = found.map(c =>
-                `<button type="button" class="ui-btn" style="width:100%;text-align:left;margin-bottom:4px" data-customer="${Number(c.id)}">${esc(c.name)} ${esc(c.phone || '')}</button>`).join('');
+                `<button type="button" class="cust-row" data-customer="${Number(c.id)}"><span>${esc(c.name)}</span><small>${esc(c.phone || '')}</small></button>`).join('')
+                || (q.length < 2 ? '' : '<p>No match. Add them below.</p>');
         }
         document.getElementById('custMatches').addEventListener('click', e => {
             const b = e.target.closest('[data-customer]');
