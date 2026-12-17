@@ -387,7 +387,7 @@
             // Populate product options
             productList.forEach((product, index) => {
                 const optionDiv = document.createElement('div');
-                optionDiv.className = 'product-option';
+                optionDiv.className = 'product-option' + (unsellable(product) ? ' faded' : '');
                 optionDiv.onclick = () => selectProduct(product);
 
                 const stockInfo = product.stock > 0 ? `Stock: ${product.stock}` : 'Out of stock';
@@ -659,7 +659,7 @@
                             .replace(/</g, '&lt;');
                     box.innerHTML = matches.map(
                         (p, i) => `
-                <div class="suggestion-item" data-index="${i}" data-id="${p.id}" onclick="selectSuggestionById(this.dataset.id)">
+                <div class="suggestion-item ${unsellable(p) ? 'faded' : ''}" data-index="${i}" data-id="${p.id}" onclick="selectSuggestionById(this.dataset.id)">
                     <div>
                         <strong>${escAttr(p.name)}</strong>
                         <div class="suggestion-meta">${escAttr(p.barcode)} ${stockLabel(p)}</div>
@@ -768,7 +768,7 @@
             const price = parseFloat(product.price) || 0;
             const safeProduct = { ...product, price: price };
 
-            const held = Number(safeProduct.stock) || 0;
+            const held = heldHere(safeProduct);
             const inCart = (cart.find(item => item.id === safeProduct.id)?.qty || 0);
             if (window.currentUser && window.currentUser.can_sell_negative === false && inCart + 1 > held) {
                 notify(held <= 0 ? `${safeProduct.name} is out of stock at this shop.` : `Only ${held} of ${safeProduct.name} left at this shop.`, "error");
@@ -1021,8 +1021,8 @@
                 notify(`Returning ${item.qty} of ${item.name}`, 'info');
             } else {
                 // Normal mode
-                if (delta > 0 && window.currentUser && window.currentUser.can_sell_negative === false && item.qty + delta > (Number(item.stock) || 0)) {
-                    notify(`Only ${Math.max(Number(item.stock) || 0, 0)} of ${item.name} left at this shop.`, "error");
+                if (delta > 0 && window.currentUser && window.currentUser.can_sell_negative === false && item.qty + delta > heldHere(item)) {
+                    notify(`Only ${Math.max(heldHere(item), 0)} of ${item.name} left at this shop.`, "error");
                     return;
                 }
                 item.qty += delta;
@@ -1302,8 +1302,20 @@
         });
 
         // Shown in search results and on each cart line
+        // Only the main shop may sell what it does not have; in other shops an empty item is faded out
+        function unsellable(product) {
+            return !!(window.currentUser && window.currentUser.can_sell_negative === false && heldHere(product) <= 0);
+        }
+
+        // What this shop itself holds (an admin's list shows the total across shops and the warehouse)
+        function heldHere(product) {
+            if (!product) return 0;
+            const n = product.stock_for_branch !== undefined && product.stock_for_branch !== null ? product.stock_for_branch : product.stock;
+            return Number(n) || 0;
+        }
+
         function stockLabel(product) {
-            const n = product ? product.stock : null;
+            const n = product ? heldHere(product) : null;
             if (n === null || n === undefined) return '';
             const level = n <= 0 ? 'out' : n <= 5 ? 'low' : '';
             return `<span class="stock ${level}">${n <= 0 ? 'Out of stock' : n + ' left in stock'}</span>`;
