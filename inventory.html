@@ -2816,18 +2816,18 @@
                         <h2>${name}</h2>
                         <svg id="barcode"></svg>
                     </div>
-                    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"><\/script>
-                    <script>
-                        JsBarcode("#barcode", "${barcode}", {
-                            format: "CODE128", width: 2, height: 40, displayValue: true
-                        });
-                        window.onload = function() { window.print(); window.close(); }
-                    <\/script>
                 
 </body>
                 </html>
             `);
             printWindow.document.close();
+            const drawAndPrint = () => {
+                JsBarcode(printWindow.document.getElementById('barcode'), String(barcode), { format: 'CODE128', width: 2, height: 40, displayValue: true });
+                printWindow.print();
+                printWindow.close();
+            };
+            if (window.JsBarcode) setTimeout(drawAndPrint, 200);
+            else document.head.appendChild(Object.assign(document.createElement('script'), { src: 'https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js', onload: drawAndPrint }));
         }
 
         function exportLowStockPDF() {
@@ -4438,8 +4438,9 @@
                 html += `<tr><td>${p.name}</td><td>${p.barcode}</td><td>${p.category || ''}</td><td class="text-right">${p.stock}</td><td></td></tr>`;
             });
             
-            html += `</tbody></table><script>window.print();<\/script></body></html>`;
+            html += `</tbody></table></body></html>`;
             printWindow.document.write(html);
+            printWindow.setTimeout(() => printWindow.print(), 100);
             logClientActivity('PRINT_STOCK_SHEET', {});
             printWindow.document.close();
         }

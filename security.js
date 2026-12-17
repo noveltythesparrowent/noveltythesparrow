@@ -1,9 +1,17 @@
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
 const helmet = require('helmet');
 const { validationResult } = require('express-validator');
 
+// A fingerprint of every script written into our pages. A script injected by an attacker has none.
+const inlineScripts = [...new Set(fs.readdirSync(__dirname).filter(f => f.endsWith('.html')).flatMap(file =>
+    [...fs.readFileSync(path.join(__dirname, file), 'utf8').replace(/\r\n?/g, '\n').matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)]
+        .map(m => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`)))];
+
 // Security middleware
-const isProduction = process.env.NODE_ENV === 'production';
+const isProduction = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
 
 exports.securityHeaders = helmet({
     contentSecurityPolicy: {
@@ -11,7 +19,7 @@ exports.securityHeaders = helmet({
             defaultSrc: ["'self'"],
             scriptSrc: [
                 "'self'", 
-                "'unsafe-inline'", 
+                ...inlineScripts, 
                 'https://cdn.jsdelivr.net', 
                 'https://cdnjs.cloudflare.com', 
                 'https://unpkg.com', 
@@ -28,7 +36,6 @@ exports.securityHeaders = helmet({
             imgSrc: ["'self'", "data:", "https:", "blob:"],
             connectSrc: [
                 "'self'", 
-                'https://api.mtn.com', 
                 'https://cdn.jsdelivr.net', 
                 'https://cdnjs.cloudflare.com',
                 'https://cdn.sheetjs.com'
@@ -39,6 +46,9 @@ exports.securityHeaders = helmet({
                 'https://fonts.gstatic.com'
             ],
             frameAncestors: ["'self'"],
+            objectSrc: ["'none'"],
+            baseUri: ["'self'"],
+            formAction: ["'self'"],
             workerSrc: ["'self'", "blob:"],
             upgradeInsecureRequests: isProduction ? [] : null
         }

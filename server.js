@@ -36,6 +36,7 @@ const { body, validationResult } = require('express-validator');
 const crypto = require('crypto');
 const security = require('./security');
 const serveBrowserFiles = require('./static-files');
+const verifyAuditTrail = require('./audit-verify');
 const sales = require('./sales');
 const warehouse = require('./warehouse');
 const company = require('./company');
@@ -1118,6 +1119,40 @@ async function lockAuditTrail() {
                 RAISE EXCEPTION 'The audit trail cannot be changed';
             END $$`);
         await pool.query('CREATE OR REPLACE TRIGGER activity_logs_append_only BEFORE UPDATE OR DELETE ON activity_logs FOR EACH ROW EXECUTE FUNCTION keep_audit_trail()');
+        await pool.query('CREATE OR REPLACE TRIGGER activity_logs_no_truncate BEFORE TRUNCATE ON activity_logs FOR EACH STATEMENT EXECUTE FUNCTION keep_audit_trail()');
+        // Each line carries a fingerprint of itself and the one before, so a quiet edit or removal shows
+        await pool.query(`
+            ALTER TABLE activity_logs ADD COLUMN IF NOT EXISTS chain_seq BIGINT, ADD COLUMN IF NOT EXISTS prev_hash TEXT, ADD COLUMN IF NOT EXISTS hash TEXT;
+            CREATE TABLE IF NOT EXISTS audit_head (id INT PRIMARY KEY, seq BIGINT NOT NULL, hash TEXT NOT NULL);
+            INSERT INTO audit_head VALUES (1, 0, '') ON CONFLICT DO NOTHING;
+            CREATE OR REPLACE FUNCTION audit_fingerprint(line activity_logs) RETURNS text LANGUAGE sql AS $f$
+                SELECT encode(sha256(convert_to(COALESCE(line.prev_hash, '') || (to_jsonb(line) - 'hash' - 'prev_hash' - 'tenant_id')::text, 'UTF8')), 'hex')
+            $f$;
+            CREATE OR REPLACE FUNCTION chain_audit_line() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $f$
+            BEGIN
+                SELECT seq + 1, hash INTO NEW.chain_seq, NEW.prev_hash FROM audit_head WHERE id = 1 FOR UPDATE;
+                NEW.hash := audit_fingerprint(NEW);
+                UPDATE audit_head SET seq = NEW.chain_seq, hash = NEW.hash WHERE id = 1;
+                RETURN NEW;
+            END $f$;
+            CREATE OR REPLACE TRIGGER activity_logs_chain BEFORE INSERT ON activity_logs FOR EACH ROW EXECUTE FUNCTION chain_audit_line();
+            -- Runs as the owner, so it checks every line whoever asks
+            CREATE OR REPLACE FUNCTION verify_audit_trail(OUT checked int, OUT broken int, OUT complete boolean) LANGUAGE sql SECURITY DEFINER SET search_path = public AS $f$
+                WITH lines AS (
+                    SELECT chain_seq, prev_hash, hash, audit_fingerprint(a) AS expected,
+                           LAG(hash) OVER (ORDER BY chain_seq) AS before, LAG(chain_seq) OVER (ORDER BY chain_seq) AS before_seq
+                    FROM activity_logs a WHERE chain_seq IS NOT NULL
+                )
+                SELECT COUNT(*)::int,
+                       (COUNT(*) FILTER (WHERE hash <> expected OR (before IS NOT NULL AND (prev_hash <> before OR chain_seq <> before_seq + 1))))::int,
+                       COALESCE(MAX(chain_seq), 0) = (SELECT seq FROM audit_head WHERE id = 1)
+                FROM lines
+            $f$;
+        `);
+        // The request role may add lines, never move the marker itself
+        await pool.query(`DO $f$ BEGIN
+            IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pos_tenant') THEN REVOKE ALL ON audit_head FROM pos_tenant; END IF;
+        END $f$`);
     } catch (err) {
         console.error('Audit trail lock failed:', err.message);
     }
@@ -1525,6 +1560,7 @@ app.post('/login', loginLimiter, [
                     });
                 }
             }
+            await logActivity(req, 'LOGIN_FAILED', { email: String(req.body.email || '').slice(0, 100) });
             return res.status(401).json({
                 success: false,
                 message: 'Invalid credentials'
@@ -1544,6 +1580,7 @@ app.post('/login', loginLimiter, [
         // Verify password with bcrypt
         const validPassword = await bcrypt.compare(password, user.password);
         if (!validPassword) {
+            await logActivity(req, 'LOGIN_FAILED', { email: String(req.body.email || '').slice(0, 100) });
             return res.status(401).json({
                 success: false,
                 message: 'Invalid credentials'
@@ -1641,6 +1678,7 @@ app.post('/api/company/login', [
         );
 
         if (userResult.rows.length === 0) {
+            await logActivity(req, 'LOGIN_FAILED', { email: String(req.body.email || '').slice(0, 100) });
             return res.status(401).json({
                 success: false,
                 message: 'Invalid credentials'
@@ -1660,6 +1698,7 @@ app.post('/api/company/login', [
         // Verify password with bcrypt
         const validPassword = await bcrypt.compare(password, user.password);
         if (!validPassword) {
+            await logActivity(req, 'LOGIN_FAILED', { email: String(req.body.email || '').slice(0, 100) });
             return res.status(401).json({
                 success: false,
                 message: 'Invalid credentials'
@@ -2220,40 +2259,6 @@ app.post('/api/shifts/close', authenticateToken, async (req, res) => {
         if (result.rowCount === 0) return res.status(400).json({ message: 'No active shift to close' });
         res.json({ success: true });
     } catch (err) { console.error(err); res.status(500).json({ message: 'Server error' }); }
-});
-
-// Get shift history for reports
-app.get('/api/shifts/history', authenticateToken, async (req, res) => {
-    try {
-        const isRestricted = req.user.role !== 'admin' && req.user.role !== 'ceo';
-        const userBranch = req.user.store_location || 'Main Warehouse';
-
-        let query = `
-            SELECT s.*, u.name as user_name, u.store_location as branch,
-                   COALESCE(SUM(t.total_amount), 0) as total_sales
-            FROM shifts s
-            LEFT JOIN users u ON s.user_id = u.id
-            LEFT JOIN transactions t ON t.user_id = s.user_id 
-                AND t.created_at >= s.start_time 
-                AND (s.end_time IS NULL OR t.created_at <= s.end_time)
-                AND t.status = 'completed'
-        `;
-        let params = [];
-
-        // Filter by branch for non-admin/CEO users
-        if (isRestricted) {
-            query += ` WHERE u.store_location = $1`;
-            params.push(userBranch);
-        }
-
-        query += ` GROUP BY s.id, u.name, u.store_location ORDER BY s.start_time DESC`;
-
-        const result = await pool.query(query, params);
-        res.json(result.rows);
-    } catch (err) {
-        console.error('Shift history error:', err);
-        res.status(500).json({ message: 'Server error' });
-    }
 });
 
 // Promotions Endpoints
@@ -3841,25 +3846,6 @@ app.post('/api/purchase-orders/:id/receive', authenticateToken, async (req, res)
     } finally { client.release(); }
 });
 
-// Get Goods Received History
-app.get('/api/goods-received', authenticateToken, async (req, res) => {
-    try {
-        let query = `
-            SELECT gr.*, p.name as product_name 
-            FROM goods_received gr
-            JOIN products p ON gr.product_barcode = p.barcode
-        `;
-        let params = [];
-        if (req.user.role !== 'admin' && req.user.role !== 'ceo' && req.user.store_id) {
-            query += ' WHERE gr.branch_id = $1';
-            params.push(req.user.store_id);
-        }
-        query += ' ORDER BY gr.received_at DESC LIMIT 100';
-        const result = await pool.query(query, params);
-        res.json(result.rows);
-    } catch (err) { res.status(500).json({ message: 'Server error' }); }
-});
-
 // --- DISTRIBUTION ---
 app.get('/api/transfers', authenticateToken, async (req, res) => {
     try {
@@ -4075,30 +4061,6 @@ app.post('/api/transfers/:id/receive', authenticateToken, async (req, res) => {
     }
 });
 
-// --- STOCK CONTROL (Expiry & Batches) ---
-app.get('/api/batches/expiry', authenticateToken, async (req, res) => {
-    try {
-        let query = `
-            SELECT b.*, 
-                   (SELECT name FROM products p WHERE p.barcode = b.product_barcode ORDER BY id LIMIT 1) as name,
-                   (SELECT SUM(stock) FROM products p WHERE p.barcode = b.product_barcode) as current_stock
-            FROM product_batches b 
-            WHERE b.quantity > 0 
-        `;
-        let params = [];
-
-        if (req.user.role !== 'admin' && req.user.role !== 'ceo' && req.user.store_id) {
-            query += ` AND b.branch_id = $1`;
-            params.push(req.user.store_id);
-        }
-
-        query += ` ORDER BY b.expiry_date ASC`;
-
-        const result = await pool.query(query, params);
-        res.json(result.rows);
-    } catch (err) { res.status(500).json({ message: 'Server error' }); }
-});
-
 // Stock Take Adjustment
 app.post('/api/stock-take', authenticateToken, async (req, res) => {
     if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
@@ -4147,31 +4109,6 @@ app.post('/api/stock-take', authenticateToken, async (req, res) => {
         console.error(err);
         res.status(500).json({ message: 'Error processing stock take' });
     } finally { client.release(); }
-});
-
-// Reorder Suggestions
-app.get('/api/inventory/reorder', authenticateToken, hideCosts, async (req, res) => {
-    try {
-        let query;
-        let params = [];
-
-        if (req.user.role !== 'admin' && req.user.role !== 'ceo' && req.user.store_location) {
-            // Branch specific check using stock_levels JSON
-            query = `
-                SELECT * FROM products 
-                WHERE deleted_at IS NULL
-                AND (COALESCE(stock_levels->>$1, '0'))::int < COALESCE(reorder_level, 10)
-                ORDER BY (COALESCE(stock_levels->>$1, '0'))::int ASC
-            `;
-            params.push(req.user.store_location);
-        } else {
-            // Global check
-            query = 'SELECT * FROM products WHERE deleted_at IS NULL AND stock < COALESCE(reorder_level, 10) ORDER BY stock ASC';
-        }
-
-        const result = await pool.query(query, params);
-        res.json(result.rows);
-    } catch (err) { res.status(500).json({ message: 'Server error' }); }
 });
 
 // Negative Stock Analysis
@@ -4581,96 +4518,6 @@ app.get('/api/transactions/returns', authenticateToken, async (req, res) => {
     }
 });
 
-// Get Sales Summary (Accounts for Returns)
-app.get('/api/sales-summary', authenticateToken, async (req, res) => {
-    if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
-
-    try {
-        const { startDate, endDate, branchId } = req.query;
-
-        // Build WHERE clause
-        let whereClause = 'WHERE t.status = $1';
-        let params = ['completed'];
-        let paramIndex = 2;
-
-        if (startDate) {
-            whereClause += ` AND t.created_at >= $${paramIndex}`;
-            params.push(startDate);
-            paramIndex++;
-        }
-
-        if (endDate) {
-            whereClause += ` AND t.created_at <= $${paramIndex}`;
-            params.push(endDate);
-            paramIndex++;
-        }
-
-        if (branchId && req.user.role !== 'admin' && req.user.role !== 'ceo') {
-            whereClause += ` AND t.user_id IN (SELECT id FROM users WHERE store_id = $${paramIndex})`;
-            params.push(branchId);
-            paramIndex++;
-        }
-
-        // Get sales data with returns accounted for
-        const query = `
-            SELECT 
-                COUNT(*) as total_transactions,
-                COUNT(CASE WHEN t.is_return = FALSE THEN 1 END) as sales_transactions,
-                COUNT(CASE WHEN t.is_return = TRUE THEN 1 END) as return_transactions,
-                COALESCE(SUM(CASE WHEN t.is_return = FALSE THEN t.total_amount ELSE 0 END), 0) as gross_sales,
-                COALESCE(SUM(CASE WHEN t.is_return = TRUE THEN t.total_amount ELSE 0 END), 0) as returns_amount,
-                COALESCE(SUM(CASE WHEN t.is_return = FALSE THEN t.total_amount ELSE 0 END), 0) + 
-                COALESCE(SUM(CASE WHEN t.is_return = TRUE THEN t.total_amount ELSE 0 END), 0) as net_sales,
-                COALESCE(SUM(t.total_amount), 0) as total_amount
-            FROM transactions t
-            ${whereClause}
-        `;
-
-        const result = await pool.query(query, params);
-
-        // Get top selling products (excluding returns)
-        const productsQuery = `
-            SELECT 
-                p.name,
-                SUM(CASE WHEN t.is_return = FALSE THEN (item->>'qty')::int ELSE 0 END) as total_sold,
-                SUM(CASE WHEN t.is_return = TRUE THEN (item->>'qty')::int ELSE 0 END) as total_returned,
-                SUM(CASE WHEN t.is_return = FALSE THEN (item->>'qty')::int ELSE 0 END) - 
-                SUM(CASE WHEN t.is_return = TRUE THEN (item->>'qty')::int ELSE 0 END) as net_sold
-            FROM transactions t, jsonb_array_elements(t.items) as item
-            JOIN products p ON p.barcode = item->>'barcode'
-            ${whereClause}
-            GROUP BY p.name
-            ORDER BY net_sold DESC
-            LIMIT 10
-        `;
-
-        const productsResult = await pool.query(productsQuery, params);
-
-        res.json({
-            summary: result.rows[0],
-            topProducts: productsResult.rows
-        });
-
-    } catch (err) {
-        console.error('Error fetching sales summary:', err);
-        res.status(500).json({ message: 'Server error' });
-    }
-});
-
-// --- DEBUG: Check Database Schema (admin only) ---
-app.get('/api/debug/schema/:tableName', authenticateToken, async (req, res) => {
-    if (req.user.role !== 'admin' && req.user.role !== 'ceo') {
-        return res.status(403).json({ message: 'Unauthorized' });
-    }
-    try {
-        const result = await pool.query(
-            "SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_name = $1",
-            [req.params.tableName]
-        );
-        res.json(result.rows);
-    } catch (err) { res.status(500).json({ message: 'Error fetching schema' }); }
-});
-
 // Helper function to get branch name from user location
 async function getBranchNameFromLocation(userLocation, pool) {
     try {
@@ -4923,57 +4770,6 @@ app.get('/api/ceo/branches', authenticateToken, async (req, res) => {
     }
 });
 
-// 3. Risk & Audit Radar
-app.get('/api/ceo/risks', authenticateToken, async (req, res) => {
-    if (req.user.role !== 'admin' && req.user.role !== 'ceo') return res.status(403).json({ message: 'Unauthorized' });
-
-    try {
-        const risks = [];
-
-        // Risk: Low Stock Only
-        const lowStockRes = await pool.query(`
-            SELECT COUNT(*) as count FROM products WHERE deleted_at IS NULL AND stock <= reorder_level
-        `);
-
-        if (parseInt(lowStockRes.rows[0].count) > 0) {
-            risks.push({ type: 'Stockout Risk', message: `${lowStockRes.rows[0].count} items are critically low on stock.`, severity: 'high' });
-        }
-
-        await logActivity(req, 'VIEW_CEO_RISKS');
-        res.json(risks);
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: 'Server error' });
-    }
-});
-
-// 4. Analytics Trend (Revenue vs Cost vs Forecast)
-app.get('/api/ceo/analytics/trend', authenticateToken, async (req, res) => {
-    if (req.user.role !== 'admin' && req.user.role !== 'ceo') return res.status(403).json({ message: 'Unauthorized' });
-    try {
-        // Get last 7 days revenue
-        const result = await pool.query(`
-            SELECT TO_CHAR(created_at, 'Dy') as day, SUM(total_amount) as revenue
-            FROM transactions 
-            WHERE LOWER(status) = 'completed' AND created_at >= NOW() - INTERVAL '7 days'
-            GROUP BY day, DATE(created_at)
-            ORDER BY DATE(created_at)
-        `);
-
-        // Fill in data (mocking costs/forecast for demo visualization)
-        const labels = result.rows.map(r => r.day);
-        const revenue = result.rows.map(r => parseFloat(r.revenue));
-        const costs = revenue.map(r => r * 0.7); // Est. 70% cost
-        const forecast = revenue.map(r => r * 1.1); // Simple +10% forecast
-
-        await logActivity(req, 'VIEW_CEO_ANALYTICS');
-        res.json({ labels, revenue, costs, forecast });
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: "Server error" });
-    }
-});
-
 // 5. Pending Credit Approvals
 app.get('/api/ceo/approvals/credit-customers', authenticateToken, async (req, res) => {
     if (req.user.role !== 'admin' && req.user.role !== 'ceo') return res.status(403).json({ message: 'Unauthorized' });
@@ -5059,22 +4855,6 @@ app.post('/api/ceo/approvals/credit-customers/:id/reject', authenticateToken, as
     }
 });
 
-// 12. Peak Sales Hours (New)
-app.get('/api/ceo/analytics/peak-hours', authenticateToken, async (req, res) => {
-    if (req.user.role !== 'admin' && req.user.role !== 'ceo') return res.status(403).json({ message: 'Unauthorized' });
-    try {
-        const result = await pool.query(`
-            SELECT EXTRACT(HOUR FROM created_at) as hour, COUNT(*) as count, SUM(total_amount) as revenue
-            FROM transactions
-            WHERE status = 'completed' AND created_at >= date_trunc('month', CURRENT_DATE)
-            GROUP BY hour
-            ORDER BY hour
-        `);
-        await logActivity(req, 'VIEW_CEO_PEAK_HOURS');
-        res.json(result.rows);
-    } catch (err) { res.status(500).json({ message: "Server error" }); }
-});
-
 // 13. High Value Transactions (New)
 app.get('/api/ceo/transactions/high-value', authenticateToken, async (req, res) => {
     if (req.user.role !== 'admin' && req.user.role !== 'ceo') return res.status(403).json({ message: 'Unauthorized' });
@@ -5092,194 +4872,7 @@ app.get('/api/ceo/transactions/high-value', authenticateToken, async (req, res) 
     } catch (err) { res.status(500).json({ message: "Server error" }); }
 });
 
-// 8. Staff Performance
-app.get('/api/ceo/staff-performance', authenticateToken, async (req, res) => {
-    if (req.user.role !== 'admin' && req.user.role !== 'ceo') return res.status(403).json({ message: 'Unauthorized' });
-    try {
-        const result = await pool.query(`
-            SELECT u.name, COUNT(CASE WHEN t.is_return = FALSE THEN 1 END) as transactions, SUM(t.total_amount) as sales
-            FROM users u
-            LEFT JOIN transactions t ON u.id = t.user_id
-            WHERE t.status = 'completed' AND t.created_at >= date_trunc('month', CURRENT_DATE)
-            GROUP BY u.id, u.name
-            ORDER BY sales DESC
-            LIMIT 10
-        `);
-
-        const staff = result.rows.map(r => ({
-            name: r.name,
-            transactions: r.transactions,
-            sales: r.sales || 0,
-            performance: parseFloat(r.sales) > 5000 ? 'High' : 'Normal'
-        }));
-
-        const countRes = await pool.query("SELECT COUNT(*) FROM users WHERE status = 'Active' AND deleted_at IS NULL");
-
-        await logActivity(req, 'VIEW_CEO_STAFF_PERFORMANCE');
-        res.json({ staff, headcount: countRes.rows[0].count });
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: "Server error" });
-    }
-});
-
-// 9. Low Stock (CEO View)
-app.get('/api/ceo/inventory/low-stock', authenticateToken, async (req, res) => {
-    if (req.user.role !== 'admin' && req.user.role !== 'ceo') return res.status(403).json({ message: 'Unauthorized' });
-    try {
-        const result = await pool.query(`
-            SELECT name, stock, reorder_level 
-            FROM products 
-            WHERE stock <= reorder_level 
-            ORDER BY stock ASC 
-            LIMIT 10
-        `);
-        await logActivity(req, 'VIEW_CEO_LOW_STOCK');
-        res.json(result.rows);
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: "Server error" });
-    }
-});
-
-// 10. Tech Status (Mock)
-app.get('/api/ceo/tech-status', authenticateToken, async (req, res) => {
-    if (req.user.role !== 'admin' && req.user.role !== 'ceo') return res.status(403).json({ message: 'Unauthorized' });
-    await logActivity(req, 'VIEW_CEO_TECH_STATUS');
-    res.json([
-        { service: 'Database Server', status: 'Operational', latency: '24ms', lastAudit: 'Today' },
-        { service: 'API Gateway', status: 'Operational', latency: '45ms', lastAudit: 'Today' },
-        { service: 'Backup Systems', status: 'Operational', latency: '-', lastAudit: 'Yesterday' },
-        { service: 'Payment Gateway', status: 'Operational', latency: '120ms', lastAudit: 'Today' }
-    ]);
-});
-
-// 11. Strategy (Mock)
-app.get('/api/ceo/strategy', authenticateToken, async (req, res) => {
-    if (req.user.role !== 'admin' && req.user.role !== 'ceo') return res.status(403).json({ message: 'Unauthorized' });
-    await logActivity(req, 'VIEW_CEO_STRATEGY');
-    res.json([
-        { initiative: 'Northern Expansion', owner: 'COO', budget: '₵500k', burnRate: '12%', status: 'On Track' },
-        { initiative: 'Digital Transformation', owner: 'CTO', budget: '₵200k', burnRate: '45%', status: 'At Risk' },
-        { initiative: 'Staff Training Q1', owner: 'HR', budget: '₵50k', burnRate: '80%', status: 'Completed' }
-    ]);
-});
-
 // ============ CEO: Aggregation endpoints (paged, branch-aware) ============
-
-// GET /api/ceo/suppliers?branch=&limit=&offset=
-app.get('/api/ceo/suppliers', authenticateToken, async (req, res) => {
-    if (req.user.role !== 'admin' && req.user.role !== 'ceo') return res.status(403).json({ message: 'Unauthorized' });
-    try {
-        const { branch, limit = 50, offset = 0 } = req.query;
-        const lim = Math.min(parseInt(limit) || 50, 100);
-        const off = parseInt(offset) || 0;
-
-        let params = [];
-        let where = '';
-        if (branch && branch !== 'All Branches') {
-            // try resolve branch id by name or location
-            const branchRes = await pool.query('SELECT id FROM branches WHERE name = $1 OR location = $1 LIMIT 1', [branch]);
-            if (branchRes.rows.length > 0) {
-                params.push(branchRes.rows[0].id);
-                where = 'WHERE s.branch_id = $1';
-            } else {
-                // fallback to no-match
-                where = 'WHERE 1=0';
-            }
-        }
-
-        const q = `SELECT s.id, s.name, s.contact_person, s.phone, s.email, s.address, s.branch_id FROM suppliers s ${where} ORDER BY s.name LIMIT ${lim} OFFSET ${off}`;
-        const result = await pool.query(q, params);
-        const data = { items: result.rows, count: result.rowCount };
-
-        await logActivity(req, 'VIEW_CEO_SUPPLIERS', { branch });
-        res.json(data);
-    } catch (e) { console.error(e); res.status(500).json({ message: 'Server error' }); }
-});
-
-// GET /api/ceo/purchase-orders?branch=&status=&limit=&offset=
-app.get('/api/ceo/purchase-orders', authenticateToken, async (req, res) => {
-    if (req.user.role !== 'admin' && req.user.role !== 'ceo') return res.status(403).json({ message: 'Unauthorized' });
-    try {
-        const { branch, status, limit = 50, offset = 0 } = req.query;
-        const lim = Math.min(parseInt(limit) || 50, 200);
-        const off = parseInt(offset) || 0;
-
-        const params = [];
-        let whereClauses = [];
-        if (status) { params.push(status); whereClauses.push(`po.status = $${params.length}`); }
-        if (branch && branch !== 'All Branches') {
-            const branchRes = await pool.query('SELECT id FROM branches WHERE name = $1 OR location = $1 LIMIT 1', [branch]);
-            if (branchRes.rows.length > 0) { params.push(branchRes.rows[0].id); whereClauses.push(`po.branch_id = $${params.length}`); }
-            else whereClauses.push('1=0');
-        }
-
-        const where = whereClauses.length ? ('WHERE ' + whereClauses.join(' AND ')) : '';
-        const q = `SELECT po.id, po.supplier_id, po.total_amount, po.status, po.created_at, s.name as supplier_name, po.branch_id, b.name as branch_name FROM purchase_orders po LEFT JOIN suppliers s ON po.supplier_id = s.id LEFT JOIN branches b ON po.branch_id = b.id ${where} ORDER BY po.created_at DESC LIMIT ${lim} OFFSET ${off}`;
-        const result = await pool.query(q, params);
-        const data = { items: result.rows, count: result.rowCount };
-
-        await logActivity(req, 'VIEW_CEO_POS', { branch, status });
-        res.json(data);
-    } catch (e) { console.error(e); res.status(500).json({ message: 'Server error' }); }
-});
-
-// GET /api/ceo/top-products?branch=&start=&end=&limit=
-app.get('/api/ceo/top-products', authenticateToken, async (req, res) => {
-    if (req.user.role !== 'admin' && req.user.role !== 'ceo') return res.status(403).json({ message: 'Unauthorized' });
-    try {
-        const { branch, start, end, limit = 10 } = req.query;
-        const lim = Math.min(parseInt(limit) || 10, 100);
-        const startDate = start || (new Date(new Date().getFullYear(), new Date().getMonth(), 1)).toISOString();
-        const endDate = end || new Date().toISOString();
-
-        const params = [startDate, endDate];
-        let branchFilter = '';
-        if (branch && branch !== 'All Branches') {
-            params.push(branch);
-            branchFilter = `AND store_location = $${params.length}`;
-        }
-        const q = `
-            SELECT item->>'name' as name, SUM(CASE WHEN is_return = TRUE THEN -1 ELSE 1 END * (item->>'qty')::int) as qty, SUM(CASE WHEN is_return = TRUE THEN -1 ELSE 1 END * ((item->>'qty')::int * (item->>'price')::numeric)) as revenue
-            FROM transactions, jsonb_array_elements(items) as item
-            WHERE status = 'completed' AND created_at BETWEEN $1 AND $2 ${branchFilter}
-            GROUP BY item->>'name'
-            ORDER BY revenue DESC
-            LIMIT ${lim}
-        `;
-        const result = await pool.query(q, params);
-        const data = { items: result.rows };
-
-        await logActivity(req, 'VIEW_CEO_TOP_PRODUCTS', { branch, start: startDate, end: endDate });
-        res.json(data);
-    } catch (e) { console.error(e); res.status(500).json({ message: 'Server error' }); }
-});
-
-// GET /api/ceo/branch-performance?start=&end=&limit=
-app.get('/api/ceo/branch-performance', authenticateToken, async (req, res) => {
-    if (req.user.role !== 'admin' && req.user.role !== 'ceo') return res.status(403).json({ message: 'Unauthorized' });
-    try {
-        const { start, end, limit = 50 } = req.query;
-        const lim = Math.min(parseInt(limit) || 50, 500);
-        const startDate = start || (new Date(new Date().getFullYear(), new Date().getMonth(), 1)).toISOString();
-        const endDate = end || new Date().toISOString();
-
-        const q = `
-            SELECT COALESCE(store_location, 'Main Branch') as branch, COUNT(CASE WHEN is_return = FALSE THEN 1 END) as txn_count, SUM(total_amount) as revenue
-            FROM transactions
-            WHERE status = 'completed' AND created_at BETWEEN $1 AND $2
-            GROUP BY store_location
-            ORDER BY revenue DESC
-            LIMIT ${lim}
-        `;
-        const result = await pool.query(q, [startDate, endDate]);
-        const data = result.rows;
-
-        await logActivity(req, 'VIEW_CEO_BRANCH_PERFORMANCE', { start: startDate, end: endDate });
-        res.json(data);
-    } catch (e) { console.error(e); res.status(500).json({ message: 'Server error' }); }
-});
 
 // Run sales work in one database transaction
 async function inTransaction(work) {
@@ -5351,53 +4944,6 @@ app.get('/api/batches/product/:barcode', authenticateToken, hideCosts, async (re
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Error fetching product batches' });
-    }
-});
-
-// 8. Get expiring batches (FEFO alert)
-app.get('/api/batches/expiring/:days', authenticateToken, async (req, res) => {
-    const { days } = req.params;
-    const userBranchId = req.user.store_id;
-    const isRestricted = req.user.role !== 'admin' && req.user.role !== 'ceo';
-
-    try {
-        let query = `
-            SELECT pb.*, p.name, p.selling_unit,
-                EXTRACT(DAY FROM pb.expiry_date - CURRENT_DATE) as days_to_expiry
-            FROM product_batches pb
-            JOIN products p ON pb.product_barcode = p.barcode
-            WHERE pb.status = 'Active'
-            AND pb.expiry_date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '1 day' * $1
-        `;
-        let params = [days];
-
-        if (isRestricted && userBranchId) {
-            query += ` AND pb.branch_id = $2`;
-            params.push(userBranchId);
-        }
-
-        query += ` ORDER BY pb.expiry_date ASC`;
-
-        const result = await pool.query(query, params);
-        res.json(result.rows);
-    } catch (err) {
-        res.status(500).json({ message: 'Error fetching expiring batches' });
-    }
-});
-
-// 9. Get next available batch (FIFO/FEFO)
-app.get('/api/batches/next/:product_barcode', authenticateToken, hideCosts, async (req, res) => {
-    const { product_barcode } = req.params;
-    try {
-        const result = await pool.query(`
-            SELECT * FROM product_batches
-            WHERE product_barcode = $1 AND status = 'Active' AND quantity_available > 0
-            ORDER BY expiry_date ASC, created_at ASC
-            LIMIT 1
-        `, [product_barcode]);
-        res.json(result.rows[0] || null);
-    } catch (err) {
-        res.status(500).json({ message: 'Error fetching next batch' });
     }
 });
 
@@ -5557,309 +5103,6 @@ app.get('/api/stock-adjustments', authenticateToken, async (req, res) => {
         const result = await pool.query(query, params);
         res.json(result.rows);
     } catch (err) { res.status(500).json({ message: 'Server error' }); }
-});
-
-// 11. Start stock take
-app.post('/api/stock-takes', authenticateToken, async (req, res) => {
-    const { branch_id, created_by } = req.body;
-    try {
-        const result = await pool.query(`
-            INSERT INTO stock_takes (stock_take_date, branch_id, created_by, status)
-            VALUES (CURRENT_DATE, $1, $2, 'In Progress')
-            RETURNING id
-        `, [branch_id, created_by]);
-        await logActivity(req, 'START_STOCK_TAKE', { branch_id });
-        res.json({ success: true, id: result.rows[0].id });
-    } catch (err) {
-        res.status(500).json({ message: 'Error starting stock take' });
-    }
-});
-
-// Get Stock Takes History
-app.get('/api/stock-takes', authenticateToken, async (req, res) => {
-    try {
-        let query = `
-            SELECT st.*, u.name as created_by_name 
-            FROM stock_takes st
-            LEFT JOIN users u ON st.created_by = u.id
-        `;
-        let params = [];
-        if (req.user.role !== 'admin' && req.user.role !== 'ceo' && req.user.store_id) {
-            query += ` WHERE st.branch_id = $1`;
-            params.push(req.user.store_id);
-        }
-        query += ` ORDER BY st.stock_take_date DESC`;
-        const result = await pool.query(query, params);
-        res.json(result.rows);
-    } catch (err) { res.status(500).json({ message: 'Server error' }); }
-});
-
-// 12. Record stock take item
-app.post('/api/stock-takes/:id/items', authenticateToken, async (req, res) => {
-    const { id } = req.params;
-    const { product_barcode, physical_count, counted_by } = req.body;
-    try {
-        const systemCount = await pool.query('SELECT stock FROM products WHERE barcode = $1', [product_barcode]);
-        const variance = physical_count - systemCount.rows[0].stock;
-
-        await pool.query(`
-            INSERT INTO stock_take_items (stock_take_id, product_barcode, physical_count, system_count, variance, counted_by, counted_at)
-            VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP)
-        `, [id, product_barcode, physical_count, systemCount.rows[0].stock, variance, counted_by]);
-
-        res.json({ success: true, variance });
-    } catch (err) {
-        res.status(500).json({ message: 'Error recording stock count' });
-    }
-});
-
-// 13. Approve stock take
-app.post('/api/stock-takes/:id/approve', authenticateToken, async (req, res) => {
-    const { id } = req.params;
-    const { approved_by } = req.body;
-    try {
-        const branchRes = await pool.query('SELECT branch_id FROM stock_takes WHERE id = $1', [id]);
-        const bId = branchRes.rows[0]?.branch_id || 1;
-        const branchName = bId == 2 ? 'Accra Branch' : (bId == 3 ? 'Kumasi Branch' : 'Main Warehouse');
-
-        const items = await pool.query('SELECT * FROM stock_take_items WHERE stock_take_id = $1', [id]);
-        for (const item of items.rows) {
-            if (item.variance !== 0) {
-                await pool.query(`
-                    UPDATE products 
-                    SET stock = COALESCE(stock, 0) + $1,
-                        stock_levels = jsonb_set(
-                            COALESCE(stock_levels, '{}'::jsonb), 
-                            ARRAY[$3::text], 
-                            to_jsonb(COALESCE((stock_levels->>$3::text)::int, 0) + $1)
-                        )
-                    WHERE barcode = $2
-                `, [item.variance, item.product_barcode, branchName]);
-
-                await pool.query(`
-                    INSERT INTO inventory_audit_log (action_type, product_barcode, quantity_before, quantity_after, reference_id, reference_type, user_id)
-                    VALUES ('Stock Take Variance', $1, $2, $3, $4, 'Stock Take', $5)
-                `, [item.product_barcode, item.system_count, item.physical_count, id, approved_by]);
-            }
-        }
-        const varianceResult = await pool.query('SELECT COALESCE(SUM(variance), 0) as total_variance FROM stock_take_items WHERE stock_take_id = $1', [id]);
-        await pool.query(`
-            UPDATE stock_takes SET status = 'Approved', approved_by = $1, completed_at = CURRENT_TIMESTAMP, variance_total = $2 WHERE id = $3
-        `, [approved_by, varianceResult.rows[0].total_variance, id]);
-        await logActivity(req, 'APPROVE_STOCK_TAKE', { id, total_variance: varianceResult.rows[0].total_variance });
-        res.json({ success: true, message: 'Stock take approved' });
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: 'Error approving stock take' });
-    }
-});
-
-// 14. Check reorder alerts
-app.post('/api/reorder/check', authenticateToken, async (req, res) => {
-    const { branch_id } = req.body;
-    try {
-        const result = await pool.query(`
-            SELECT p.barcode, p.name, p.stock, p.reorder_level,
-                CASE 
-                    WHEN p.stock = 0 THEN 'Critical'
-                    WHEN p.stock <= p.reorder_level THEN 'High'
-                    ELSE 'Normal'
-                END as priority,
-                (p.reorder_level * 2) as suggested_quantity
-            FROM products p
-            WHERE p.stock <= p.reorder_level
-            ORDER BY p.stock ASC
-        `);
-
-        for (const product of result.rows) {
-            await pool.query(`
-                INSERT INTO reorder_alerts (product_barcode, current_stock, reorder_level, suggested_quantity, priority, branch_id, status)
-                VALUES ($1, $2, $3, $4, $5, $6, 'Active')
-                ON CONFLICT (product_barcode) DO UPDATE SET
-                    current_stock = $2, priority = $5, created_at = CURRENT_TIMESTAMP
-            `, [product.barcode, product.stock, product.reorder_level, product.suggested_quantity, product.priority, branch_id]);
-        }
-        await logActivity(req, 'CHECK_REORDER_ALERTS', { branch_id, alertsFound: result.rows.length });
-        res.json({ success: true, alerts: result.rows });
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: 'Error checking reorder alerts' });
-    }
-});
-
-// 15. Get reorder alerts
-app.get('/api/reorder/alerts/:branch_id', authenticateToken, async (req, res) => {
-    const { branch_id } = req.params;
-    try {
-        const result = await pool.query(`
-            SELECT ra.*, p.name, p.selling_unit, p.price
-            FROM reorder_alerts ra
-            JOIN products p ON ra.product_barcode = p.barcode
-            WHERE ra.branch_id = $1 AND ra.status = 'Active'
-            ORDER BY 
-                CASE WHEN ra.priority = 'Critical' THEN 1 WHEN ra.priority = 'High' THEN 2 ELSE 3 END,
-                ra.current_stock ASC
-        `, [branch_id]);
-        res.json(result.rows);
-    } catch (err) {
-        res.status(500).json({ message: 'Error fetching alerts' });
-    }
-});
-
-// 16. Confirm transfer receipt
-app.post('/api/transfers/:id/confirm', authenticateToken, async (req, res) => {
-    const { id } = req.params;
-    const { confirmed_by, items_received } = req.body;
-    try {
-        for (const item of items_received) {
-            await pool.query(`
-                UPDATE stock_transfer_items SET quantity_received = $1 WHERE id = $2
-            `, [item.quantity_received, item.id]);
-        }
-        await pool.query(`
-            UPDATE stock_transfers SET status = 'Confirmed', confirmed_by = $1, confirmed_at = CURRENT_TIMESTAMP
-            WHERE id = $2
-        `, [confirmed_by, id]);
-        await logActivity(req, 'CONFIRM_TRANSFER', { id });
-        res.json({ success: true, message: 'Transfer confirmed' });
-    } catch (err) {
-        res.status(500).json({ message: 'Error confirming transfer' });
-    }
-});
-
-// 17. Low stock report
-app.get('/api/reports/low-stock/:branch_id', authenticateToken, async (req, res) => {
-    const { branch_id } = req.params;
-    try {
-        const result = await pool.query(`
-            SELECT p.barcode, p.name, p.category, p.stock, p.reorder_level,
-                (p.reorder_level - p.stock) as shortage,
-                ROUND((p.stock::decimal / NULLIF(p.reorder_level, 0)) * 100, 2) as stock_percentage
-            FROM products p
-            WHERE p.stock < p.reorder_level
-            ORDER BY shortage DESC
-        `);
-        await logActivity(req, 'VIEW_REPORT_LOW_STOCK', { branch_id });
-        res.json(result.rows);
-    } catch (err) {
-        res.status(500).json({ message: 'Error generating report' });
-    }
-});
-
-// 18. Expiry report
-app.get('/api/reports/expiry/:branch_id', authenticateToken, async (req, res) => {
-    const { branch_id } = req.params;
-    try {
-        const result = await pool.query(`
-            SELECT pb.*, p.name, p.selling_unit,
-                EXTRACT(DAY FROM pb.expiry_date - CURRENT_DATE) as days_to_expiry,
-                CASE 
-                    WHEN pb.expiry_date < CURRENT_DATE THEN 'Expired'
-                    WHEN pb.expiry_date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '7 days' THEN 'Expiring Soon'
-                    WHEN pb.expiry_date BETWEEN CURRENT_DATE + INTERVAL '7 days' AND CURRENT_DATE + INTERVAL '30 days' THEN 'Near Expiry'
-                    ELSE 'OK'
-                END as status
-            FROM product_batches pb
-            JOIN products p ON pb.product_barcode = p.barcode
-            WHERE pb.branch_id = $1 AND pb.status = 'Active'
-            ORDER BY pb.expiry_date ASC
-        `, [branch_id]);
-        await logActivity(req, 'VIEW_REPORT_EXPIRY', { branch_id });
-        res.json(result.rows);
-    } catch (err) {
-        res.status(500).json({ message: 'Error generating expiry report' });
-    }
-});
-
-// 20. Stock summary
-app.get('/api/reports/stock-summary/:branch_id', authenticateToken, async (req, res) => {
-    const { branch_id } = req.params;
-    try {
-        const result = await pool.query(`
-            SELECT 
-                COUNT(*) as total_products,
-                SUM(stock) as total_units,
-                SUM(stock * cost_price) as total_cost_value,
-                SUM(stock * price) as total_retail_value,
-                COUNT(CASE WHEN stock = 0 THEN 1 END) as out_of_stock_count,
-                COUNT(CASE WHEN stock <= reorder_level THEN 1 END) as low_stock_count
-            FROM products p
-            WHERE p.tenant_id = $1
-            ORDER BY p.name ASC
-        `, [req.user.tenant_id]);
-        await logActivity(req, 'VIEW_REPORT_SUMMARY', { branch_id });
-        res.json(result.rows[0]);
-    } catch (err) {
-        res.status(500).json({ message: 'Error generating summary' });
-    }
-});
-
-// 21. Get product for POS with FEFO batch selection
-app.get('/api/pos/product/:barcode', authenticateToken, async (req, res) => {
-    const { barcode } = req.params;
-    try {
-        const product = await pool.query('SELECT * FROM products WHERE barcode = $1', [barcode]);
-        if (product.rows.length === 0) {
-            return res.status(404).json({ message: 'Product not found' });
-        }
-        const prod = product.rows[0];
-        if (prod.stock <= 0) {
-            return res.status(400).json({ message: 'Out of stock' });
-        }
-        let batches = [];
-        if (prod.track_batch) {
-            const batchResult = await pool.query(`
-                SELECT * FROM product_batches
-                WHERE product_barcode = $1 AND status = 'Active' AND quantity_available > 0
-                ORDER BY expiry_date ASC, created_at ASC
-            `, [barcode]);
-            batches = batchResult.rows;
-        }
-        res.json({ ...prod, batches });
-    } catch (err) {
-        res.status(500).json({ message: 'Error fetching product' });
-    }
-});
-
-// 22. Process POS sale with batch tracking
-app.post('/api/pos/sale/:barcode', authenticateToken, async (req, res) => {
-    const { barcode } = req.params;
-    const { quantity, batch_id, user_id, branch_id } = req.body;
-    const branchName = branch_id == 2 ? 'Accra Branch' : (branch_id == 3 ? 'Kumasi Branch' : 'Main Warehouse');
-
-    try {
-        const product = await pool.query('SELECT * FROM products WHERE barcode = $1', [barcode]);
-        if (product.rows.length === 0 || product.rows[0].stock < quantity) {
-            return res.status(400).json({ message: 'Insufficient stock' });
-        }
-        if (batch_id) {
-            await pool.query(
-                'UPDATE product_batches SET quantity_sold = quantity_sold + $1, quantity_available = quantity_available - $1 WHERE id = $2',
-                [quantity, batch_id]
-            );
-        }
-
-        await pool.query(`
-            UPDATE products 
-            SET stock = COALESCE(stock, 0) - $1,
-                stock_levels = jsonb_set(
-                    COALESCE(stock_levels, '{}'::jsonb), 
-                    ARRAY[$3::text], 
-                    to_jsonb(COALESCE((stock_levels->>$3::text)::int, 0) - $1)
-                )
-            WHERE barcode = $2
-        `, [quantity, barcode, branchName]);
-
-        await pool.query(`
-            INSERT INTO inventory_audit_log (action_type, product_barcode, quantity_before, quantity_after, reference_id, reference_type, user_id, branch_id)
-            SELECT 'Sale', $1::varchar, $2, stock, NULL, 'POS Sale', $4, $5 FROM products WHERE barcode = $1
-        `, [barcode, product.rows[0].stock, quantity, user_id, branch_id]); // $2 is old stock (quantity_before)
-        await logActivity(req, 'POS_SALE_ITEM', { barcode, quantity, batch_id });
-        res.json({ success: true, remaining_stock: product.rows[0].stock - quantity });
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: 'Error processing sale' });
-    }
 });
 
 // ============ SYSTEM SETTINGS ENDPOINTS ============
@@ -6072,24 +5315,6 @@ app.delete('/api/branches/:id', authenticateToken, async (req, res) => {
         res.status(500).json({ success: false, message: 'Server error' });
     } finally {
         client.release();
-    }
-});
-
-// Get current main branch
-app.get('/api/branches/main', authenticateToken, async (req, res) => {
-    try {
-        const result = await pool.query(
-            `SELECT id, name, location FROM branches WHERE is_main = TRUE AND deleted_at IS NULL LIMIT 1`
-        );
-        if (result.rows.length === 0) {
-            // Fallback: return branch id=1
-            const fallback = await pool.query('SELECT id, name, location FROM branches WHERE id = 1 LIMIT 1');
-            return res.json(fallback.rows[0] || { id: 1, name: 'Main Branch', location: 'Main Branch' });
-        }
-        res.json(result.rows[0]);
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: 'Server error' });
     }
 });
 
@@ -7002,6 +6227,17 @@ app.post('/api/reset-password', passwordResetLimiter, async (req, res) => {
 });
 
 // ============ AUDIT LOGS ENDPOINT ============
+// Is every line of the audit trail still as it was written?
+app.get('/api/audit-logs/verify', authenticateToken, async (req, res) => {
+    if (req.user.role !== 'admin' && req.user.role !== 'ceo') return res.status(403).json({ message: 'Unauthorized' });
+    try {
+        res.json(await verifyAuditTrail(pool));
+    } catch (err) {
+        console.error('Audit verify:', err.message);
+        res.status(500).json({ message: 'Could not check the audit trail' });
+    }
+});
+
 app.get('/api/audit-logs', authenticateToken, async (req, res) => {
     if (req.user.role !== 'admin' && req.user.role !== 'ceo' && req.user.role !== 'manager') {
         return res.status(403).json({ message: 'Unauthorized' });

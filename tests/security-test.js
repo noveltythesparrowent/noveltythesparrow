@@ -46,6 +46,19 @@ const signIn = async (path, email) => {
     for (const sql of ["UPDATE activity_logs SET action = 'nothing'", 'DELETE FROM activity_logs']) {
         ok('audit trail refuses ' + sql.split(' ')[0], await db.query(sql).then(() => false, () => true));
     }
+    await call('/login', { method: 'POST', body: { email: 'ceo@a.com', password: 'wrong-password' } });
+    ok('a failed sign-in is recorded', (await db.query("SELECT 1 FROM activity_logs WHERE action = 'LOGIN_FAILED'")).rowCount > 0);
+    ok('audit trail cannot be wiped', await db.query('TRUNCATE activity_logs').then(() => false, () => true));
+    const check = async () => (await db.query('SELECT * FROM verify_audit_trail()')).rows[0];
+    let v = await check(); ok('audit chain is whole', v.broken === 0 && v.complete && v.checked > 0, JSON.stringify(v));
+    const again = await signIn('/login', 'ceo@a.com');
+    const viaApi = await call('/api/audit-logs/verify', { token: again.token, cookie: again.cookie });
+    ok('the owner can check it in the app', viaApi.j.intact === true, viaApi.s + JSON.stringify(viaApi.j));
+    // someone with full database access switches the lock off, edits one line, switches it back
+    await db.query('ALTER TABLE activity_logs DISABLE TRIGGER activity_logs_append_only');
+    await db.query("UPDATE activity_logs SET action = 'nothing to see' WHERE chain_seq = 1");
+    await db.query('ALTER TABLE activity_logs ENABLE TRIGGER activity_logs_append_only');
+    v = await check(); ok('a quiet edit is detected', v.broken > 0, JSON.stringify(v));
     await db.end();
     console.log('failures', fails);
     process.exit(fails ? 1 : 0);
