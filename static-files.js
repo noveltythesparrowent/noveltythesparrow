@@ -19,7 +19,7 @@ const ASSETS = [
     // each page's own script and styling
     'company-portal.page.js', 'company-portal.page.css', 'inventory.page.js', 'inventory.page.css', 'pos.page.js', 'pos-2.page.js', 'settings.page.js', 'settings.page.css', 'dashboard.page.js', 'dashboard.page.css', 'ceo-portal.page.js', 'transactions.page.js', 'transactions.page.css', 'pos-register.page.js', 'pos-register.page.css', 'credit-customers.page.js', 'credit-customers.page.css', 'promotions.page.js', 'promotions.page.css', 'warehouse.page.js', 'sales-dashboard.page.js', 'sales-dashboard.page.css',
     'auth-guard.js', 'currency.js', 'instant-nav.js', 'offline-queue.js',
-    'sw.js', 'telemetry-guard.js', 'user-session.js', 'sidebar.css', 'logo.png', 'logo-mark.png',
+    'sw.js', 'telemetry-guard.js', 'sidebar.css', 'logo.png', 'logo-mark.png',
     'theme.css', 'fonts.css', 'brand.css', 'auth.css', 'auth-motion.js', 'pages.css', 'portals.css', 'sidebar-theme.css', 'pos.css', 'shell.js', 'company-ui.js', 'company-ui.css', 'finish.css', 'skeleton.js', 'ui.js', 'suite.css', 'fonts/jakarta-latin.woff2', 'fonts/jakarta-latin-ext.woff2'
 ];
 
