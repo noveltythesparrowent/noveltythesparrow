@@ -2921,7 +2921,7 @@ function renderTable(tabType) {
         renderRowFn = (inv) => `
             <tr>
                 <td data-label="Proforma #">${inv.invoice_number}</td>
-                <td data-label="Client">${inv.client_name || (inv.notes && inv.notes.includes('Quick Document for') ? inv.notes.split('for ')[1] : 'N/A')}</td>
+                <td data-label="Client">${String(inv.client_name || (inv.notes && inv.notes.includes('Quick Document for') ? inv.notes.split('for ')[1] : 'N/A')).replace(/[<>]/g, '')}</td>
                 <td data-label="Issue Date">${new Date(inv.issue_date).toLocaleDateString()}</td>
                 <td data-label="Expiry Date">${new Date(inv.expiry_date).toLocaleDateString()}</td>
                 <td data-label="Amount">${formatCurrency(inv.total_amount)}</td>
@@ -2986,11 +2986,12 @@ function renderTable(tabType) {
         return true;
     });
 
-    const total = filteredData.length;
+    const shown = window.portalView ? window.portalView(tabType, filteredData) : filteredData;
+    const total = shown.length;
     const totalPages = Math.ceil(total / limit) || 1;
     const start = (page - 1) * limit;
     const end = Math.min(start + limit, total);
-    const paginatedData = filteredData.slice(start, end);
+    const paginatedData = shown.slice(start, end);
 
     const tbody = document.getElementById(tbodyId);
     if (!tbody) return; // Guard
@@ -5025,5 +5026,8 @@ function filterTransactionsTable() {
 })();
 </script>
 <!-- ====================================================== -->
+<link rel="stylesheet" href="company-ui.css">
+<script src="shell.js"></script>
+<script src="company-ui.js"></script>
 </body>
 </html>

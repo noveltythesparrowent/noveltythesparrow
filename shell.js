@@ -18,6 +18,10 @@
     ];
     const SHOP = ['Shop', [['dashboard', 'home', 'Dashboard'], ...MANAGER[1][1].slice(0, 5), ...MANAGER[2][1].filter(l => l[0] !== 'warehouse')]];
     const MENUS = { ceo: EXEC, admin: [...EXEC, SHOP], manager: MANAGER, store_manager: MANAGER, warehouse: [['', [['warehouse', 'boxes', 'Warehouse']]]] };
+    // The price list is its own page; give it the portal's menu
+    if (location.pathname.startsWith('/company-pricing')) MENUS.company = MENUS.business_client = [['', [['company-portal#dashboard', 'home', 'Dashboard'], ['company-portal#proforma', 'file-invoice', 'Proforma Invoices'],
+        ['company-portal#transactions', 'exchange-alt', 'Transactions'], ['company-portal#quick-sale', 'shopping-cart', 'Quick Sale'], ['company-portal#tax-management', 'percentage', 'Tax Management'],
+        ['company-pricing', 'tags', 'Prices'], ['company-portal#company-profile', 'building', 'Company Profile'], ['company-portal#settings', 'cog', 'Settings']]]];
 
     function drawMenu() {
         const box = document.querySelector('.sidebar .nav-links');
@@ -59,7 +63,7 @@
         const body = table.tBodies[0];
         const rows = [...body.rows].filter(r => r.cells.length > column && !r.cells[0].hasAttribute('colspan'));
         const sorted = [...rows].sort((a, b) => {
-            const x = value(a.cells[column].innerText), y = value(b.cells[column].innerText);
+            const x = value(a.cells[column].querySelector('input')?.value ?? a.cells[column].innerText), y = value(b.cells[column].querySelector('input')?.value ?? b.cells[column].innerText);
             return (typeof x === typeof y ? (x > y) - (x < y) : String(x).localeCompare(String(y))) * direction;
         });
         if (sorted.some((r, i) => r !== rows[i])) sorted.forEach(r => body.appendChild(r));

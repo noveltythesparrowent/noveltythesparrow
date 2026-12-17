@@ -1,0 +1,31 @@
+/* Business portal: the same page edge, headings, cards, tables and controls as the rest of the system. */
+body .main-content .tab-content > header { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 0 0 20px !important; position: static !important; }
+body .main-content .tab-content > header .header-title :is(h2) { font-size: 30px !important; font-weight: 800 !important; letter-spacing: -.035em; color: #15171c !important; margin: 0; }
+body .main-content .tab-content > header .header-title h2 i { display: none; }
+body .main-content .tab-content > header .header-title p { color: #5d6270 !important; font-size: 14px !important; margin: 6px 0 0; }
+body .main-content :is(.content-section, .analytic-section, .cart-section, .search-section, .customer-info, .profile-card, .settings-card, .cart-main, .cart-summary) { background: #fff; border: 1px solid #e4e6eb !important; border-radius: 16px !important; box-shadow: none !important; }
+body .main-content :is(.content-section, .analytic-section) { padding: 20px !important; margin-bottom: 18px; }
+body .main-content .analytic-grid, body .pkpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin: 0 0 18px; }
+body .main-content .kpi-card, body .pkpis > div { background: #fff; border: 1px solid #e4e6eb !important; border-radius: 16px !important; box-shadow: none !important; padding: 18px 20px !important; }
+body .main-content .kpi-label { font-size: 13px !important; font-weight: 600 !important; text-transform: none; letter-spacing: 0 !important; color: #5d6270 !important; }
+body .main-content .kpi-label i { display: none; }
+body .main-content .kpi-value, body .pkpis strong { display: block; margin-top: 8px; font-size: 25px !important; font-weight: 800 !important; letter-spacing: -.035em; overflow-wrap: anywhere; color: inherit !important; }
+body .pkpis span { display: block; font-size: 13px; font-weight: 600; color: #5d6270; }
+body .main-content .analytic-grid > .kpi-card:first-child, body .pkpis > div:first-child { background: #7a0a14; border-color: #7a0a14 !important; color: #fff; }
+body .main-content .analytic-grid > .kpi-card:first-child .kpi-label, body .pkpis > div:first-child span { color: #f3d7da !important; }
+body .main-content .quick-dock { background: transparent; border: 0; box-shadow: none; padding: 0; margin: 0 0 18px; display: flex; flex-wrap: wrap; gap: 10px; }
+body .main-content .dock-btn { min-height: 42px; border-radius: 10px; border: 1px solid #cbced6; background: #fff; color: #15171c; font-weight: 700; font-size: 13px; }
+body .main-content .quick-dock .dock-btn:first-child { background: #7a0a14; border-color: #7a0a14; color: #fff; }
+body .main-content .section-title-v3 { text-transform: none; letter-spacing: 0; font-size: 17px; font-weight: 800; }
+body .main-content table { width: 100%; border-collapse: collapse; font-size: 14px; }
+body .main-content table thead th { background: #f7f8fa !important; color: #5d6270 !important; font-size: 12.5px !important; text-transform: none !important; letter-spacing: 0 !important; padding: 11px 12px !important; border-bottom: 1px solid #e4e6eb; white-space: nowrap; }
+body .main-content table td { padding: 12px !important; border-bottom: 1px solid #eef0f3; vertical-align: middle; }
+body .main-content table tbody tr:hover { background: #fbf5f5; }
+body .main-content :is(input:not([type=checkbox], [type=radio]), select, textarea) { min-height: 42px; border: 1px solid #cbced6 !important; border-radius: 10px !important; box-sizing: border-box; font: inherit; }
+body .main-content :is(input, select, textarea):focus-visible { outline: 2px solid #7a0a14; outline-offset: 2px; }
+body .main-content :is(.btn, .btn-primary, .btn-sm, .pagination-btn) { border-radius: 10px !important; font-weight: 700; min-height: 36px; }
+body .main-content .section-title { font-size: 17px; font-weight: 800; }
+.pfilters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 0 0 14px; }
+.pfilters label { display: block; font-size: 12px; font-weight: 700; color: #5d6270; margin-bottom: 4px; }
+.pfilters .btn-clear { min-height: 42px; padding: 0 14px; border: 1px solid #cbced6; border-radius: 10px; background: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+th[data-key] { cursor: pointer; user-select: none; }

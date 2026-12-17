@@ -18,7 +18,7 @@ const PAGES = [
 const ASSETS = [
     'auth-guard.js', 'currency.js', 'instant-nav.js', 'offline-queue.js',
     'sw.js', 'telemetry-guard.js', 'user-session.js', 'sidebar.css', 'logo.png', 'logo-mark.png',
-    'theme.css', 'fonts.css', 'brand.css', 'auth.css', 'auth-motion.js', 'pages.css', 'portals.css', 'sidebar-theme.css', 'pos.css', 'shell.js', 'finish.css', 'skeleton.js', 'ui.js', 'suite.css', 'fonts/jakarta-latin.woff2', 'fonts/jakarta-latin-ext.woff2'
+    'theme.css', 'fonts.css', 'brand.css', 'auth.css', 'auth-motion.js', 'pages.css', 'portals.css', 'sidebar-theme.css', 'pos.css', 'shell.js', 'company-ui.js', 'company-ui.css', 'finish.css', 'skeleton.js', 'ui.js', 'suite.css', 'fonts/jakarta-latin.woff2', 'fonts/jakarta-latin-ext.woff2'
 ];
 
 const PUBLIC_FILES = new Map([
