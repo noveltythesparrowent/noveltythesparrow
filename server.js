@@ -26,7 +26,7 @@ const SESSION_SECRET = process.env.SESSION_SECRET;
 if (!SESSION_SECRET) throw new Error('FATAL: SESSION_SECRET environment variable is not set. Server cannot start.');
 const path = require('path');
 const axios = require('axios');
-const { v4: uuidv4 } = require('uuid');
+const { randomUUID: uuidv4 } = require('crypto');
 const https = require('https');
 const session = require('express-session');
 const pgSession = require('connect-pg-simple')(session);
@@ -53,6 +53,8 @@ const tenantContext = new AsyncLocalStorage();
 const faviconPath = path.join(__dirname, 'logo.png');
 
 const app = express();
+// Behind Vercel's proxy: needed to know a request arrived over HTTPS
+app.set('trust proxy', 1);
 const compression = require('compression');
 app.use(compression());
 // Override port 5000 to 5001 to avoid macOS AirPlay conflict
@@ -165,6 +167,7 @@ async function logActivity(req, action, details = {}) {
     try {
         const userId = req.user?.id || req.session?.user?.id || null;
         const ip = req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || '0.0.0.0';
+        if (req.user?.type === 'company' || (!req.user && !req.session?.user && req.session?.companyUser)) details = { ...details, account: 'company' };
         await pool.query(
             'INSERT INTO activity_logs (user_id, action, details, ip_address) VALUES ($1, $2, $3, $4)',
             [userId, action, details, ip]  // Don't stringify for JSONB column
@@ -1104,7 +1107,22 @@ async function initDb() {
         console.error('DB Init Error:', err);
     }
 }
-initDb().then(() => company.setup(pool)).then(() => tenantIsolation.setup(pool));
+// The audit trail is add-only. The one exception fills in a missing shop owner and nothing else.
+async function lockAuditTrail() {
+    try {
+        await pool.query(`CREATE OR REPLACE FUNCTION keep_audit_trail() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+                IF TG_OP = 'UPDATE' AND to_jsonb(OLD)->>'tenant_id' IS NULL AND to_jsonb(NEW) - 'tenant_id' = to_jsonb(OLD) - 'tenant_id' THEN
+                    RETURN NEW;
+                END IF;
+                RAISE EXCEPTION 'The audit trail cannot be changed';
+            END $$`);
+        await pool.query('CREATE OR REPLACE TRIGGER activity_logs_append_only BEFORE UPDATE OR DELETE ON activity_logs FOR EACH ROW EXECUTE FUNCTION keep_audit_trail()');
+    } catch (err) {
+        console.error('Audit trail lock failed:', err.message);
+    }
+}
+initDb().then(() => company.setup(pool)).then(() => tenantIsolation.setup(pool)).then(lockAuditTrail);
 console.log('initDb() called');
 
 // Security middleware
@@ -1132,10 +1150,10 @@ const sessionConfig = {
     resave: false,
     saveUninitialized: false,
     cookie: {
-        secure: process.env.CSRF_COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production',
+        secure: 'auto', // HTTPS-only whenever the request came over HTTPS
         httpOnly: true,
-        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-        maxAge: 24 * 60 * 60 * 1000, // 24 hours
+        sameSite: 'lax', // never sent with another site's form posts
+        maxAge: 8 * 60 * 60 * 1000, // one working day
         // Only set domain explicitly if COOKIE_DOMAIN env var is provided
         ...(process.env.COOKIE_DOMAIN ? { domain: process.env.COOKIE_DOMAIN } : {})
     },
@@ -1179,6 +1197,9 @@ const hideCosts = (req, res, next) => {
     next();
 };
 
+// Sign-in replies carry who you are, without the signature that would make it a usable key
+const forBrowser = token => token.replace(/[^.]+$/, 'cookie');
+
 const authenticateToken = (req, res, next) => {
     const authHeader = req.headers['authorization'];
     let token = authHeader && authHeader.split(' ')[1]; // Bearer <token>
@@ -1204,7 +1225,14 @@ const authenticateToken = (req, res, next) => {
         tenantContext.run({ tenantId }, () => next());
     };
 
-    if (token) {
+    if (token && token.endsWith('.cookie') && !tokenBlacklist.has(token)) {
+        // The browser holds only a description of who is signed in; the proof is the HttpOnly session cookie
+        let claim = {};
+        try { claim = JSON.parse(Buffer.from(token.split('.')[1], 'base64url')); } catch { }
+        const who = claim.type === 'company' ? req.session?.companyUser : req.session?.user;
+        if (!who || who.id !== claim.id) return res.status(401).json({ message: 'Please log in again.' });
+        enforceSaaSBoundary({ ...who });
+    } else if (token) {
         if (tokenBlacklist.has(token)) {
             return res.status(401).json({ message: 'Session has been revoked. Please log in again.' });
         }
@@ -1493,7 +1521,7 @@ app.post('/login', loginLimiter, [
                         store_id: compUser.id + 1000,
                         tenant_id: compUser.tenant_id || 1
                     };
-                    const token = jwt.sign(req.session.companyUser, JWT_SECRET, { expiresIn: '8h' });
+                    const token = forBrowser(jwt.sign(req.session.companyUser, JWT_SECRET, { expiresIn: '8h' }));
                     return res.json({
                         success: true,
                         message: 'Login successful',
@@ -1546,7 +1574,7 @@ app.post('/login', loginLimiter, [
         await logActivity(req, 'LOGIN', { email: user.email, role: user.role });
 
         // Generate JWT Token
-        const token = jwt.sign(req.session.user, JWT_SECRET, { expiresIn: '8h' });
+        const token = forBrowser(jwt.sign(req.session.user, JWT_SECRET, { expiresIn: '8h' }));
 
         // Set redirect path based on role
         const userRole = user.role.toLowerCase();
@@ -1658,7 +1686,7 @@ app.post('/api/company/login', [
         };
 
         // Generate JWT Token
-        const token = jwt.sign(req.session.companyUser, JWT_SECRET, { expiresIn: '8h' });
+        const token = forBrowser(jwt.sign(req.session.companyUser, JWT_SECRET, { expiresIn: '8h' }));
 
         res.json({
             success: true,
@@ -6987,8 +7015,8 @@ app.get('/api/audit-logs', authenticateToken, async (req, res) => {
                     ELSE 'System'
                 END as user_role 
             FROM activity_logs a 
-            LEFT JOIN users u ON a.user_id = u.id 
-            LEFT JOIN company_users cu ON a.user_id = cu.id
+            LEFT JOIN users u ON a.user_id = u.id AND COALESCE(a.details->>'account', '') <> 'company'
+            LEFT JOIN company_users cu ON a.user_id = cu.id AND a.details->>'account' = 'company'
             ORDER BY a.created_at DESC LIMIT 200
         `);
         await logActivity(req, 'VIEW_AUDIT_LOGS');

@@ -5,6 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "test": "node tests/run.js",
+    "backup": "node scripts/backup.js",
     "dev": "nodemon server.js",
     "migrate": "node scripts/migrate.js",
     "migrate:inventory": "node scripts/migrate.js 001_enhanced_inventory.sql",
@@ -38,7 +40,6 @@
     "pdfkit": "^0.17.2",
     "pg": "^8.16.3",
     "redis": "^5.10.0",
-    "uuid": "^9.0.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.2/xlsx-0.20.2.tgz"
   },
   "devDependencies": {

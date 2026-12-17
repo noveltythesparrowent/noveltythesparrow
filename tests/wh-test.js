@@ -1,0 +1,37 @@
+const B='http://127.0.0.1:5099'; let fails=0;
+const ok=(name,cond,extra='')=>{ if(!cond)fails++; console.log((cond?'PASS ':'FAIL ')+name+(cond?'':' '+extra)); };
+const req=async(t,m,p,b)=>{const r=await fetch(B+p,{method:m,headers:{'Content-Type':'application/json',...(t&&{Authorization:'Bearer '+t})},body:b&&JSON.stringify(b),redirect:'manual'});let j={};try{j=await r.json()}catch{}return{s:r.status,j};};
+const login=async e=>(await req(null,'POST','/login',{email:e,password:'secret123'})).j;
+(async()=>{
+ const wl=await login('wh@a.com'); ok('warehouse login lands on warehouse',/warehouse/.test(wl.redirectTo),JSON.stringify(wl).slice(0,200));
+ const w=wl.token, a=(await login('admin@a.com')).token, c=(await login('cash@a.com')).token, co=(await login('co@a.com')).token;
+ const view=async()=>(await req(w,'GET','/api/warehouse/overview')).j;
+ let v=await view(); const p=v.products&&v.products.find(x=>x.barcode==='5000111'); ok('overview lists products',!!p,JSON.stringify(v).slice(0,200));
+ const get=async()=>(await view()).products.find(x=>x.id===p.id);
+ let r=await req(w,'POST','/api/warehouse/receive',{invoice:'INV1',items:[{id:p.id,qty:100,expiry:'2027-06-01',batch:'B1'}]}); ok('receive 100',r.s===200,JSON.stringify(r));
+ let x=await get(); ok('warehouse 100, shop unchanged',x.warehouse===100&&x.shop===p.shop,JSON.stringify(x));
+ for (const [n,q] of [['zero',0],['negative',-5],['fraction',1.5],['huge',1e9],['text','abc']]) { r=await req(w,'POST','/api/warehouse/receive',{items:[{id:p.id,qty:q}]}); ok('receive rejects '+n,r.s===400,r.s); }
+ r=await req(w,'POST','/api/warehouse/receive',{items:[{id:p.id,qty:5},{id:999999,qty:1}]}); x=await get(); ok('bad second line rolls back the first',r.s===404&&x.warehouse===100,r.s+' '+x.warehouse);
+ r=await req(w,'POST','/api/warehouse/send',{items:[{id:p.id,qty:101}]}); ok('cannot send more than held',r.s===409,JSON.stringify(r));
+ const burst=await Promise.all(Array.from({length:8},()=>req(w,'POST','/api/warehouse/send',{items:[{id:p.id,qty:30}]})));
+ x=await get(); ok('8 simultaneous sends of 30 from 100: only 3 succeed',burst.filter(b=>b.s===200).length===3&&x.warehouse===10,burst.map(b=>b.s)+' left '+x.warehouse);
+ v=await view(); const ids=v.transfers.filter(t=>t.status==='In Transit').map(t=>t.id);
+ r=await req(w,'POST',`/api/warehouse/deliveries/${ids[0]}/receive`,{}); ok('warehouse staff cannot confirm own delivery',r.s===403,r.s);
+ const twice=await Promise.all([1,2,3].map(()=>req(a,'POST',`/api/warehouse/deliveries/${ids[0]}/receive`,{})));
+ x=await get(); ok('delivery confirmed once only',twice.filter(b=>b.s===200).length===1&&x.shop===p.shop+30,twice.map(b=>b.s)+' shop '+x.shop);
+ r=await req(w,'POST',`/api/warehouse/deliveries/${ids[1]}/cancel`,{}); x=await get(); ok('cancel returns stock',r.s===200&&x.warehouse===40,r.s+' '+x.warehouse);
+ r=await req(w,'POST','/api/warehouse/count',{id:p.id,counted:35}); ok('count difference needs a reason',r.s===400,r.s);
+ r=await req(w,'POST','/api/warehouse/count',{id:p.id,counted:35,reason:'damaged'}); x=await get(); ok('count sets warehouse stock',r.s===200&&x.warehouse===35,JSON.stringify(r));
+ r=await req(w,'PUT','/api/warehouse/items/'+p.id,{name:'Milk Tin',category:'C',selling_unit:'Tin',packaging_unit:'Box',conversion_rate:24,reorder_level:15,price:0,cost_price:0});
+ const full=(await req(a,'GET','/api/products/barcode/5000111')).j; const list=(await req(a,'GET','/api/products?limit=all')).j; const row=(list.data||list.products||list).find(z=>z.id===p.id);
+ ok('item edit cannot change price',r.s===200&&Number(row.price)===10,r.s+' '+row.price);
+ r=await req(w,'GET','/api/warehouse/history'); ok('history records moves',r.s===200&&r.j.length>=6,r.s+' '+(r.j.length||JSON.stringify(r.j)));
+ for (const path of ['/api/users','/api/customers','/api/settings','/api/products','/api/ceo/financials','/api/transactions/1','/api/activity','/api/company/dashboard']) { r=await req(w,'GET',path); if(r.s!==404) ok('warehouse blocked from '+path,r.s===403,r.s); }
+ for (const [m,path] of [['POST','/api/transactions'],['POST','/api/users'],['POST','/api/products'],['POST','/api/settings'],['POST','/api/shifts/open']]) { r=await req(w,m,path,{}); ok('warehouse blocked from '+m+' '+path,r.s===403,r.s); }
+ for (const [who,t] of [['cashier',c],['company',co],['nobody',null]]) { r=await req(t,'GET','/api/warehouse/overview'); ok(who+' cannot see warehouse',[401,403].includes(r.s),r.s); r=await req(t,'POST','/api/warehouse/receive',{items:[{id:p.id,qty:1}]}); ok(who+' cannot receive',[401,403].includes(r.s),r.s); }
+ r=await req(w,'POST','/api/warehouse/receive',{items:[{id:"1 OR 1=1",qty:1}],invoice:"'; DROP TABLE products;--"}); v=await view(); ok('injection text is harmless',v.products.length>10,r.s);
+ const before=(await get()).shop;
+ await req(c,'POST','/api/shifts/open',{startCash:0});
+ r=await req(c,'POST','/api/transactions',{items:[{id:p.id,qty:2}],total:20,paymentMethod:'cash',status:'completed'}); x=await get(); ok('a till sale lowers shop stock only',r.s===200&&x.shop===before-2&&x.warehouse===(await get()).warehouse,JSON.stringify(r.j)+' '+x.shop);
+ console.log('failures',fails);
+})();

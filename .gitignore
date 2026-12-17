@@ -26,3 +26,7 @@ migrate-*.js
 run-*.js
 setup-*.js
 /.vscode/
+
+# database backups
+*.dump
+novelty-backups/

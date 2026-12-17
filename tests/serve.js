@@ -1,0 +1,21 @@
+const { errors, load } = require('./boot');
+const root = require('path').join(__dirname, '..');
+const app = load(root).app || load(root);
+const bcrypt = require('bcryptjs');
+const { Client } = require('pg');
+setTimeout(async () => {
+  const db = new Client({ connectionString: process.env.DATABASE_URL }); await db.connect();
+  const hash = await bcrypt.hash('secret123', 8);
+  await db.query("INSERT INTO users (name,email,password,role,store_id,store_location,status) VALUES ('Cash','cash@a.com',$1,'cashier',1,'Amasaman','Active'),('Admin','admin@a.com',$1,'admin',1,'Amasaman','Active')", [hash]);
+  await db.query("INSERT INTO categories (name) VALUES ('C')");
+  await db.query("INSERT INTO products (barcode,name,category,price,cost_price,stock,stock_levels) VALUES ('5000111','Milk Tin','C',10,6,50,'{\"Amasaman\":50}')");
+  const items=[['Ideal Milk 160g','Dairy',9.5,48],['Peak Milk Powder 400g','Dairy',62,3],['Milo Tin 400g','Beverages',48,22],['Lipton Tea 25s','Beverages',18.5,30],['Voltic Water 1.5L','Beverages',7,120],['Coca-Cola 350ml','Beverages',6,0],['Gino Tomato Paste','Groceries',4.5,200],['Frytol Oil 1L','Groceries',42,15],['Perfume Rice 5kg','Groceries',135,9],['Sugar 1kg','Groceries',19,40],['Key Soap Bar','Household',11,64],['Omo Detergent 900g','Household',33,5],['Pepsodent 140g','Toiletries',16,27],['Dettol Soap','Toiletries',13.5,33]];
+  let n=0; for (const [name,c,price,stock] of items) await db.query("INSERT INTO products (barcode,name,category,price,cost_price,stock,stock_levels) VALUES ($1,$2,$3,$4,1,$5,$6)", ['600100'+(++n), name, c, price, stock, JSON.stringify({Amasaman:stock})]);
+  await db.query("INSERT INTO users (name,email,password,role,store_id,store_location,status) VALUES ('Ceo','ceo@a.com',$1,'ceo',1,'Amasaman','Active')",[hash]);
+  await db.query("INSERT INTO company_users (company_name,email,password,contact_person,phone,address,status) VALUES ('Acme Ltd','co@a.com',$1,'Ama','0200000000','Accra','Active')",[hash]).catch(e=>console.log('company',e.message));
+  await db.query("INSERT INTO users (name,email,password,role,store_id,status) VALUES ('Kofi','wh@a.com',$1,'warehouse',1,'Active')",[hash]).catch(e=>console.log('wh',e.message));
+  await db.query("INSERT INTO company_users (company_name,email,password,contact_person,status) VALUES ('Beta Ltd','co2@a.com',$1,'Yaw','Active')",[hash]).catch(e=>console.log('co2',e.message));
+  await db.query("INSERT INTO customers (name,phone,credit_limit,current_balance,status,account_number) VALUES ('Acme credit','0201',500,0,'Active','1000000001'),('Shop regular','0202',900,120,'Active','1000000002')").catch(e=>console.log('cust',e.message));
+  app.listen(5099, '127.0.0.1', () => process.stdout.write('READY\n'));
+  setInterval(() => { if (errors.length) process.stdout.write(errors.splice(0).join('\n') + '\n'); }, 1000);
+}, 8000);
