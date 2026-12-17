@@ -78,7 +78,7 @@
         // Management & Branch Store Operations (Manager / Admin only - Blocked for CEO & Cashier)
         '/dashboard': ROLES.MANAGERS,
         '/warehouse': ROLES.WAREHOUSE,
-        '/company-pricing': ['ceo', 'admin', 'manager', 'store_manager', 'company', 'business_client'],
+        '/company-pricing': ['ceo', 'admin', 'manager', 'store_manager'],
         '/day-report': ['ceo', 'admin', 'manager', 'store_manager'],
         '/analytics': ['ceo', 'admin', 'manager', 'store_manager'],
         '/inventory': ROLES.MANAGERS,

@@ -21,19 +21,6 @@
     const TILL = [['', [['pos', 'cash-register', 'Till'], ['transactions', 'receipt', 'Transactions']]]];
     const SHOP = ['Shop', [['dashboard', 'home', 'Dashboard'], ...MANAGER[1][1].slice(0, 5), ...MANAGER[2][1].filter(l => l[0] !== 'warehouse')]];
     const MENUS = { cashier: TILL, ceo: EXEC, admin: [...EXEC, SHOP], manager: MANAGER, store_manager: MANAGER, warehouse: [['', [['warehouse', 'boxes', 'Warehouse']]]] };
-    // The price list is its own page; give it the business portal's menu
-    if (location.pathname.startsWith('/company-pricing')) {
-        MENUS.company = MENUS.business_client = [['', [
-            ['company-portal#dashboard', 'home', 'Dashboard'],
-            ['company-portal#proforma', 'file-invoice', 'Proforma Invoices'],
-            ['company-portal#transactions', 'exchange-alt', 'Transactions'],
-            ['company-portal#quick-sale', 'shopping-cart', 'Quick Sale'],
-            ['company-portal#tax-management', 'percentage', 'Tax Management'],
-            ['company-pricing', 'tags', 'Prices'],
-            ['company-portal#company-profile', 'building', 'Company Profile'],
-            ['company-portal#settings', 'cog', 'Settings']
-        ]]];
-    }
 
     let reports = [];
     try { reports = JSON.parse(sessionStorage.getItem(`reportMenu:${role}`)) || []; } catch { }
@@ -100,8 +87,6 @@
         } else if (role === 'ceo') {
             quickActions = `<a href="/analytics" class="ws-quick-link">Reports</a>`
                 + `<a href="/day-report" class="ws-quick-link primary">End of day</a>`;
-        } else if (isCompany) {
-            quickActions = `<a href="/company-pricing" class="ws-quick-link">Price list</a>`;
         }
 
         const profileHref = isCompany ? '/company-portal#company-profile' : '/profile';
