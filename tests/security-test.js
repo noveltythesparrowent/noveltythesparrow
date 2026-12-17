@@ -24,6 +24,10 @@ const signIn = async (path, email) => {
     const forged = `${h}.${Buffer.from(JSON.stringify({ id: 999, role: 'admin' })).toString('base64url')}.cookie`;
     ok('an edited token is refused', (await call('/api/users', { token: forged, cookie: ceo.cookie })).s === 401);
     ok('an unsigned token is refused', [401, 403].includes((await call('/api/users', { token: `${h}.${p}.nonsense` })).s));
+    const old = require('jsonwebtoken').sign({ id: 1, role: 'admin' }, 'x'.repeat(64));
+    ok('a signed token from before is refused', (await call('/api/users', { token: old, cookie: ceo.cookie })).s === 401);
+    const stockLine = await call('/api/stock-adjustments', { method: 'POST', token: ceo.token, cookie: ceo.cookie, body: { product_barcode: '5000111', adjustment_type: 'Damage', quantity_adjusted: -2, reason: 'test', branch_id: 1 } });
+    ok('stock adjustment saves with its history', stockLine.s === 200, stockLine.s + JSON.stringify(stockLine.j));
     const cashier = await signIn('/login', 'cash@a.com');
     ok('a cashier cannot list staff', (await call('/api/users', { token: cashier.token, cookie: cashier.cookie })).s === 403);
     const company = await signIn('/api/company/login', 'co@a.com');

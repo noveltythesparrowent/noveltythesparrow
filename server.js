@@ -1233,13 +1233,7 @@ const authenticateToken = (req, res, next) => {
         if (!who || who.id !== claim.id) return res.status(401).json({ message: 'Please log in again.' });
         enforceSaaSBoundary({ ...who });
     } else if (token) {
-        if (tokenBlacklist.has(token)) {
-            return res.status(401).json({ message: 'Session has been revoked. Please log in again.' });
-        }
-        jwt.verify(token, JWT_SECRET, (err, user) => {
-            if (err) return res.status(403).json({ message: 'Invalid or expired token' });
-            enforceSaaSBoundary(user);
-        });
+        return res.status(401).json({ message: 'Please log in again.' });
     } else if (req.session && req.session.user) {
         enforceSaaSBoundary(req.session.user);
     } else if (req.session && req.session.companyUser) {
@@ -5504,31 +5498,38 @@ app.post('/api/batches', authenticateToken, async (req, res) => {
 
 // 10. Create stock adjustment
 app.post('/api/stock-adjustments', authenticateToken, async (req, res) => {
-    const { product_barcode, adjustment_type, quantity_adjusted, reason, approver_id, branch_id, user_id } = req.body;
-    const branchName = branch_id == 2 ? 'Accra Branch' : (branch_id == 3 ? 'Kumasi Branch' : 'Main Warehouse');
+    const { product_barcode, adjustment_type, quantity_adjusted, reason, branch_id } = req.body;
+    const change = Number(quantity_adjusted);
+    if (!Number.isInteger(change) || !change) return res.status(400).json({ message: 'Enter a whole quantity' });
 
     try {
-        const result = await pool.query(`
-            INSERT INTO stock_adjustments (product_barcode, adjustment_type, quantity_adjusted, reason, approver_id, branch_id, approved_at)
-            VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP)
-            RETURNING id
-        `, [product_barcode, adjustment_type, quantity_adjusted, reason, approver_id, branch_id]);
-
-        await pool.query(`
-            UPDATE products 
-            SET stock = COALESCE(stock, 0) + $1,
-                stock_levels = jsonb_set(
-                    COALESCE(stock_levels, '{}'::jsonb), 
-                    ARRAY[$3::text], 
-                    to_jsonb(COALESCE((stock_levels->>$3::text)::int, 0) + $1)
-                )
-            WHERE barcode = $2
-        `, [quantity_adjusted, product_barcode, branchName]);
-
-        await pool.query(`
-            INSERT INTO inventory_audit_log (action_type, product_barcode, quantity_after, reference_id, reference_type, user_id, branch_id, notes)
-            SELECT 'Stock Adjustment', $1::varchar, stock - $6, stock, $2, 'Adjustment', $3, $4, $5 FROM products WHERE barcode = $1
-        `, [product_barcode, result.rows[0].id, user_id, branch_id, reason, quantity_adjusted]);
+        const result = await inTransaction(async client => {
+            const branch = (await client.query('SELECT name FROM branches WHERE id = $1', [branch_id])).rows[0];
+            const branchName = branch ? branch.name : 'Main Warehouse';
+            const saved = await client.query(`
+                INSERT INTO stock_adjustments (product_barcode, adjustment_type, quantity_adjusted, reason, approver_id, branch_id, approved_at)
+                VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP)
+                RETURNING id
+            `, [product_barcode, adjustment_type, change, reason, req.user.id, branch_id]);
+            const updated = await client.query(`
+                UPDATE products
+                SET stock = COALESCE(stock, 0) + $1::int,
+                    stock_levels = jsonb_set(
+                        COALESCE(stock_levels, '{}'::jsonb),
+                        ARRAY[$3::text],
+                        to_jsonb(COALESCE((stock_levels->>$3::text)::int, 0) + $1::int)
+                    )
+                WHERE barcode = $2
+                RETURNING stock
+            `, [change, product_barcode, branchName]);
+            if (!updated.rowCount) throw new Error('Unknown product');
+            const after = Number(updated.rows[0].stock);
+            await client.query(`
+                INSERT INTO inventory_audit_log (action_type, product_barcode, quantity_before, quantity_after, reference_id, reference_type, user_id, branch_id, notes)
+                VALUES ('Stock Adjustment', $1, $2, $3, $4, 'Adjustment', $5, $6, $7)
+            `, [product_barcode, after - change, after, saved.rows[0].id, req.user.id, branch_id, reason]);
+            return saved;
+        });
 
         await logActivity(req, 'STOCK_ADJUSTMENT', { product_barcode, quantity_adjusted, reason });
         res.json({ success: true, id: result.rows[0].id });
