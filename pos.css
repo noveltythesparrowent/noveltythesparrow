@@ -192,6 +192,7 @@ header :focus-visible { outline-color: #fff; }
 #custMatches p { margin: 2px 0 8px; font-size: 13px; color: var(--ink-3); }
 .cust-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px; border: 0; border-bottom: 1px solid var(--line); background: none; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
 .cust-row:hover, .cust-row:focus-visible { background: var(--line); }
+.cust-row:hover small, .cust-row:focus-visible small { color: inherit; }
 .cust-row small { font-weight: 400; color: var(--ink-3); white-space: nowrap; }
 #custNew summary { padding: 8px 0; list-style: none; font-size: 14px; font-weight: 700; color: var(--brand); cursor: pointer; }
 #custNew summary::-webkit-details-marker { display: none; }
