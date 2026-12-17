@@ -25,7 +25,7 @@ function say(text, bad) {
     clearTimeout(say.timer); say.timer = setTimeout(() => { box.hidden = true; }, 5000);
 }
 
-const kpiCards = list => `<div class="kpis">${list.map((k, i) => `<div class="kpi${i === 0 ? ' lead' : ''}"><span>${esc(k.label)}</span><strong>${esc(show(k.value, k.type))}</strong></div>`).join('')}</div>`;
+const kpiCards = list => `<div class="kpis">${list.map((k, i) => `<div class="kpi${i === 0 ? ' lead' : ''}${k.tone ? ' ' + k.tone : ''}"><span>${esc(k.label)}</span><strong>${esc(show(k.value, k.type))}</strong>${k.sub ? `<em>${esc(k.sub)}</em>` : ''}</div>`).join('')}</div>`;
 
 /** Horizontal bars for the largest values. */
 function bars(rows, label, value, type = 'money', keepOrder = false) {

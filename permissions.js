@@ -55,7 +55,7 @@ allow(MANAGERS,
     'POST /api/settings', 'POST /api/settings/auth-code');
 
 // Running costs, for the profit and loss report
-allow(MANAGERS, 'POST /api/expenses');
+allow(MANAGERS, 'POST /api/expenses', 'PUT /api/expenses/:id', 'DELETE /api/expenses/:id');
 
 allow(MANAGERS,
     'PUT /api/company-admin/:id/customers/:customerId', 'POST /api/company-admin/:id/invoices/:invoiceId/payment');

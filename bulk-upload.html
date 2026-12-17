@@ -2,69 +2,74 @@
 <html lang="en">
 <head>
     <script src="auth-guard.js"></script>
-
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bulk Product Upload</title>
+    <title>Novelty The Sparrow | Bulk Stock Upload</title>
     <link rel="icon" type="image/png" href="logo.png">
-    <style>
-        body { font-family: 'Segoe UI', sans-serif; padding: 40px; background: #f4f4f9; display: flex; justify-content: center; }
-        .container { width: 100%; max-width: 500px; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.1); }
-        h2 { color: #7a0a14; margin-top: 0; text-align: center; }
-        .description { color: #666; font-size: 14px; margin-bottom: 20px; text-align: center; }
-        .form-group { margin-bottom: 20px; }
-        label { display: block; margin-bottom: 8px; font-weight: 600; color: #333; }
-        input[type="file"] { width: 100%; padding: 12px; border: 2px dashed #ddd; border-radius: 8px; background: #fafafa; cursor: pointer; }
-        input[type="file"]:hover { border-color: #7a0a14; background: #f0f4ff; }
-        button { background: #7a0a14; color: white; border: none; padding: 12px 20px; border-radius: 8px; cursor: pointer; width: 100%; font-size: 16px; font-weight: 600; transition: background 0.2s; }
-        button:hover { background: #2a3a7c; }
-        button:disabled { background: #ccc; cursor: not-allowed; }
-        #status { margin-top: 20px; padding: 15px; border-radius: 8px; display: none; font-size: 14px; line-height: 1.5; }
-        .success { background: #e8f5e9; color: #0d7441; border: 1px solid #c8e6c9; }
-        .error { background: #ffebee; color: #7a0a14; border: 1px solid #ffcdd2; }
-        .back-link { display: inline-flex; align-items: center; gap: 8px; color: #566176; background: white; padding: 10px 20px; border-radius: 50px; text-decoration: none; font-size: 14px; font-weight: 600; margin-bottom: 20px; cursor: pointer; transition: all 0.2s ease; box-shadow: 0 2px 10px rgba(0,0,0,0.05); border: none; }
-        .back-link:hover { color: var(--primary-color, #7a0a14); transform: translateX(-5px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
-    </style>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="sidebar.css">
     <script src="currency.js"></script>
     <script src="telemetry-guard.js"></script>
     <script src="instant-nav.js"></script>
-    <link rel="stylesheet" href="sidebar.css">
     <link rel="stylesheet" href="fonts.css">
     <link rel="stylesheet" href="brand.css">
+    <link rel="stylesheet" href="suite.css">
     <script src="skeleton.js"></script>
 </head>
 <body>
-    <div class="container">
-        <h2>📦 Bulk Stock Upload</h2>
-        <p class="description">Upload an Excel file (.xlsx) with columns:<br><strong>Product Name, Category, Cost, Markup, Price, Current Stock, Batch Number, Expiry Date, Selling Unit, Packaging Unit, Items per Package, Reorder Level</strong></p>
-        
-        <div class="form-group">
-            <label>Select Excel File</label>
-            <input type="file" id="fileInput" accept=".xlsx, .xls, .csv">
+    <main class="sv">
+        <div class="sv-head">
+            <div>
+                <h1>Bulk product upload</h1>
+                <p class="sv-sub">Import or update products, initial stock, batches, and expiry dates from Excel or CSV.</p>
+            </div>
+            <div class="sv-tools">
+                <button type="button" class="btn" id="downloadTemplate"><i class="fas fa-download"></i> Download CSV template</button>
+                <a href="/inventory" class="btn">Back to Inventory</a>
+            </div>
         </div>
-        
-        <button onclick="uploadFile()">Upload Products</button>
-        
-        <div id="status"></div>
-        <a href="/dashboard" class="back-link">← Back to Dashboard</a>
-    </div>
 
+        <div class="kpis">
+            <div class="kpi lead"><span>Supported formats</span><strong>.xlsx / .csv</strong><em>Excel &amp; comma-separated</em></div>
+            <div class="kpi"><span>Required columns</span><strong>12 fields</strong><em>Name, price, cost, stock, batch</em></div>
+            <div class="kpi"><span>Batch &amp; expiry</span><strong>Automatic</strong><em>Creates batch records on import</em></div>
+        </div>
+
+        <div class="card" style="max-width:720px">
+            <h2>Select spreadsheet file</h2>
+            <p class="sv-sub" style="margin:-6px 0 16px">Expected columns: <strong>Product Name, Category, Cost, Markup, Price, Current Stock, Batch Number, Expiry Date, Selling Unit, Packaging Unit, Items per Package, Reorder Level</strong>.</p>
+            <div style="margin-bottom:16px">
+                <label for="fileInput">Spreadsheet (.xlsx, .xls, .csv)</label>
+                <input type="file" id="fileInput" accept=".xlsx, .xls, .csv" style="width:100%;padding:12px">
+            </div>
+            <button type="button" class="btn main" id="uploadBtn" onclick="uploadFile()">Upload products</button>
+            <div id="status" style="display:none;margin-top:16px;padding:14px 16px;border-radius:12px;font-size:13.5px;line-height:1.5"></div>
+        </div>
+    </main>
+
+    <script src="ui.js"></script>
+    <script src="shell.js"></script>
     <script>
+        frame();
+        $('downloadTemplate').addEventListener('click', () => {
+            const cols = 'Product Name,Category,Cost,Markup,Price,Current Stock,Batch Number,Expiry Date,Selling Unit,Packaging Unit,Items per Package,Reorder Level\r\nSample Product,Beverages,10.00,25,12.50,50,BATCH-001,2027-12-31,Unit,Box,12,10\r\n';
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([cols], { type: 'text/csv' }));
+            a.download = 'novelty-product-upload-template.csv';
+            a.click();
+        });
+
         async function uploadFile() {
-            const fileInput = document.getElementById('fileInput');
-            const statusDiv = document.getElementById('status');
-            const btn = document.querySelector('button');
-            
-            if (!fileInput.files[0]) {
-                alert('Please select a file first');
-                return;
-            }
+            const fileInput = $('fileInput');
+            const statusDiv = $('status');
+            const btn = $('uploadBtn');
+            if (!fileInput.files[0]) return say('Select an Excel or CSV file first', true);
 
             const formData = new FormData();
             formData.append('file', fileInput.files[0]);
 
             btn.disabled = true;
-            btn.innerText = 'Uploading...';
+            btn.textContent = 'Uploading…';
             statusDiv.style.display = 'none';
 
             try {
@@ -74,88 +79,26 @@
                     headers: { 'Authorization': `Bearer ${token}` },
                     body: formData
                 });
-
                 const data = await res.json();
-                
                 statusDiv.style.display = 'block';
                 if (data.success) {
-                    statusDiv.className = 'success';
-                    statusDiv.innerHTML = `<strong>✅ Upload Complete!</strong><br>Successfully Added: ${data.results.success}<br>Failed: ${data.results.failed}`;
-                    if (data.results.errors.length > 0) {
-                        const escapeHtml = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-                        statusDiv.innerHTML += '<br><br><strong>Errors:</strong><br>' + data.results.errors.map(escapeHtml).join('<br>');
+                    statusDiv.style.cssText = 'display:block;margin-top:16px;padding:14px 16px;border-radius:12px;background:#e5f5ec;color:#0d7441;border:1px solid #b8e2cb';
+                    statusDiv.innerHTML = `<strong>Upload complete</strong><br>Imported: ${esc(data.results.success)} · Failed: ${esc(data.results.failed)}`;
+                    if (data.results.errors?.length > 0) {
+                        statusDiv.innerHTML += '<br><br><strong>Row issues:</strong><br>' + data.results.errors.map(esc).join('<br>');
                     }
                 } else {
-                    statusDiv.className = 'error';
-                    statusDiv.innerText = '❌ ' + (data.message || 'Upload failed');
+                    statusDiv.style.cssText = 'display:block;margin-top:16px;padding:14px 16px;border-radius:12px;background:#fde7e7;color:#98191c;border:1px solid #f5c2c4';
+                    statusDiv.textContent = data.message || 'Upload failed';
                 }
             } catch (err) {
-                statusDiv.style.display = 'block';
-                statusDiv.className = 'error';
-                statusDiv.innerText = '❌ System Error: ' + err.message;
+                statusDiv.style.cssText = 'display:block;margin-top:16px;padding:14px 16px;border-radius:12px;background:#fde7e7;color:#98191c;border:1px solid #f5c2c4';
+                statusDiv.textContent = 'Connection error: ' + err.message;
             } finally {
                 btn.disabled = false;
-                btn.innerText = 'Upload Products';
+                btn.textContent = 'Upload products';
             }
         }
     </script>
-
-<!-- ================== GLOBAL UX FIXES ================== -->
-<style>
-#custom-toast-container { position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
-.custom-toast { background: #7a0a14; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Jakarta', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
-.custom-toast.show { opacity: 1; transform: translateY(0); }
-.custom-toast.error { background: #b3261e; }
-.custom-toast.success { background: #0d7441; }
-</style>
-<script>
-(function() {
-    // 1. Toast Notification Override
-    const container = document.createElement('div');
-    container.id = 'custom-toast-container';
-    document.body.appendChild(container);
-
-    window.alert = function(message) {
-        const toast = document.createElement('div');
-        toast.className = 'custom-toast';
-        if (typeof message === 'string') {
-            const msg = message.toLowerCase();
-            if (msg.includes('error') || msg.includes('fail')) toast.classList.add('error');
-            else if (msg.includes('success') || msg.includes('saved')) toast.classList.add('success');
-        }
-        toast.textContent = message;
-        container.appendChild(toast);
-        toast.offsetHeight; // trigger reflow
-        toast.classList.add('show');
-        setTimeout(() => {
-            toast.classList.remove('show');
-            setTimeout(() => toast.remove(), 300);
-        }, 4000);
-    };
-
-    // 2. Mobile Table Auto-Labeler
-    function applyTableDataLabels() {
-        document.querySelectorAll('.card-table').forEach(table => {
-            const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
-            if (headers.length === 0) return;
-            table.querySelectorAll('tbody tr').forEach(tr => {
-                tr.querySelectorAll('td').forEach((td, index) => {
-                    if (headers[index] && !td.hasAttribute('data-label')) {
-                        td.setAttribute('data-label', headers[index]);
-                    }
-                });
-            });
-        });
-    }
-    /* Optimized: Global MutationObserver removed to prevent DOM thrashing */
-    
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', applyTableDataLabels);
-    } else {
-        applyTableDataLabels();
-    }
-})();
-</script>
-<!-- ====================================================== -->
 </body>
 </html>

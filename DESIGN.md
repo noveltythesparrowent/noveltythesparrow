@@ -3,8 +3,11 @@
 Plain HTML, CSS and JS. No framework or build step.
 
 ## Status
-- Redesigned: till (`pos.html` + `pos.css`)
-- Every other page: own layout, plus `brand.css` (font, wine colour, logo lettering)
+- Redesigned & unified across the entire suite:
+  - Retail Till & Counter (`pos.html`, `pos.css`, `payment.html`, `receipt.html`, `open-shift.html`, `close-shift.html`)
+  - Executive CEO Portal (`ceo-portal.html` + `suite.css` + `ui.js`)
+  - Business / Company Portal (`company-portal.html`, `company-pricing.html`, `company-ui.css`, `company-ui.js`)
+  - Store Manager & Warehouse Portals (`dashboard.html`, `analytics.html`, `day-report.html`, `sales-dashboard.html`, `profitability.html`, `promotions.html`, `customers.html`, `credit-customers.html`, `inventory.html`, `warehouse.html`, `pos-register.html`, `settings.html`, `bulk-upload.html`, `finish.css`, `shell.js`)
 
 ## Foundations (`theme.css`)
 - Font: Plus Jakarta Sans, self-hosted in `fonts/` (it has the ₵ symbol; most fonts do not). Tabular numbers.

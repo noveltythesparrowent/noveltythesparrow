@@ -179,6 +179,7 @@ const run = async () => {
             // Column likely doesn't exist or other error, ignore
         }
         
+        const mainLocation = process.env.MAIN_BRANCH_LOCATION || 'Amasaman';
         const email = 'admin@footprint.com';
         const password = process.env.DEFAULT_ADMIN_PASS || 'password123';
         const hash = await bcrypt.hash(password, 10);
@@ -187,13 +188,29 @@ const run = async () => {
         const res = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
         if (res.rows.length === 0) {
             await pool.query(
-                'INSERT INTO users (name, email, password, role) VALUES ($1, $2, $3, $4)',
-                ['Admin User', email, hash, 'admin']
+                'INSERT INTO users (name, email, password, role, store_location) VALUES ($1, $2, $3, $4, $5)',
+                ['Admin User', email, hash, 'admin', mainLocation]
             );
             console.log(`User created successfully.\nEmail: ${email}`);
         } else {
             await pool.query('UPDATE users SET password = $1 WHERE email = $2', [hash, email]);
             console.log(`Default user exists. Password reset.`);
+        }
+
+        // Create CEO User
+        const ceoEmail = 'ceo@footprint.com';
+        const ceoPass = process.env.DEFAULT_CEO_PASS || password;
+        const ceoHash = await bcrypt.hash(ceoPass, 10);
+        const ceoRes = await pool.query('SELECT * FROM users WHERE email = $1', [ceoEmail]);
+        if (ceoRes.rows.length === 0) {
+            await pool.query(
+                'INSERT INTO users (name, email, password, role, store_location) VALUES ($1, $2, $3, $4, $5)',
+                ['Executive CEO', ceoEmail, ceoHash, 'ceo', mainLocation]
+            );
+            console.log(`CEO created successfully.\nEmail: ${ceoEmail}`);
+        } else {
+            await pool.query('UPDATE users SET password = $1, role = $2 WHERE email = $3', [ceoHash, 'ceo', ceoEmail]);
+            console.log(`CEO user updated.`);
         }
 
         // Create Cashier User
@@ -205,11 +222,11 @@ const run = async () => {
         if (cashierRes.rows.length === 0) {
             await pool.query(
                 'INSERT INTO users (name, email, password, role, store_location) VALUES ($1, $2, $3, $4, $5)',
-                ['Kelvin Van-Dyck (Cashier)', cashierEmail, cashierHash, 'cashier', 'Accra Branch']
+                ['Kelvin Van-Dyck (Cashier)', cashierEmail, cashierHash, 'cashier', mainLocation]
             );
-            console.log(`Cashier created successfully.\nEmail: ${cashierEmail}\nStore: Accra Branch`);
+            console.log(`Cashier created successfully.\nEmail: ${cashierEmail}\nStore: ${mainLocation}`);
         } else {
-            await pool.query('UPDATE users SET name = $4, password = $1, store_location = $3 WHERE email = $2', [cashierHash, cashierEmail, 'Accra Branch', 'Kelvin Van-Dyck (Cashier)']);
+            await pool.query('UPDATE users SET name = $4, password = $1, store_location = $3 WHERE email = $2', [cashierHash, cashierEmail, mainLocation, 'Kelvin Van-Dyck (Cashier)']);
             console.log(`Cashier user updated.`);
         }
 
@@ -224,11 +241,11 @@ const run = async () => {
         if (managerRes.rows.length === 0) {
             await pool.query(
                 'INSERT INTO users (name, email, password, role, store_location) VALUES ($1, $2, $3, $4, $5)',
-                ['Store Manager', managerEmail, managerHash, 'manager', 'Accra Branch']
+                ['Store Manager', managerEmail, managerHash, 'manager', mainLocation]
             );
-            console.log(`Manager created successfully.\nEmail: ${managerEmail}\nStore: Accra Branch`);
+            console.log(`Manager created successfully.\nEmail: ${managerEmail}\nStore: ${mainLocation}`);
         } else {
-            await pool.query('UPDATE users SET password = $1, role = $3, store_location = $4 WHERE email = $2', [managerHash, managerEmail, 'manager', 'Accra Branch']);
+            await pool.query('UPDATE users SET password = $1, role = $3, store_location = $4 WHERE email = $2', [managerHash, managerEmail, 'manager', mainLocation]);
             console.log(`Manager user updated.`);
         }
     } catch (e) {

@@ -325,50 +325,68 @@
     <div class="main-content">
         <header>
             <div class="header-title">
-                <h2>Dashboard Overview</h2>
-                <p>Welcome back, here's what's happening today.</p>
+                <h2>Store dashboard</h2>
+                <p>Live store performance, stock alerts, and cashier activity.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <a href="/sales-dashboard" class="btn-primary">Sales analytics</a>
+                <a href="/analytics" class="btn-primary" style="background:#fff;color:#14161b;border:1px solid #c9ccd4">Reports centre</a>
             </div>
         </header>
 
-        <!-- Stats -->
+        <!-- KPI Strip -->
         <div class="stats-grid">
             <div class="stat-card" onclick="window.location.href='sales-dashboard'">
                 <div class="stat-info">
-                    <h3 id="totalSales">--</h3>
-                    <p>Total Sales</p>
+                    <p>Total revenue</p>
+                    <h3 id="totalSales">GH₵ 0.00</h3>
                 </div>
                 <div class="stat-icon icon-sales"><i class="fas fa-coins"></i></div>
             </div>
-            <div class="stat-card" onclick="window.location.href='reports?tab=transactions'">
+            <div class="stat-card" onclick="window.location.href='day-report'">
                 <div class="stat-info">
+                    <p>Completed sales</p>
                     <h3 id="totalTxns">0</h3>
-                    <p>Transactions</p>
                 </div>
                 <div class="stat-icon icon-orders"><i class="fas fa-shopping-bag"></i></div>
             </div>
+            <div class="stat-card" onclick="window.location.href='sales-dashboard'">
+                <div class="stat-info">
+                    <p>Average basket</p>
+                    <h3 id="avgBasket">GH₵ 0.00</h3>
+                </div>
+                <div class="stat-icon icon-sales"><i class="fas fa-receipt"></i></div>
+            </div>
             <div class="stat-card" onclick="window.location.href='inventory?tab=stock&lowStock=true'">
                 <div class="stat-info">
+                    <p>Running low</p>
                     <h3 id="lowStock">0</h3>
-                    <p>Low Stock Items</p>
                 </div>
                 <div class="stat-icon icon-products"><i class="fas fa-exclamation-triangle"></i></div>
             </div>
             <div class="stat-card" onclick="window.location.href='inventory?tab=stock&outOfStock=true'">
                 <div class="stat-info">
+                    <p>Out of stock</p>
                     <h3 id="outOfStock" style="color: #7a0a14;">0</h3>
-                    <p>Out of Stock Items</p>
                 </div>
                 <div class="stat-icon" style="background: rgba(198, 40, 40, 0.1); color: #7a0a14;">
                     <i class="fas fa-ban"></i>
                 </div>
+            </div>
+            <div class="stat-card" onclick="window.location.href='pos-register'">
+                <div class="stat-info">
+                    <p>Active cashiers</p>
+                    <h3 id="activeCashiersCount">0</h3>
+                </div>
+                <div class="stat-icon icon-stores"><i class="fas fa-user-check"></i></div>
             </div>
         </div>
 
         <!-- Recent Transactions -->
         <div class="recent-section">
             <div class="section-header">
-                <h3>Recent Transactions</h3>
-                <a href="reports" class="btn-primary">View All</a>
+                <h3>Recent transactions</h3>
+                <a href="/analytics?r=transactions" class="btn-primary">View all</a>
             </div>
             <table class="recent-txn-table">
                 <thead>
@@ -568,10 +586,16 @@
                 document.querySelector('.header-title p').textContent = `Overview for: ${branch}`;
             }
             // Update stats cards
-            document.getElementById('totalSales').textContent = formatCurrency(stats.totalSales || 0);
-            document.getElementById('totalTxns').textContent = stats.totalTransactions;
-            document.getElementById('lowStock').textContent = stats.lowStockCount;
-            document.getElementById('outOfStock').textContent = stats.outOfStockCount || 0;
+            const totalSalesVal = Number(stats.totalSales || 0);
+            const totalTxnsVal = Number(stats.totalTransactions || 0);
+            document.getElementById('totalSales').textContent = formatCurrency(totalSalesVal);
+            document.getElementById('totalTxns').textContent = totalTxnsVal.toLocaleString();
+            const avgEl = document.getElementById('avgBasket');
+            if (avgEl) avgEl.textContent = formatCurrency(totalTxnsVal > 0 ? totalSalesVal / totalTxnsVal : 0);
+            document.getElementById('lowStock').textContent = Number(stats.lowStockCount || 0).toLocaleString();
+            document.getElementById('outOfStock').textContent = Number(stats.outOfStockCount || 0).toLocaleString();
+            const cashierCountEl = document.getElementById('activeCashiersCount');
+            if (cashierCountEl) cashierCountEl.textContent = (cashierStats ? cashierStats.length : 0).toLocaleString();
 
             // Show Low Stock / Out of Stock Alert if needed and not dismissed
             const totalAlert = stats.lowStockCount + (stats.outOfStockCount || 0);

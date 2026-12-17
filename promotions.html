@@ -194,37 +194,47 @@
 
     <div class="main-content">
         <div class="page-header">
-            <h2>Manage Promotions</h2>
+            <div>
+                <h2>Promotions &amp; discount codes</h2>
+                <p>Create checkout promo codes and monitor total discounts redeemed at the till.</p>
+            </div>
+        </div>
+
+        <div class="hub-kpis" id="promoKpis">
+            <div><span>Total discounted</span><strong id="pTotalDisc">GH₵ 0.00</strong></div>
+            <div><span>Active promo codes</span><strong id="pCount">0</strong></div>
+            <div><span>Highest discount</span><strong id="pMax">0%</strong></div>
+            <div><span>Average rate</span><strong id="pAvg">0%</strong></div>
         </div>
 
         <div class="add-form">
             <div class="form-group">
-                <label>Promo Code</label>
+                <label for="newCode">Promo code</label>
                 <input type="text" id="newCode" placeholder="e.g. SAVE20" style="text-transform: uppercase;">
             </div>
             <div class="form-group">
-                <label>Discount Percentage (%)</label>
+                <label for="newDiscount">Discount percentage (%)</label>
                 <input type="number" id="newDiscount" placeholder="e.g. 20" min="1" max="100">
             </div>
-            <button class="btn-add" onclick="addPromotion()">Add Promo</button>
+            <button class="btn-add" onclick="addPromotion()">Create promo</button>
         </div>
 
         <div class="card">
-            <div style="margin-bottom: 20px;">
-                <input type="text" id="promoSearch" placeholder="Search promotions..." onkeyup="filterPromotions()" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; outline: none;">
+            <div style="margin-bottom: 16px;">
+                <input type="text" id="promoSearch" placeholder="Search promo codes…" onkeyup="filterPromotions()" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; outline: none;">
             </div>
             <table class="promo-table">
                 <thead>
                     <tr>
                         <th>Code</th>
-                        <th>Discount</th>
-                        <th>Total Discounted</th>
-                        <th>Created At</th>
-                        <th>Action</th>
+                        <th style="text-align:right">Discount</th>
+                        <th style="text-align:right">Total discounted</th>
+                        <th>Created</th>
+                        <th style="text-align:right">Action</th>
                     </tr>
                 </thead>
                 <tbody id="promoTable">
-                    <tr><td colspan="4" style="text-align:center; padding:20px;">Loading...</td></tr>
+                    <tr><td colspan="5" style="text-align:center; padding:20px;">Loading…</td></tr>
                 </tbody>
             </table>
             <div class="pagination-controls" style="display: flex; justify-content: flex-end; padding-top: 15px; gap: 10px; align-items: center; border-top: 1px solid #eee; margin-top: 15px;">
@@ -241,7 +251,7 @@
         </div>
     </div>
 
-    <footer>© 2025 Novelty The Sparrow</footer>
+    <footer>© 2026 Novelty The Sparrow</footer>
 
     <script>
         function toggleSidebar() {
@@ -328,6 +338,15 @@
         }
 
         function renderPromoTable() {
+            const totalDisc = allPromotions.reduce((s, p) => s + (parseFloat(p.total_discounted) || 0), 0);
+            const rates = allPromotions.map(p => parseFloat(p.discount_percentage) || 0);
+            const maxRate = rates.length ? Math.max(...rates) : 0;
+            const avgRate = rates.length ? rates.reduce((a, b) => a + b, 0) / rates.length : 0;
+            if (document.getElementById('pTotalDisc')) document.getElementById('pTotalDisc').textContent = formatCurrency(totalDisc);
+            if (document.getElementById('pCount')) document.getElementById('pCount').textContent = allPromotions.length.toLocaleString();
+            if (document.getElementById('pMax')) document.getElementById('pMax').textContent = `${maxRate.toFixed(0)}%`;
+            if (document.getElementById('pAvg')) document.getElementById('pAvg').textContent = `${avgRate.toFixed(1)}%`;
+
             const tbody = document.getElementById('promoTable');
             const start = (promoPage - 1) * promoRows;
             const end = start + promoRows;
@@ -338,13 +357,13 @@
             } else {
                 tbody.innerHTML = pageData.map(p => `
                         <tr>
-                            <td data-label="Code" style="font-weight:bold; color:var(--primary-color);">${p.code}</td>
-                            <td data-label="Discount">${p.discount_percentage}%</td>
-                            <td data-label="Total Discounted">${formatCurrency(p.total_discounted || 0)}</td>
-                            <td data-label="Created At">${new Date(p.created_at).toLocaleDateString()}</td>
-                            <td data-label="Action">
-                                <button class="btn-delete" onclick="deletePromotion('${p.code}')" title="Delete">
-                                    <i class="fas fa-trash"></i>
+                            <td data-label="Code" style="font-weight:800; color:var(--primary-color);">${p.code}</td>
+                            <td data-label="Discount" style="text-align:right;font-weight:700">${p.discount_percentage}%</td>
+                            <td data-label="Total Discounted" style="text-align:right">${formatCurrency(p.total_discounted || 0)}</td>
+                            <td data-label="Created">${new Date(p.created_at).toLocaleDateString()}</td>
+                            <td data-label="Action" style="text-align:right">
+                                <button class="btn-delete" onclick="deletePromotion('${p.code}')" title="Delete" style="padding:4px 10px;border:1px solid #e2e4e9;border-radius:8px;font-size:12.5px;font-weight:700">
+                                    Remove
                                 </button>
                             </td>
                         </tr>`).join('');
