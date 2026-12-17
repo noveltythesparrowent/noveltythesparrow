@@ -117,12 +117,15 @@ body {
 .kpi strong {
     display: block;
     margin-top: 8px;
-    font-size: 25px;
+    font-size: clamp(20px, 1.75vw, 24px);
     font-weight: 800;
     letter-spacing: -.03em;
     line-height: 1.15;
     font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+}
+.kpis:has(> :nth-child(5):last-child) .kpi strong {
+    font-size: clamp(18px, 1.45vw, 21px);
 }
 .kpi em {
     display: block;

@@ -179,15 +179,17 @@ async function quickSale(db, user, body) {
 async function dashboard(db, user) {
     const mine = [user.id];
     const one = async (sql, params = mine) => (await db.query(sql, params)).rows[0];
-    const proforma = await one('SELECT COUNT(*)::int AS n, COUNT(*) FILTER (WHERE status ILIKE \'Draft\')::int AS draft FROM proforma_invoices WHERE created_by = $1');
-    const sales = await one(`SELECT COUNT(*)::int AS n, COALESCE(SUM(total_amount), 0) AS total,
-        COALESCE(SUM(total_amount - COALESCE(paid_amount, 0)) FILTER (WHERE status <> 'Paid'), 0) AS due FROM sales_invoices WHERE created_by = $1`);
-    const credit = await one(`SELECT COALESCE(SUM(current_balance), 0) AS owed, COALESCE(SUM(credit_limit), 0) AS cap,
-        COUNT(*) FILTER (WHERE current_balance > 0)::int AS debtors FROM customers WHERE company_user_id = $1 AND deleted_at IS NULL`);
-    const recent = await db.query(
-        `SELECT 'Proforma' AS type, invoice_number, issue_date AS date, total_amount AS amount, status FROM proforma_invoices WHERE created_by = $1
-         UNION ALL SELECT 'Sales', invoice_number, issue_date, total_amount, status FROM sales_invoices WHERE created_by = $1
-         ORDER BY date DESC LIMIT 10`, mine);
+    const [proforma, sales, credit, recent] = await Promise.all([
+        one('SELECT COUNT(*)::int AS n, COUNT(*) FILTER (WHERE status ILIKE \'Draft\')::int AS draft FROM proforma_invoices WHERE created_by = $1'),
+        one(`SELECT COUNT(*)::int AS n, COALESCE(SUM(total_amount), 0) AS total,
+            COALESCE(SUM(total_amount - COALESCE(paid_amount, 0)) FILTER (WHERE status <> 'Paid'), 0) AS due FROM sales_invoices WHERE created_by = $1`),
+        one(`SELECT COALESCE(SUM(current_balance), 0) AS owed, COALESCE(SUM(credit_limit), 0) AS cap,
+            COUNT(*) FILTER (WHERE current_balance > 0)::int AS debtors FROM customers WHERE company_user_id = $1 AND deleted_at IS NULL`),
+        db.query(
+            `SELECT 'Proforma' AS type, invoice_number, issue_date AS date, total_amount AS amount, status FROM proforma_invoices WHERE created_by = $1
+             UNION ALL SELECT 'Sales', invoice_number, issue_date, total_amount, status FROM sales_invoices WHERE created_by = $1
+             ORDER BY date DESC LIMIT 10`, mine)
+    ]);
     return {
         totalProforma: proforma.n, totalSales: sales.n, totalRevenue: num(sales.total), outstandingBalance: num(sales.due),
         pendingPayments: proforma.draft, totalCreditOwed: num(credit.owed),

@@ -58,7 +58,13 @@
             if (!confirm(question)) return;
             try { await api(path, method, body); say('Done'); open(); } catch (err) { say(err.message, true); }
         }
-        const branchList = () => api('/api/branches');
+        let _branchesCache = null, _branchesAt = 0;
+        const branchList = async (fresh = false) => {
+            if (!fresh && _branchesCache && Date.now() - _branchesAt < 15000) return _branchesCache;
+            _branchesCache = await api('/api/branches');
+            _branchesAt = Date.now();
+            return _branchesCache;
+        };
         const branchOptions = async () => (await branchList()).map(b => [b.location || b.name, b.name]);
         const period = () => `?startDate=${range.from}&endDate=${range.to}`;
         const dateTools = () => `<div><label for="from">From</label><input type="date" id="from" value="${range.from}"></div><div><label for="to">To</label><input type="date" id="to" value="${range.to}"></div>`;
@@ -161,10 +167,10 @@
                             { label: 'Average basket', value: totalSales ? totalRev / totalSales : 0, type: 'money' }]) + card('All branches', 'list');
                         table('list', [c('name', 'Branch'), c('location', 'Location'), c('role', 'Tier', 'text', true, r => tag(r.role, r.is_main ? 'good' : '')), c('vat_rate', 'VAT %', 'number'), c('sales', 'Sales made', 'number'), c('revenue', 'Revenue', 'money')], rows,
                             { actions: r => button('edit', r.id, 'Edit') + (r.is_main ? '' : button('main', r.id, 'Make main') + button('remove', r.id, 'Delete')) });
-                        actions.add = () => ask('Add branch', fields({}), v => api('/api/branches', 'POST', v));
-                        actions.edit = id => ask('Edit branch', fields(rows.find(r => r.id == id)), v => api(`/api/branches/${id}`, 'PUT', v));
-                        actions.main = id => act(`Make ${rows.find(r => r.id == id).name} the main branch?`, `/api/branches/${id}/set-main`, 'PATCH');
-                        actions.remove = id => act(`Delete ${rows.find(r => r.id == id).name}? Its past sales are kept.`, `/api/branches/${id}`, 'DELETE');
+                        actions.add = () => ask('Add branch', fields({}), async v => { _branchesAt = 0; return api('/api/branches', 'POST', v); });
+                        actions.edit = id => ask('Edit branch', fields(rows.find(r => r.id == id)), async v => { _branchesAt = 0; return api(`/api/branches/${id}`, 'PUT', v); });
+                        actions.main = id => { _branchesAt = 0; return act(`Make ${rows.find(r => r.id == id).name} the main branch?`, `/api/branches/${id}/set-main`, 'PATCH'); };
+                        actions.remove = id => { _branchesAt = 0; return act(`Delete ${rows.find(r => r.id == id).name}? Its past sales are kept.`, `/api/branches/${id}`, 'DELETE'); };
                     };
                 }
             },

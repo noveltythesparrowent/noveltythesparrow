@@ -88,6 +88,10 @@ function createTenantIsolation() {
         }
     };
 
+    // On PgBouncer/Supavisor transaction-mode poolers (:6543), backend Postgres
+    // sessions can rotate between checkouts, so session state must be re-applied.
+    const canCacheOnClient = !/:6543\b/.test(process.env.DATABASE_URL || '');
+
     // Called on every connection checkout; tenantId is null outside signed-in requests
     const apply = async (client, tenantId) => {
         let want = null;
@@ -95,7 +99,7 @@ function createTenantIsolation() {
             if (await ready) want = String(tenantId);
             else if (String(tenantId) !== String(DEFAULT_TENANT)) throw new Error('Tenant isolation unavailable');
         }
-        if (client.__tenant === want) return;
+        if (canCacheOnClient && client.__tenant === want) return;
         client.__tenant = undefined; // unknown until both statements succeed
         await client.query(want === null ? 'RESET ROLE' : `SET ROLE ${ROLE}`);
         await client.query("SELECT set_config('app.current_tenant', $1, false)", [want || '']);

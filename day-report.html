@@ -79,13 +79,19 @@
         $('go').addEventListener('click', load);
         $('branch').addEventListener('change', load);
 
+        const wantedBranch = new URLSearchParams(location.search).get('branch');
+        if (!wantedBranch) load();
+
         api('/api/branches').catch(() => []).then(branches => {
             if (Array.isArray(branches) && branches.length) {
                 $('branch').insertAdjacentHTML('beforeend', branches.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join(''));
-                const wantedBranch = new URLSearchParams(location.search).get('branch');
-                if (wantedBranch) $('branch').value = wantedBranch;
+                if (wantedBranch) {
+                    $('branch').value = wantedBranch;
+                    load();
+                }
+            } else if (wantedBranch) {
+                load();
             }
-            load();
         });
     </script>
 </body>

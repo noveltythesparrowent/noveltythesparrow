@@ -88,9 +88,10 @@ try {
             database: process.env.PGDATABASE || undefined,
             port: process.env.PGPORT ? parseInt(process.env.PGPORT) : undefined,
             ssl,
-            statement_timeout: 5000,
+            max: Number(process.env.DB_POOL_MAX) || (process.env.VERCEL ? 5 : 25),
+            statement_timeout: 15000,
             idleTimeoutMillis: 30000,
-            connectionTimeoutMillis: 5000
+            connectionTimeoutMillis: 10000
         };
         console.log('Using individual PG env vars for connection (masked).');
         pool = new Pool(poolConfig);
@@ -115,9 +116,10 @@ try {
         pool = new Pool({ 
             connectionString: cleanConnStr, 
             ssl,
-            statement_timeout: 5000,
+            max: Number(process.env.DB_POOL_MAX) || (process.env.VERCEL ? 5 : (cleanConnStr.includes(':6543') ? 20 : 12)),
+            statement_timeout: 15000,
             idleTimeoutMillis: 30000,
-            connectionTimeoutMillis: 5000
+            connectionTimeoutMillis: 10000
         });
     } else {
         throw new Error('No database configuration found in environment. Set DATABASE_URL or PGHOST/PGUSER/PGPASSWORD/PGDATABASE.');
@@ -1997,108 +1999,94 @@ app.get('/api/dashboard', authenticateToken, async (req, res) => {
             locationFilter = "AND t.store_location = $1 AND t.tenant_id = $2";
         }
 
-        // Total Sales (Sum of transactions today)
-        const salesRes = await pool.query(
-            `SELECT COALESCE(SUM(
-                CASE WHEN t.is_return THEN -1 ELSE 1 END * 
-                (SELECT COALESCE(SUM((item->>'qty')::numeric * (item->>'price')::numeric), 0) FROM jsonb_array_elements(t.items) as item)
-             ), 0) as total 
-             FROM transactions t WHERE LOWER(t.status) = 'completed' AND t.created_at >= CURRENT_DATE ${locationFilter}`,
-            queryParams
-        );
-        // Total Transactions
-        const txnsRes = await pool.query(
-            `SELECT COUNT(*) as count FROM transactions t WHERE LOWER(t.status) = 'completed' AND t.is_return = FALSE AND t.created_at >= CURRENT_DATE ${locationFilter}`,
-            queryParams
-        );
-
-        // Low & Out of Stock Logic
-        let lowStockCount = 0;
-        let outOfStockCount = 0;
-        
-        if (storeLocation) {
-            // Generic branch lookup — fetch BOTH name and location from branches table
-            // stock_levels keys may be stored under the branch name, location, or a historical variant
-            const branchLookup = await pool.query(
-                'SELECT name, location FROM branches WHERE name = $1 OR location = $1 LIMIT 1',
-                [storeLocation]
-            );
-            const branchRow = branchLookup.rows[0];
-
-            const candidates = [storeLocation, branchRow?.name, branchRow?.location].filter(Boolean);
-
-            const productsRes = await pool.query(
-                'SELECT stock_levels, reorder_level FROM products WHERE tenant_id = $1',
-                [req.user.tenant_id]
-            );
-
-            for (const product of productsRes.rows) {
-                const branchStock = resolveBranchStockFromLevels(product.stock_levels, candidates);
-                const reorder = product.reorder_level ?? 10;
-                if (branchStock <= 0) outOfStockCount++;
-                else if (branchStock <= reorder) lowStockCount++;
-            }
-        } else {
-            // Admin/CEO global view — sum total stock across all branches per product
-            const stockRes = await pool.query(
-                `WITH BranchTotals AS (
-                    SELECT 
-                        COALESCE((
-                            SELECT SUM(CAST(value AS INTEGER)) 
-                            FROM jsonb_each_text(COALESCE(stock_levels, '{}'))
-                        ), COALESCE(stock, 0)) as total_stock,
-                        COALESCE(reorder_level, 10) as target_reorder
-                    FROM products 
-                    WHERE tenant_id = $1
-                 )
-                 SELECT 
-                    SUM(CASE WHEN total_stock <= 0 THEN 1 ELSE 0 END) as out_of_stock,
-                    SUM(CASE WHEN total_stock > 0 AND total_stock <= target_reorder THEN 1 ELSE 0 END) as low_stock
-                 FROM BranchTotals`,
-                [req.user.tenant_id]
-            );
-            outOfStockCount = parseInt(stockRes.rows[0].out_of_stock || 0);
-            lowStockCount = parseInt(stockRes.rows[0].low_stock || 0);
-        }
-
-        // Recent Transactions
         let recentWhere = "WHERE LOWER(t.status) = 'completed' AND t.is_return = FALSE AND t.tenant_id = $" + (storeLocation ? "2" : "1");
         let recentParams = storeLocation ? [storeLocation, req.user.tenant_id] : [req.user.tenant_id];
-
         if (storeLocation) {
             recentWhere += " AND t.store_location = $1";
         }
 
-        const recentRes = await pool.query(
-            `SELECT t.*, 
-             (CASE WHEN t.is_return THEN -1 ELSE 1 END * 
-              (SELECT COALESCE(SUM((item->>'qty')::numeric * (item->>'price')::numeric), 0) FROM jsonb_array_elements(t.items) as item)
-             ) as total_amount,
-             CASE WHEN t.is_return THEN 'RETURN' ELSE 'SALE' END as type, u.name as cashier_name 
-             FROM transactions t 
-             LEFT JOIN users u ON t.user_id = u.id 
-             ${recentWhere}
-             ORDER BY t.created_at DESC LIMIT 5`,
-            recentParams
-        );
-
-        // Cashier Performance Stats
         let cashierWhere = "AND t.tenant_id = $" + (storeLocation ? "2" : "1");
         if (storeLocation) {
             cashierWhere += " AND t.store_location = $1";
         }
-        
-        const cashierRes = await pool.query(
-            `SELECT CONCAT(u.name, ' (@', u.username, ' - ', u.role, ')') as cashier, 
-                    COUNT(t.id) as transaction_count, 
-                    SUM(t.total_amount) as total_sales
-             FROM transactions t
-             LEFT JOIN users u ON t.user_id = u.id
-             WHERE LOWER(t.status) = 'completed' AND t.created_at >= CURRENT_DATE ${cashierWhere}
-             GROUP BY u.name, u.username, u.role
-             ORDER BY total_sales DESC LIMIT 5`,
-            storeLocation ? [storeLocation, req.user.tenant_id] : [req.user.tenant_id]
-        );
+
+        const [salesRes, txnsRes, stockData, recentRes, cashierRes] = await Promise.all([
+            pool.query(
+                `SELECT COALESCE(SUM(
+                    CASE WHEN t.is_return THEN -1 ELSE 1 END * 
+                    (SELECT COALESCE(SUM((item->>'qty')::numeric * (item->>'price')::numeric), 0) FROM jsonb_array_elements(t.items) as item)
+                 ), 0) as total 
+                 FROM transactions t WHERE LOWER(t.status) = 'completed' AND t.created_at >= CURRENT_DATE ${locationFilter}`,
+                queryParams
+            ),
+            pool.query(
+                `SELECT COUNT(*) as count FROM transactions t WHERE LOWER(t.status) = 'completed' AND t.is_return = FALSE AND t.created_at >= CURRENT_DATE ${locationFilter}`,
+                queryParams
+            ),
+            (async () => {
+                let lowStockCount = 0;
+                let outOfStockCount = 0;
+                if (storeLocation) {
+                    const [branchLookup, productsRes] = await Promise.all([
+                        pool.query('SELECT name, location FROM branches WHERE name = $1 OR location = $1 LIMIT 1', [storeLocation]),
+                        pool.query('SELECT stock_levels, reorder_level FROM products WHERE tenant_id = $1 AND deleted_at IS NULL', [req.user.tenant_id])
+                    ]);
+                    const branchRow = branchLookup.rows[0];
+                    const candidates = [storeLocation, branchRow?.name, branchRow?.location].filter(Boolean);
+                    for (const product of productsRes.rows) {
+                        const branchStock = resolveBranchStockFromLevels(product.stock_levels, candidates);
+                        const reorder = product.reorder_level ?? 10;
+                        if (branchStock <= 0) outOfStockCount++;
+                        else if (branchStock <= reorder) lowStockCount++;
+                    }
+                } else {
+                    const stockRes = await pool.query(
+                        `WITH BranchTotals AS (
+                            SELECT 
+                                COALESCE((
+                                    SELECT SUM(CAST(value AS INTEGER)) 
+                                    FROM jsonb_each_text(COALESCE(stock_levels, '{}'))
+                                ), COALESCE(stock, 0)) as total_stock,
+                                COALESCE(reorder_level, 10) as target_reorder
+                            FROM products 
+                            WHERE tenant_id = $1 AND deleted_at IS NULL
+                         )
+                         SELECT 
+                            SUM(CASE WHEN total_stock <= 0 THEN 1 ELSE 0 END) as out_of_stock,
+                            SUM(CASE WHEN total_stock > 0 AND total_stock <= target_reorder THEN 1 ELSE 0 END) as low_stock
+                         FROM BranchTotals`,
+                        [req.user.tenant_id]
+                    );
+                    outOfStockCount = parseInt(stockRes.rows[0].out_of_stock || 0);
+                    lowStockCount = parseInt(stockRes.rows[0].low_stock || 0);
+                }
+                return { lowStockCount, outOfStockCount };
+            })(),
+            pool.query(
+                `SELECT t.*, 
+                 (CASE WHEN t.is_return THEN -1 ELSE 1 END * 
+                  (SELECT COALESCE(SUM((item->>'qty')::numeric * (item->>'price')::numeric), 0) FROM jsonb_array_elements(t.items) as item)
+                 ) as total_amount,
+                 CASE WHEN t.is_return THEN 'RETURN' ELSE 'SALE' END as type, u.name as cashier_name 
+                 FROM transactions t 
+                 LEFT JOIN users u ON t.user_id = u.id 
+                 ${recentWhere}
+                 ORDER BY t.created_at DESC LIMIT 5`,
+                recentParams
+            ),
+            pool.query(
+                `SELECT CONCAT(u.name, ' (@', u.username, ' - ', u.role, ')') as cashier, 
+                        COUNT(t.id) as transaction_count, 
+                        SUM(t.total_amount) as total_sales
+                 FROM transactions t
+                 LEFT JOIN users u ON t.user_id = u.id
+                 WHERE LOWER(t.status) = 'completed' AND t.created_at >= CURRENT_DATE ${cashierWhere}
+                 GROUP BY u.name, u.username, u.role
+                 ORDER BY total_sales DESC LIMIT 5`,
+                storeLocation ? [storeLocation, req.user.tenant_id] : [req.user.tenant_id]
+            )
+        ]);
+        const { lowStockCount, outOfStockCount } = stockData;
 
         res.json({
             stats: {
@@ -4754,121 +4742,95 @@ app.get('/api/ceo/financials', authenticateToken, async (req, res) => {
             }
         }
 
-        // Monthly Revenue
-        const revenueRes = await pool.query(`
-            SELECT COALESCE(SUM(total_amount), 0) as revenue 
-            FROM transactions 
-            WHERE ${txnWhere}
-        `, txnParams);
+        const [
+            revenueRes,
+            costRes,
+            expensesRes,
+            companyRevRes,
+            assetsRes,
+            branchRes,
+            targetRes,
+            topProductsRes,
+            slowMovingRes,
+            paymentRes
+        ] = await Promise.all([
+            pool.query(`SELECT COALESCE(SUM(total_amount), 0) as revenue FROM transactions WHERE ${txnWhere}`, txnParams),
+            pool.query(`
+                SELECT COALESCE(SUM((CASE WHEN is_return THEN -1 ELSE 1 END) * (i->>'qty')::numeric * COALESCE((i->>'cost_price')::numeric, 0)), 0) AS cost
+                FROM (SELECT items, is_return FROM transactions WHERE ${txnWhere}) x
+                CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(x.items::jsonb) = 'array' THEN x.items::jsonb ELSE '[]'::jsonb END) i
+            `, txnParams),
+            pool.query(`SELECT COALESCE(SUM(amount), 0) as total FROM expenses WHERE ${expenseWhere}`, expenseParams),
+            pool.query('SELECT COALESCE(SUM(total_amount), 0) as total FROM sales_invoices'),
+            (branch && branch !== 'All Branches')
+                ? pool.query(`SELECT SUM(COALESCE((stock_levels->>$1)::int, 0) * cost_price) as asset_value FROM products WHERE deleted_at IS NULL`, [branch])
+                : pool.query(`SELECT SUM(stock * cost_price) as asset_value FROM products WHERE deleted_at IS NULL`),
+            pool.query("SELECT COUNT(*) as count FROM branches WHERE deleted_at IS NULL"),
+            pool.query("SELECT monthly_target FROM system_settings WHERE id = 1"),
+            pool.query(`
+                SELECT 
+                    item->>'name' as name,
+                    SUM(CASE WHEN is_return = TRUE THEN -1 ELSE 1 END * (item->>'qty')::int) as units_sold,
+                    SUM(CASE WHEN is_return = TRUE THEN -1 ELSE 1 END * ((item->>'qty')::int * (item->>'price')::numeric)) as revenue
+                FROM transactions, jsonb_array_elements(items) as item
+                WHERE ${txnWhere}
+                GROUP BY item->>'name'
+                ORDER BY revenue DESC
+                LIMIT 5
+            `, txnParams),
+            pool.query(`
+                SELECT 
+                    item->>'name' as name,
+                    SUM(CASE WHEN is_return = TRUE THEN -1 ELSE 1 END * (item->>'qty')::int) as units_sold,
+                    SUM(CASE WHEN is_return = TRUE THEN -1 ELSE 1 END * ((item->>'qty')::int * (item->>'price')::numeric)) as revenue
+                FROM transactions, jsonb_array_elements(items) as item
+                WHERE ${txnWhere}
+                GROUP BY item->>'name'
+                ORDER BY units_sold ASC
+                LIMIT 5
+            `, txnParams),
+            pool.query(`
+                SELECT p.method AS payment_method, SUM(p.amount) as total
+                FROM transactions t ${require('./sales').PAID_PARTS}
+                WHERE ${txnWhere}
+                GROUP BY p.method
+            `, txnParams)
+        ]);
 
-        // Cost of goods sold, from the cost recorded on each line at the time of sale
         const revenue = parseFloat(revenueRes.rows[0].revenue || 0);
-        const costRes = await pool.query(`
-            SELECT COALESCE(SUM((CASE WHEN is_return THEN -1 ELSE 1 END) * (i->>'qty')::numeric * COALESCE((i->>'cost_price')::numeric, 0)), 0) AS cost
-            FROM (SELECT items, is_return FROM transactions WHERE ${txnWhere}) x
-            CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(x.items::jsonb) = 'array' THEN x.items::jsonb ELSE '[]'::jsonb END) i
-        `, txnParams);
-        const cogs = parseFloat(costRes.rows[0].cost);
-
-        // Operational Expenses (Monthly)
-        const expensesRes = await pool.query(`
-            SELECT COALESCE(SUM(amount), 0) as total 
-            FROM expenses
-            WHERE ${expenseWhere}
-        `, expenseParams);
-        const opex = parseFloat(expensesRes.rows[0].total);
-
-        // --- NEW: Company Portal Revenue (All Time) ---
-        const companyRevRes = await pool.query('SELECT COALESCE(SUM(total_amount), 0) as total FROM sales_invoices');
+        const cogs = parseFloat(costRes.rows[0].cost || 0);
+        const opex = parseFloat(expensesRes.rows[0].total || 0);
         const companyRevenue = parseFloat(companyRevRes.rows[0].total) || 0;
-
-        // Total Asset Value (Current Stock * Cost Price)
-        let assetValue = 0;
-        if (branch && branch !== 'All Branches') {
-            // Calculate assets for specific branch using stock_levels JSON
-            const assetsRes = await pool.query(`
-                SELECT SUM(COALESCE((stock_levels->>$1)::int, 0) * cost_price) as asset_value FROM products
-            `, [branch]);
-            assetValue = parseFloat(assetsRes.rows[0].asset_value) || 0;
-        } else {
-            // Global assets
-            const assetsRes = await pool.query(`SELECT SUM(stock * cost_price) as asset_value FROM products`);
-            assetValue = parseFloat(assetsRes.rows[0].asset_value) || 0;
-        }
-
-        // Active Branches Count
-        const branchRes = await pool.query("SELECT COUNT(*) as count FROM branches");
+        const assetValue = parseFloat(assetsRes.rows[0].asset_value) || 0;
         const branchCount = parseInt(branchRes.rows[0].count || 0);
-
-        // Fetch Monthly Target (Global from ID 1)
         let target = 50000;
-        const targetRes = await pool.query("SELECT monthly_target FROM system_settings WHERE id = 1");
         if (targetRes.rows.length > 0 && targetRes.rows[0].monthly_target) {
             target = parseFloat(targetRes.rows[0].monthly_target);
         }
 
-        // Top 5 Products by Revenue (Monthly)
-        const topProductsRes = await pool.query(`
-            SELECT 
-                item->>'name' as name,
-                SUM(CASE WHEN is_return = TRUE THEN -1 ELSE 1 END * (item->>'qty')::int) as units_sold,
-                SUM(CASE WHEN is_return = TRUE THEN -1 ELSE 1 END * ((item->>'qty')::int * (item->>'price')::numeric)) as revenue
-            FROM transactions, jsonb_array_elements(items) as item
-            WHERE ${txnWhere}
-            GROUP BY item->>'name'
-            ORDER BY revenue DESC
-            LIMIT 5
-        `, txnParams);
-
-        // Slow Moving Products (Bottom 5 by Quantity Sold)
-        const slowMovingRes = await pool.query(`
-            SELECT 
-                item->>'name' as name,
-                SUM(CASE WHEN is_return = TRUE THEN -1 ELSE 1 END * (item->>'qty')::int) as units_sold,
-                SUM(CASE WHEN is_return = TRUE THEN -1 ELSE 1 END * ((item->>'qty')::int * (item->>'price')::numeric)) as revenue
-            FROM transactions, jsonb_array_elements(items) as item
-            WHERE ${txnWhere}
-            GROUP BY item->>'name'
-            ORDER BY units_sold ASC
-            LIMIT 5
-        `, txnParams);
-
         let slowMoving = slowMovingRes.rows;
         const topProducts = topProductsRes.rows;
-
-        // INTELLIGENT FILL: If "Slow Moving" is identical to "Top Selling" (due to low data volume),
-        // fetch "Dead Stock" (Unsold items with stock) instead.
         const topNames = new Set(topProducts.map(p => p.name));
         const allSlowAreTop = slowMoving.length > 0 && slowMoving.every(p => topNames.has(p.name));
 
         if (allSlowAreTop || slowMoving.length === 0) {
             const excludedNames = [...topNames];
-            let deadStockQuery = "SELECT name, 0 as units_sold, 0 as revenue FROM products WHERE stock > 0";
+            let deadStockQuery = "SELECT name, 0 as units_sold, 0 as revenue FROM products WHERE stock > 0 AND deleted_at IS NULL";
             let deadStockParams = [];
-
             if (excludedNames.length > 0) {
                 const placeholders = excludedNames.map((_, i) => `$${i + 1}`).join(',');
                 deadStockQuery += ` AND name NOT IN (${placeholders})`;
                 deadStockParams = excludedNames;
             }
-
             deadStockQuery += " ORDER BY stock DESC LIMIT 5";
             const deadStockRes = await pool.query(deadStockQuery, deadStockParams);
             if (deadStockRes.rows.length > 0) slowMoving = deadStockRes.rows;
         }
 
-        // Payment Method Breakdown (Monthly)
-        const paymentRes = await pool.query(`
-            SELECT p.method AS payment_method, SUM(p.amount) as total
-            FROM transactions t ${require('./sales').PAID_PARTS}
-            WHERE ${txnWhere}
-            GROUP BY p.method
-        `, txnParams);
-
         const grossProfit = revenue - cogs;
         const netProfit = grossProfit - opex;
 
-        await logActivity(req, 'VIEW_CEO_FINANCIALS');
+        logActivity(req, 'VIEW_CEO_FINANCIALS').catch(() => {});
         res.json({
             revenue,
             companyRevenue,

@@ -195,13 +195,16 @@ body > footer a, .main-content ~ footer a { color: #7a0a14 !important; text-deco
 .hub-kpis strong, .main-content .facts strong, .main-content .stat-info h3, .main-content .kpi-value {
     display: block;
     margin-top: 6px;
-    font-size: 25px !important;
+    font-size: clamp(20px, 1.75vw, 24px) !important;
     font-weight: 800 !important;
     letter-spacing: -.03em !important;
     line-height: 1.15;
     font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     color: #14161b;
+}
+.hub-kpis:has(> :nth-child(5):last-child) strong {
+    font-size: clamp(18px, 1.45vw, 21px) !important;
 }
 .hub-kpis em {
     display: block;
@@ -329,3 +332,10 @@ body > footer a, .main-content ~ footer a { color: #7a0a14 !important; text-deco
 @media print { .ws-topbar, .sidebar, .mobile-menu-btn { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { .main-content .menu-card { transition: none; } }
 @media (max-width: 480px) { .ws-topbar, .ws-topbar-right { flex-wrap: wrap !important; } .ws-date { display: none; } }
+
+/* Phones: the shared top bar stays inside the screen and wraps */
+@media (max-width: 600px) {
+  html body .ws-topbar { margin-left: 0 !important; margin-right: 0 !important; max-width: 100%; box-sizing: border-box; flex-wrap: wrap !important; }
+  html body .ws-topbar-right { flex: 1 1 100%; width: 100%; max-width: 100%; margin: 0; flex-wrap: wrap !important; justify-content: flex-start; min-width: 0; }
+  html body .ws-topbar-right > * { max-width: 100%; }
+}
