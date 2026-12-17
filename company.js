@@ -16,6 +16,11 @@ const SETTINGS_KEYS = ['storeName', 'taxId', 'phone', 'monthlyTarget', 'bankName
 const SETTINGS_COLUMNS = ['store_name', 'tax_id', 'phone', 'monthly_target', 'bank_name', 'bank_account_name', 'bank_account_number', 'bank_branch', 'momo_number', 'momo_name'];
 
 async function setup(pool) {
+    // ALTER TABLE needs a table-wide lock even when nothing changes, and on every cold start it queued behind
+    // running queries and stalled sales and reports for many seconds. Do it only when this file has changed.
+    const version = require('crypto').createHash('sha256').update(require('fs').readFileSync(__filename)).digest('hex');
+    const done = await pool.query("SELECT 1 FROM schema_state WHERE step = 'company' AND version = $1", [version]).catch(() => ({ rowCount: 0 }));
+    if (done.rowCount) return;
     await pool.query('CREATE SEQUENCE IF NOT EXISTS receipt_number_seq START 100001');
     await pool.query('ALTER TABLE transactions ADD COLUMN IF NOT EXISTS payments JSONB');
     await pool.query('ALTER TABLE goods_received ADD COLUMN IF NOT EXISTS supplier_id INTEGER');
@@ -33,6 +38,8 @@ async function setup(pool) {
     for (const table of ['proforma_invoices', 'sales_invoices', 'company_transactions']) {
         await pool.query(`ALTER TABLE ${table} DROP CONSTRAINT IF EXISTS ${table}_created_by_fkey`);
     }
+    await pool.query('CREATE TABLE IF NOT EXISTS schema_state (step TEXT PRIMARY KEY, version TEXT NOT NULL)');
+    await pool.query("INSERT INTO schema_state VALUES ('company', $1) ON CONFLICT (step) DO UPDATE SET version = $1", [version]);
 }
 
 /** The company record invoices hang on. Made the first time an account needs one. */
