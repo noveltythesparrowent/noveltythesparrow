@@ -1161,6 +1161,9 @@ app.get('/api/transfers', authenticateToken, async (req, res) => {
 app.post('/api/transfers', authenticateToken, async (req, res) => {
     const { from, to, items } = req.body;
     const client = await pool.connect();
+    if (!Array.isArray(req.body.items) || !req.body.items.length || req.body.items.some(i => !(Number.isInteger(Number(i.qty)) && Number(i.qty) > 0))) {
+        return res.status(400).json({ message: 'Each quantity to transfer must be a whole number of at least 1' });
+    }
     try {
         await client.query('BEGIN');
 
@@ -1356,6 +1359,9 @@ app.post('/api/stock-take', authenticateToken, async (req, res) => {
     if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
 
     const { adjustments } = req.body; // Array of { barcode, physicalQty }
+    if (!Array.isArray(adjustments) || !adjustments.length || adjustments.some(a => !/^\d{1,7}$/.test(String(a.physicalQty)))) {
+        return res.status(400).json({ message: 'Each counted quantity must be a whole number, zero or more' });
+    }
     const userBranch = req.user.store_location || 'Main Warehouse';
     const client = await pool.connect();
 
@@ -1596,6 +1602,10 @@ app.post('/api/stock-adjustments', authenticateToken, async (req, res) => {
         const result = await inTransaction(async client => {
             const branch = (await client.query('SELECT name FROM branches WHERE id = $1', [branch_id])).rows[0];
             const branchName = branch ? branch.name : 'Main Warehouse';
+            if (change < 0) {
+                const held = (await client.query('SELECT COALESCE((stock_levels->>$2::text)::int, 0) AS held FROM products WHERE barcode = $1 FOR UPDATE', [product_barcode, branchName])).rows[0];
+                if (held && held.held + change < 0) throw Object.assign(new Error(`Only ${Math.max(held.held, 0)} at ${branchName}, so ${-change} cannot be taken off`), { status: 409 });
+            }
             const saved = await client.query(`
                 INSERT INTO stock_adjustments (product_barcode, adjustment_type, quantity_adjusted, reason, approver_id, branch_id, approved_at)
                 VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP)
@@ -1625,6 +1635,7 @@ app.post('/api/stock-adjustments', authenticateToken, async (req, res) => {
         res.json({ success: true, id: result.rows[0].id });
     } catch (err) {
         console.error(err);
+        if (err.status) return res.status(err.status).json({ message: err.message });
         res.status(500).json({ message: 'Error creating adjustment' });
     }
 });
