@@ -23,13 +23,16 @@
     const MENUS = { cashier: TILL, ceo: EXEC, admin: [...EXEC, SHOP], manager: MANAGER, store_manager: MANAGER, warehouse: [['', [['warehouse', 'boxes', 'Warehouse']]]] };
 
     let reports = [];
-    try { reports = JSON.parse(sessionStorage.getItem(`reportMenu:${role}`)) || []; } catch { }
-    if (!reports.length && MENUS[role]?.some(g => g[1].some(l => l[0] === 'analytics'))) {
+    // The report list is remembered between visits so the menu is right on the first paint; it is refreshed quietly in the background
+    try { reports = JSON.parse(sessionStorage.getItem(`reportMenu:${role}`) || localStorage.getItem(`reportMenu:${role}`)) || []; } catch { }
+    if (MENUS[role]?.some(g => g[1].some(l => l[0] === 'analytics'))) {
         fetch('/api/reports-centre', { headers: { Authorization: `Bearer ${rawToken}` } }).then(r => r.ok ? r.json() : []).then(list => {
             if (!list.length) return;
+            const changed = JSON.stringify(list) !== JSON.stringify(reports);
             reports = list;
             sessionStorage.setItem(`reportMenu:${role}`, JSON.stringify(list));
-            drawMenu();
+            try { localStorage.setItem(`reportMenu:${role}`, JSON.stringify(list)); } catch { }
+            if (changed) drawMenu();
         }).catch(() => { });
     }
     // Put the report groups after the first block of links, in place of the single Reports link
