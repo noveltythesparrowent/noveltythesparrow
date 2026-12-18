@@ -46,6 +46,23 @@
         .actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
         #msg { position: fixed; right: 20px; bottom: 20px; max-width: 360px; padding: 12px 16px; border-radius: 10px; background: #14161b; color: #fff; z-index: 2000; }
         #msg.bad { background: #9b1c1c; }
+        .link-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+        .link-head h2 { margin: 0; }
+        .link-count { font-size: 13px; font-weight: 700; color: #7a0a14; background: #f9e7e9; border-radius: 999px; padding: 4px 12px; }
+        .link-find { max-width: 340px; margin: 0 0 14px; }
+        .accts { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+        .acct { position: relative; display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px 14px; border: 1px solid #e2e4e9; border-radius: 12px; background: #fff; cursor: pointer; font-weight: 500; transition: border-color .15s, background .15s; }
+        .acct:hover { border-color: #c9ccd4; background: #fafafb; }
+        .acct input { position: absolute; opacity: 0; width: 1px; min-height: 0; height: 1px; pointer-events: none; }
+        .acct .who { width: 38px; height: 38px; border-radius: 50%; background: #eceef1; color: #3f434d; display: grid; place-items: center; font-weight: 800; font-size: 14px; flex: none; }
+        .acct .name { display: block; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+        .acct .tel { display: block; font-size: 13px; color: #5f6470; margin-top: 2px; }
+        .acct .tick { margin-left: auto; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #c9ccd4; display: grid; place-items: center; color: transparent; font-size: 11px; flex: none; }
+        .acct:has(input:checked) { border-color: #7a0a14; background: #fdf3f4; }
+        .acct:has(input:checked) .who { background: #7a0a14; color: #fff; }
+        .acct:has(input:checked) .tick { background: #7a0a14; border-color: #7a0a14; color: #fff; }
+        .acct:has(input:focus-visible) { outline: 3px solid #7a0a14; outline-offset: 2px; }
+        .accts-empty { color: #5f6470; padding: 8px 0; }
         [hidden] { display: none !important; }
         .menu-btn { display: none; margin-bottom: 12px; }
         @media (max-width: 768px) { body { display: block; } .menu-btn { display: inline-block; } .main-content { margin: 0 !important; padding: 16px; } }
@@ -88,9 +105,10 @@
             <div class="scroll"><table><thead><tr><th>Invoice</th><th>Date</th><th>Client</th><th class="num">Total</th><th class="num">Paid</th><th>Status</th><th></th></tr></thead><tbody id="invoices"><tr><td colspan="9">Loading…</td></tr></tbody></table></div>
         </div>
         <div class="panel" data-staff>
-            <h2>Credit accounts this company may buy on</h2>
-            <p class="sub">Tick the customer accounts that belong to it. Their limit and approval work as usual.</p>
-            <div id="customers"></div>
+            <div class="link-head"><h2>Credit accounts this company may buy on</h2><span class="link-count" id="linkCount"></span></div>
+            <p class="sub">Choose the customer accounts that belong to this company. Their limit and approval work as usual.</p>
+            <div class="link-find"><label for="findCustomer" class="sr-only" style="position:absolute;left:-9999px">Find a customer</label><input id="findCustomer" type="search" placeholder="Find a customer by name or phone"></div>
+            <div id="customers" class="accts"></div>
         </div>
     </main>
     <div id="msg" role="status" hidden></div>
@@ -126,11 +144,22 @@
             if (own) { data = await request('/api/company/prices'); return draw(); }
             if (!account()) return;
             const customers = await api(account() + '/customers');
-            $('customers').innerHTML = customers.map(c => `<label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" style="width:auto;min-height:0" data-customer="${c.id}" ${c.company_user_id ? 'checked' : ''}> ${esc(c.name)} ${c.phone ? '(' + esc(c.phone) + ')' : ''}</label>`).join('') || 'No customer accounts yet.';
+            customerList = customers; drawCustomers();
             const invoices = await api(account() + '/invoices');
             $('invoices').innerHTML = invoices.map(i => `<tr><td>${esc(i.invoice_number)}</td><td>${new Date(i.issue_date).toLocaleDateString()}</td><td>${esc(i.client_name)}</td>
                 <td class="num">${Number(i.total_amount).toFixed(2)}</td><td class="num">${Number(i.paid_amount || 0).toFixed(2)}</td><td><span class="tag ${i.status === 'Paid' ? 'good' : 'warn'}">${esc(i.status)}</span></td>
                 <td style="text-align:right">${i.status === 'Paid' ? '' : `<button class="btn small" data-pay="${i.id}" data-due="${(i.total_amount - (i.paid_amount || 0)).toFixed(2)}">Record payment</button>`}</td></tr>`).join('') || '<tr><td colspan="7">No invoices yet.</td></tr>';
+        }
+        let customerList = [];
+        function drawCustomers() {
+            const q = ($('findCustomer')?.value || '').trim().toLowerCase();
+            const shown = customerList.filter(c => !q || `${c.name} ${c.phone || ''}`.toLowerCase().includes(q));
+            const linked = customerList.filter(c => c.company_user_id).length;
+            $('linkCount').textContent = customerList.length ? `${linked} of ${customerList.length} linked` : '';
+            $('customers').innerHTML = shown.map(c => `<label class="acct"><input type="checkbox" data-customer="${c.id}" ${c.company_user_id ? 'checked' : ''}>
+                <span class="who" aria-hidden="true">${esc((c.name || '?').trim().charAt(0).toUpperCase())}</span>
+                <span><span class="name">${esc(c.name)}</span>${c.phone ? `<span class="tel">${esc(c.phone)}</span>` : ''}</span>
+                <span class="tick" aria-hidden="true"><i class="fas fa-check"></i></span></label>`).join('') || `<p class="accts-empty">${customerList.length ? 'No customer matches.' : 'No customer accounts yet.'}</p>`;
         }
         function draw() {
             const q = $('search').value.trim().toLowerCase();
@@ -145,6 +174,7 @@
         }
         $('account')?.addEventListener('change', load);
         $('search')?.addEventListener('input', draw);
+        $('findCustomer')?.addEventListener('input', drawCustomers);
         $('apply')?.addEventListener('click', () => {
             if (!$('percent').value) return say('Enter a percentage first', true);
             if (confirm('This replaces every price set for this company. Continue?')) run(adjustPath(), 'POST', { percent: $('percent').value }, 'Prices applied');
