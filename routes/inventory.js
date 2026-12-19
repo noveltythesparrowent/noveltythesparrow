@@ -1,4 +1,5 @@
 /** Routes: inventory. */
+const branchPrices = require('../branch-prices');
 module.exports = (app, { PAGE_ROLES, authenticateToken, company, guardPageRoute, hideCosts, inTransaction, logActivity, pool, resolveBranchStockFromLevels, upload, xlsx }) => {
 app.get('/warehouse', guardPageRoute(PAGE_ROLES.WAREHOUSE, 'warehouse.html'));
 
@@ -166,6 +167,7 @@ app.get('/api/products', authenticateToken, hideCosts, async (req, res) => {
                     }
                 }
                 p.stock = bStock;
+                branchPrices.apply(p, [userBranch]);
             } else {
                 if (p.stock_levels && typeof p.stock_levels === 'object') {
                     p.stock = p.calculated_total;
@@ -212,7 +214,9 @@ app.get('/api/products/barcode/:barcode', authenticateToken, hideCosts, async (r
             return res.status(404).json({ message: 'Product not found' });
         }
 
-        res.json(result.rows[0]);
+        const found = result.rows[0];
+        if (branchPrices.appliesTo(req.user)) branchPrices.apply(found, [req.user.store_location]);
+        res.json(found);
     } catch (err) {
         console.error('Error fetching product by barcode:', err);
         res.status(500).json({ message: 'Server error' });
@@ -332,6 +336,8 @@ app.get('/api/products/full', authenticateToken, hideCosts, async (req, res) => 
             if ((isRestricted && userBranch) || req.user.role === 'business_client') {
                 // Branch View or Company Portal: Show only stock for this branch
                 p.stock = branchStock;
+                // Shop staff see their shop's own price; the company portal keeps its own pricing
+                if (isRestricted && !PAGE_ROLES.COMPANY.includes(req.user.role)) branchPrices.apply(p, branchCandidates);
             } else {
                 // Admin/CEO View: Show total stock
                 if (p.stock_levels && typeof p.stock_levels === 'object') {
@@ -837,7 +843,7 @@ app.put('/api/products/:id', authenticateToken, async (req, res) => {
 
         // Get existing stock levels and tracking settings using ID
         const checkRes = await pool.query(
-            'SELECT stock_levels, track_batch, track_expiry, barcode FROM products WHERE id = $1',
+            'SELECT stock_levels, track_batch, track_expiry, barcode, price, cost_price, branch_prices FROM products WHERE id = $1',
             [id]
         );
 
@@ -869,17 +875,32 @@ app.put('/api/products/:id', authenticateToken, async (req, res) => {
         // Recalculate total stock from all branches
         const totalStock = Object.values(stockLevels).reduce((sum, val) => sum + (parseInt(val) || 0), 0);
 
+        // Shop staff are shown their shop's own price; saving changes that shop's price only,
+        // never the price every other shop sells at
+        let newPrice = price, newCost = cost_price;
+        const shopPrices = branchPrices.parse(current.branch_prices);
+        const shopKey = branchPrices.appliesTo(req.user) ? branchPrices.keyFor(shopPrices, [userBranch]) : null;
+        if (shopKey !== null) {
+            const own = { ...shopPrices[shopKey] };
+            if (branchPrices.isNumber(price)) own.price = Number(price);
+            if (branchPrices.isNumber(cost_price)) own.cost_price = Number(cost_price);
+            shopPrices[shopKey] = own;
+            newPrice = current.price;
+            newCost = current.cost_price;
+        }
+
         const result = await pool.query(
             `UPDATE products SET 
                 barcode = $1, name = $2, category = $3, price = $4, stock = $5, 
                 cost_price = $6, selling_unit = $7, packaging_unit = $8, 
                 conversion_rate = $9, reorder_level = $10, track_batch = $11, 
-                track_expiry = $12, stock_levels = $13
+                track_expiry = $12, stock_levels = $13, branch_prices = $15
              WHERE id = $14 RETURNING *`,
-            [finalBarcode, name, category, price, totalStock, cost_price, selling_unit, packaging_unit,
+            [finalBarcode, name, category, newPrice, totalStock, newCost, selling_unit, packaging_unit,
                 conversion_rate, reorder_level, track_batch ?? current.track_batch, track_expiry ?? current.track_expiry,
-                JSON.stringify(stockLevels), id]
+                JSON.stringify(stockLevels), id, JSON.stringify(shopPrices)]
         );
+        if (shopKey !== null) branchPrices.apply(result.rows[0], [shopKey]);
 
         // Cascade barcode change to batches if barcode actually changed
         if (newBarcode && newBarcode !== currentBarcode) {

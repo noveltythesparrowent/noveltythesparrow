@@ -103,9 +103,9 @@ function createTenantIsolation() {
         }
     };
 
-    // On PgBouncer/Supavisor transaction-mode poolers (:6543), backend Postgres
+    // On PgBouncer/Supavisor transaction-mode poolers (:6543 Supabase, :6432 SmarterASP/site4now), backend Postgres
     // sessions can rotate between checkouts, so session state must be re-applied.
-    const canCacheOnClient = !/:6543\b/.test(process.env.DATABASE_URL || '');
+    const canCacheOnClient = !/:(6543|6432)\b/.test(process.env.DATABASE_URL || '');
 
     // Called on every connection checkout; tenantId is null outside signed-in requests
     const apply = async (client, tenantId) => {

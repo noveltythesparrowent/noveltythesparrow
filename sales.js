@@ -13,6 +13,8 @@ const METHODS = [...IMMEDIATE, 'credit'];
 const MANAGERS = ['admin', 'ceo', 'manager', 'store_manager'];
 const LEGACY_DEFAULT_CODE = '123456'; // shipped with the app, so never accepted
 
+const branchPrices = require('./branch-prices');
+
 class SaleError extends Error {
     constructor(message, status = 400) { super(message); this.status = status; }
 }
@@ -93,16 +95,19 @@ function saleTime(value) {
 /** Price a cart from the database. Prices include tax. */
 async function quote(db, user, items, promoCode) {
     if (!Array.isArray(items) || !items.length) throw new SaleError('The cart is empty');
+    // Shop staff sell at their shop's own price where it has one (the till shows the same price)
+    const shopNames = branchPrices.appliesTo(user) ? [user.store_location, (await branchFor(db, user)).name] : [];
     const lines = [];
     for (const item of items) {
         const qty = wholeQty(item.qty);
         const byId = item.id !== undefined && item.id !== null && item.id !== '';
         const found = await db.query(
-            `SELECT id, barcode, name, category, price, cost_price, selling_unit FROM products
+            `SELECT id, barcode, name, category, price, cost_price, selling_unit, branch_prices FROM products
              WHERE ${byId ? 'id' : 'barcode'} = $1 AND deleted_at IS NULL ORDER BY id LIMIT 1`,
             [byId ? item.id : item.barcode]);
         const product = found.rows[0];
         if (!product) throw new SaleError(`Product not found: ${item.name || item.barcode || item.id}`);
+        if (shopNames.length) branchPrices.apply(product, shopNames);
         const gross = num(product.price) * qty;
         const discount = await lineDiscount(db, user, item.promoCode, gross);
         lines.push({ product, qty, net: gross - discount, promoCode: item.promoCode || undefined });
@@ -141,8 +146,13 @@ async function branchFor(db, user) {
     const ownsMain = user.role === 'admin' || user.role === 'ceo';
     const location = (!ownsMain && user.store_location) || (await db.query(
         'SELECT name FROM branches WHERE deleted_at IS NULL ORDER BY is_main DESC NULLS LAST, id LIMIT 1')).rows[0]?.name || 'Main Warehouse';
-    const row = (await db.query('SELECT id, name, is_main FROM branches WHERE name = $1 OR location = $1', [location])).rows[0];
-    return { id: row ? row.id : user.store_id || 1, name: row ? row.name : location, main: row ? row.is_main === true : true };
+    const row = (await db.query(
+        `SELECT id, name, is_main, to_jsonb(branches) -> 'allow_negative_stock' AS allow_negative
+         FROM branches WHERE name = $1 OR location = $1`, [location])).rows[0];
+    const main = row ? row.is_main === true : true;
+    // Shops set to sell below zero (allow_negative_stock); before that setting existed, only the main shop could
+    const allowNegative = row && typeof row.allow_negative === 'boolean' ? row.allow_negative : main;
+    return { id: row ? row.id : user.store_id || 1, name: row ? row.name : location, main, allowNegative };
 }
 
 /** direction -1 sells stock, +1 puts returned stock back. */
@@ -152,8 +162,8 @@ async function moveStock(db, user, items, direction, transactionId) {
         const productId = item.id || (await db.query('SELECT id FROM products WHERE barcode = $1 ORDER BY id LIMIT 1', [item.barcode])).rows[0]?.id;
         if (!productId) continue;
         const change = direction * item.qty;
-        // Only the main shop may sell stock it does not have; every other shop sells what is on its shelf
-        if (direction < 0 && !branch.main) {
+        // Only a shop allowed to sell below zero may sell stock it does not have; every other shop sells what is on its shelf
+        if (direction < 0 && !branch.allowNegative) {
             const held = (await db.query('SELECT name, COALESCE((stock_levels->>$2::text)::int, 0) AS held FROM products WHERE id = $1 FOR UPDATE', [productId, branch.name])).rows[0];
             if (held && held.held < item.qty) throw new SaleError(`Only ${Math.max(held.held, 0)} of ${held.name} left at ${branch.name}`, 409);
         }
@@ -371,4 +381,4 @@ async function finalizeSale(db, user, id, { paymentMethod, receiptNumber, custom
     return { alreadyDone: false };
 }
 
-module.exports = { PAID_PARTS, SaleError, activeTaxes, quote, createSale, createReturn, finalizeSale, checkOverrideCode };
+module.exports = { branchFor, PAID_PARTS, SaleError, activeTaxes, quote, createSale, createReturn, finalizeSale, checkOverrideCode };

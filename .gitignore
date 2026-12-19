@@ -30,3 +30,6 @@ setup-*.js
 # database backups
 *.dump
 novelty-backups/
+
+# Old POS export and import review reports (business data)
+legacy-import/
