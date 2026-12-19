@@ -9,8 +9,10 @@
 //                 Placeholder emails and phone numbers ("tyy", "0") are left empty. The old export
 //                 has no balances, so everyone starts at 0 owed.
 //
-//   node scripts/import-legacy-customers.js --dir legacy-import            (dry run, saves nothing)
-//   node scripts/import-legacy-customers.js --dir legacy-import --commit
+// --company <email>: link every imported customer to that business-portal account, so the portal sells
+//                   to them (create the account first with scripts/new-company-account.js).
+//   node scripts/import-legacy-customers.js --dir legacy-import --company sales@example.com            (dry run)
+//   node scripts/import-legacy-customers.js --dir legacy-import --company sales@example.com --commit
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
 const fs = require('fs');
 const path = require('path');
@@ -53,6 +55,15 @@ async function main() {
         console.log(`\nBusiness details on ${main.name} (used by every shop that has not set its own):`);
         for (const [k, v] of Object.entries(settings)) console.log(`  ${k.padEnd(15)} ${v === '' ? '(empty)' : v}`);
 
+        // The business-portal account the customers belong to
+        let portal = null;
+        const portalEmail = String(arg('company', '')).trim().toLowerCase();
+        if (portalEmail) {
+            portal = (await db.query('SELECT id, company_name, email FROM company_users WHERE LOWER(email) = $1', [portalEmail])).rows[0];
+            if (!portal) throw new Error(`No business-portal account for ${portalEmail}: create it first with scripts/new-company-account.js`);
+            await db.query('ALTER TABLE customers ADD COLUMN IF NOT EXISTS company_user_id INTEGER');
+        }
+
         // Credit customers
         const existing = (await db.query('SELECT LOWER(name) AS n, phone FROM customers WHERE deleted_at IS NULL')).rows;
         const names = new Set(existing.map(r => r.n)), phones = new Set(existing.map(r => r.phone).filter(Boolean));
@@ -70,14 +81,14 @@ async function main() {
             const limit = clean(c.AllowCredit) === '1' ? money(c.CreditLimit) : 0;
             const account = String(++next);
             await db.query(
-                `INSERT INTO customers (name, phone, email, credit_limit, current_balance, account_number, status, created_at)
-                 VALUES ($1, $2, $3, $4, 0, $5, 'Active', $6)`,
-                [name, phone, email, limit, account, clean(c.DateEnrolled).slice(0, 23) || null]);
+                `INSERT INTO customers (name, phone, email, credit_limit, current_balance, account_number, status, created_at${portal ? ', company_user_id' : ''})
+                 VALUES ($1, $2, $3, $4, 0, $5, 'Active', $6${portal ? ', $7' : ''})`,
+                [name, phone, email, limit, account, clean(c.DateEnrolled).slice(0, 23) || null, ...(portal ? [portal.id] : [])]);
             names.add(name.toLowerCase()); if (phone) phones.add(phone);
             made.push(`${account}  ${name.padEnd(22)} limit ${String(limit.toFixed(2)).padStart(9)}  ${phone || '(no phone)'}  ${email || '(no email)'}`);
         }
         await db.query(commit ? 'COMMIT' : 'ROLLBACK');
-        console.log(`\n${commit ? 'Created' : 'Would create'} ${made.length} credit customers (account number, name, credit limit, phone, email):`);
+        console.log(`\n${commit ? 'Created' : 'Would create'} ${made.length} credit customers (account number, name, credit limit, phone, email)${portal ? `, sold to from the business portal of ${portal.company_name} (${portal.email})` : ', not linked to a business-portal account'}:`);
         made.forEach(m => console.log('  ' + m));
         if (skipped.length) { console.log(`\nLeft out (${skipped.length}):`); skipped.forEach(s => console.log('  ' + s)); }
         console.log('\nEveryone starts owing 0: the old export has no balances.');

@@ -890,6 +890,22 @@ async function initDb() {
             }
         }
 
+        // Every table carries the business number the app filters on. Tenant isolation adds it too, but only
+        // when the database lets the app create its pos_tenant role, which shared hosting (SmarterASP) does not.
+        await pool.query(`
+            DO $$
+            DECLARE t RECORD;
+            BEGIN
+                FOR t IN SELECT c.relname FROM pg_class c
+                         WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+                           AND c.relname NOT IN ('tenants', 'schema_state', 'user_sessions')
+                           AND NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped)
+                LOOP
+                    EXECUTE format('ALTER TABLE public.%I ADD COLUMN tenant_id INT DEFAULT 1', t.relname);
+                END LOOP;
+            END $$;
+        `);
+
         console.log('Database schema checked/updated');
         if (complete) await remember('tables');
     } catch (err) {
