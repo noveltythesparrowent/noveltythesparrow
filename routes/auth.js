@@ -151,13 +151,19 @@ app.post('/login', loginLimiter, [
 // Session Check Endpoint
 app.get('/api/session', authenticateToken, async (req, res) => {
     if (req.user) {
-        // The till needs to know whether this shop may sell below zero: only the main shop may
-        let mainShop = true;
-        if (req.user.role !== 'admin' && req.user.role !== 'ceo') try {
-            const shop = (await pool.query('SELECT is_main FROM branches WHERE (id = $1 OR name = $2) AND deleted_at IS NULL ORDER BY (name = $2) DESC LIMIT 1', [req.user.store_id || null, req.user.store_location || null])).rows[0];
-            if (shop) mainShop = shop.is_main === true;
+        // The till needs to know whether this shop may sell below zero (branches.allow_negative_stock).
+        // Admins and CEOs sell from the main shop, so they follow its setting.
+        let canSellNegative = true;
+        try {
+            const admin = req.user.role === 'admin' || req.user.role === 'ceo';
+            const shop = (await pool.query(
+                admin
+                    ? `SELECT is_main, to_jsonb(branches) -> 'allow_negative_stock' AS allow_negative FROM branches WHERE deleted_at IS NULL ORDER BY is_main DESC NULLS LAST, id LIMIT 1`
+                    : `SELECT is_main, to_jsonb(branches) -> 'allow_negative_stock' AS allow_negative FROM branches WHERE (id = $1 OR name = $2) AND deleted_at IS NULL ORDER BY (name = $2) DESC LIMIT 1`,
+                admin ? [] : [req.user.store_id || null, req.user.store_location || null])).rows[0];
+            if (shop) canSellNegative = typeof shop.allow_negative === 'boolean' ? shop.allow_negative : shop.is_main === true;
         } catch { }
-        res.json({ user: { ...req.user, can_sell_negative: mainShop } });
+        res.json({ user: { ...req.user, can_sell_negative: canSellNegative } });
     } else {
         res.status(401).json({ message: 'Not authenticated' });
     }

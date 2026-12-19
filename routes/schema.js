@@ -584,6 +584,12 @@ async function initDb() {
             ALTER TABLE promotions    ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
             -- Ensure branch 1 is the main branch if no main branch is set yet
             UPDATE branches SET is_main = TRUE WHERE id = 1 AND NOT EXISTS (SELECT 1 FROM branches WHERE is_main = TRUE);
+            -- Shops that sell an item at their own price (see branch-prices.js)
+            ALTER TABLE products      ADD COLUMN IF NOT EXISTS branch_prices JSONB DEFAULT '{}'::jsonb;
+            -- Shops allowed to sell below zero. Starts as the main shop, which was the rule before this setting.
+            ALTER TABLE branches      ADD COLUMN IF NOT EXISTS allow_negative_stock BOOLEAN;
+            UPDATE branches SET allow_negative_stock = (is_main = TRUE) WHERE allow_negative_stock IS NULL;
+            ALTER TABLE branches      ALTER COLUMN allow_negative_stock SET DEFAULT FALSE;
 
             -- Partial unique indexes: uniqueness ONLY enforced on active (non-deleted) records.
             -- This allows re-creation of the same email/barcode/code after a soft delete.

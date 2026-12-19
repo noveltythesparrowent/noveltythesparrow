@@ -320,7 +320,7 @@ setInterval(() => {
 const hideCosts = (req, res, next) => {
     if (!['cashier', 'teller'].includes(req.user.role)) return next();
     const send = res.json.bind(res);
-    res.json = body => send(JSON.parse(JSON.stringify(body ?? null, (key, value) => key === 'cost_price' || key === 'cost' ? undefined : value)));
+    res.json = body => send(JSON.parse(JSON.stringify(body ?? null, (key, value) => key === 'cost_price' || key === 'cost' || key === 'base_cost_price' ? undefined : value)));
     next();
 };
 

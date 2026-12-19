@@ -29,7 +29,7 @@ const run = (args, options) => spawn(process.execPath, args, { cwd: root, env, .
 
 (async () => {
     let failed = 0;
-    for (const suite of ['security', 'ft', 'co', 'wh', 'rp']) {
+    for (const suite of ['security', 'ft', 'co', 'wh', 'rp', 'bp']) {
         await freshDatabase();
         const server = run(['tests/serve.js'], { stdio: ['ignore', 'pipe', 'inherit'] });
         await new Promise((ready, stop) => {
