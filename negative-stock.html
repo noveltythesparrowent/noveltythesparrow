@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="auth-guard.js"></script>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Novelty The Sparrow | Negative Stock Analysis</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #7a0a14;
+            --secondary: #b21f1f;
+            --bg: #f5f7fa;
+            --card-bg: #ffffff;
+            --text: #333;
+            --danger: #7a0a14;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Jakarta', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+        body { background: var(--bg); color: var(--text); padding: 20px; }
+        
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        .header h1 { color: var(--primary); font-size: 24px; }
+        .back-btn { text-decoration: none; color: var(--primary); font-weight: 600; display: flex; align-items: center; gap: 8px; }
+
+        .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .stat-card { background: var(--card-bg); padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: 1px solid var(--primary); }
+        .stat-card.debt { border-left-color: var(--secondary); }
+        .stat-card h2 { font-size: 14px; color: #666; text-transform: uppercase; margin-bottom: 10px; }
+        .stat-card .value { font-size: 28px; font-weight: 800; color: var(--primary); }
+        .stat-card.debt .value { color: var(--secondary); }
+
+        .analysis-container { background: var(--card-bg); border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); overflow: hidden; }
+        .table-header { padding: 20px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+        
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #f9fafb; padding: 15px; text-align: left; font-size: 13px; color: #666; text-transform: uppercase; }
+        td { padding: 15px; border-bottom: 1px solid #f0f0f0; font-size: 14px; }
+        tr:hover { background: #fcfcfc; }
+
+        .badge { padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+        .badge-danger { background: #ffebee; color: var(--danger); }
+        
+        .units-owed { font-weight: 700; color: var(--danger); }
+        .empty-state { padding: 50px; text-align: center; color: #5f6470; }
+
+        .refresh-btn { 
+            background: var(--primary); color: white; border: none; padding: 10px 20px; 
+            border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 8px;
+            box-sizing: border-box;
+        }
+        .refresh-btn:hover { opacity: 0.9; }
+
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column !important;
+                align-items: stretch !important;
+                gap: 12px !important;
+            }
+            .refresh-btn {
+                width: 100% !important;
+                justify-content: center !important;
+            }
+        }
+    </style>
+    <script src="currency.js"></script>
+    <script src="telemetry-guard.js"></script>
+    <script src="instant-nav.js"></script>
+    <link rel="stylesheet" href="sidebar.css">
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="brand.css">
+    <script src="skeleton.js"></script>
+    <link rel="stylesheet" href="/finish.css">
+</head>
+<body>
+
+    <div class="header">
+        <div>
+            <a href="/inventory" class="back-btn"><i class="fas fa-arrow-left"></i> Back to Inventory</a>
+            <h1>Negative Stock Management</h1>
+        </div>
+        <button class="refresh-btn" onclick="fetchAnalysis()">
+            <i class="fas fa-sync-alt"></i> Refresh Analysis
+        </button>
+    </div>
+
+    <div class="summary-grid">
+        <div class="stat-card">
+            <h2>Items in Negative</h2>
+            <div class="value" id="totalItems">0</div>
+        </div>
+        <div class="stat-card">
+            <h2>Total Units Owed</h2>
+            <div class="value" id="totalUnits">0</div>
+        </div>
+        <div class="stat-card debt">
+            <h2>Estimated Debt Value</h2>
+            <div class="value" id="totalDebt">--</div>
+        </div>
+    </div>
+
+    <div class="analysis-container">
+        <div class="table-header">
+            <h2 style="font-size: 18px; color: var(--primary);">Negative Stock Breakdown</h2>
+            <span style="font-size: 12px; color: #5f6470;">* Debt value calculated based on product cost price</span>
+        </div>
+        <div id="tableContent">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Category</th>
+                        <th>Current Stock</th>
+                        <th>Units Owed</th>
+                        <th>Cost Price</th>
+                        <th>Debt Value</th>
+                    </tr>
+                </thead>
+                <tbody id="analysisList">
+                    <!-- Data injected here -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        async function fetchAnalysis() {
+            const token = localStorage.getItem('authToken');
+            if (!token) {
+                window.location.href = '/login';
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/inventory/negative-analysis', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await response.json();
+
+                if (!response.ok) throw new Error(data.message);
+
+                renderData(data);
+            } catch (err) {
+                console.error('Error:', err);
+                alert('Failed to load analysis: ' + err.message);
+            }
+        }
+
+        function renderData(data) {
+            // Update Summary
+            document.getElementById('totalItems').textContent = data.summary.negative_items || 0;
+            document.getElementById('totalUnits').textContent = data.summary.total_units_owed || 0;
+            document.getElementById('totalDebt').textContent = formatCurrency(data.summary.total_debt_value || 0);
+
+            const list = document.getElementById('analysisList');
+            if (!data.items || data.items.length === 0) {
+                document.getElementById('tableContent').innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-check-circle" style="font-size: 48px; color: #0d7441; margin-bottom: 10px;"></i>
+                        <p>No negative stock items found. Your inventory is healthy!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            list.innerHTML = data.items.map(item => `
+                <tr>
+                    <td>
+                        <div style="font-weight: 600;">${item.name}</div>
+                        <div style="font-size: 11px; color: #5f6470;">${item.barcode}</div>
+                    </td>
+                    <td>${item.category || 'General'}</td>
+                    <td><span class="badge badge-danger">${item.stock}</span></td>
+                    <td class="units-owed">${item.units_owed}</td>
+                    <td>₵${parseFloat(item.cost_price || 0).toFixed(2)}</td>
+                    <td style="font-weight: 700; color: var(--secondary);">₵${parseFloat(item.debt_value || 0).toFixed(2)}</td>
+                </tr>
+            `).join('');
+        }
+
+        // Initial Load
+        fetchAnalysis();
+    </script>
+
+<!-- ================== GLOBAL UX FIXES ================== -->
+<style>
+#custom-toast-container { position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.custom-toast { background: #7a0a14; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Jakarta', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
+.custom-toast.show { opacity: 1; transform: translateY(0); }
+.custom-toast.error { background: #b3261e; }
+.custom-toast.success { background: #0d7441; }
+</style>
+<script>
+(function() {
+    // 1. Toast Notification Override
+    const container = document.createElement('div');
+    container.id = 'custom-toast-container';
+    document.body.appendChild(container);
+
+    window.alert = function(message) {
+        const toast = document.createElement('div');
+        toast.className = 'custom-toast';
+        if (typeof message === 'string') {
+            const msg = message.toLowerCase();
+            if (msg.includes('error') || msg.includes('fail')) toast.classList.add('error');
+            else if (msg.includes('success') || msg.includes('saved')) toast.classList.add('success');
+        }
+        toast.textContent = message;
+        container.appendChild(toast);
+        toast.offsetHeight; // trigger reflow
+        toast.classList.add('show');
+        setTimeout(() => {
+            toast.classList.remove('show');
+            setTimeout(() => toast.remove(), 300);
+        }, 4000);
+    };
+
+    // 2. Mobile Table Auto-Labeler
+    function applyTableDataLabels() {
+        document.querySelectorAll('.card-table').forEach(table => {
+            const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
+            if (headers.length === 0) return;
+            table.querySelectorAll('tbody tr').forEach(tr => {
+                tr.querySelectorAll('td').forEach((td, index) => {
+                    if (headers[index] && !td.hasAttribute('data-label')) {
+                        td.setAttribute('data-label', headers[index]);
+                    }
+                });
+            });
+        });
+    }
+    /* Optimized: Global MutationObserver removed to prevent DOM thrashing */
+    
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', applyTableDataLabels);
+    } else {
+        applyTableDataLabels();
+    }
+})();
+</script>
+<!-- ====================================================== -->
+<script src="shell.js"></script>
+</body>
+</html>

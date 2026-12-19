@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="auth-guard.js"></script>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Novelty The Sparrow | Transaction History</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/transactions.page.css">
+    <script src="currency.js"></script>
+    <script src="telemetry-guard.js"></script>
+    <script src="instant-nav.js"></script>
+    <link rel="stylesheet" href="sidebar.css">
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="brand.css">
+    <script src="skeleton.js"></script>
+    <link rel="stylesheet" href="/finish.css">
+</head>
+<body>
+
+    <header>
+        <div class="brand"><img src="logo-mark.png" alt="Novelty" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;"></div>
+        <a href="pos" class="back-btn"><i class="fas fa-arrow-left"></i> Back to register</a>
+    </header>
+
+    <main class="tx">
+        <h1>Sales this shift</h1>
+        <p class="tx-sub" id="shiftStatus">Your completed sales.</p>
+        <div class="tx-facts" id="facts"></div>
+        <div class="tx-panel">
+            <div class="tx-bar">
+                <input id="search" type="search" placeholder="Receipt number, item or customer" aria-label="Search sales">
+                <select id="method" aria-label="Payment method">
+                    <option value="">All payments</option><option value="cash">Cash</option><option value="momo">MoMo</option>
+                    <option value="card">Card</option><option value="credit">Credit</option><option value="split">Split</option><option value="return">Returns</option>
+                </select>
+            </div>
+            <div class="tx-scroll">
+                <table>
+                    <thead><tr><th>Time</th><th>Receipt</th><th>Items</th><th>Paid by</th><th class="num">Amount</th><th></th></tr></thead>
+                    <tbody id="historyTable"><tr><td colspan="6">Loading sales…</td></tr></tbody>
+                </table>
+            </div>
+            <div class="tx-bar tx-pages">
+                <span id="pageInfo"></span>
+                <button type="button" id="btnPrev" aria-label="Previous page"><i class="fas fa-chevron-left"></i></button>
+                <button type="button" id="btnNext" aria-label="Next page"><i class="fas fa-chevron-right"></i></button>
+            </div>
+        </div>
+    </main>
+
+    <style>
+        .tx { width: min(1060px, 94vw); margin: 0 auto; padding: 24px 0 48px; }
+        .tx h1 { font-size: 28px; font-weight: 800; letter-spacing: -.03em; margin: 0 0 4px; }
+        .tx-sub { color: #5b606c; margin: 0 0 20px; }
+        .tx-facts { display: flex; flex-wrap: wrap; gap: 12px 36px; margin-bottom: 20px; }
+        .tx-facts strong { display: block; font-size: 28px; font-weight: 800; letter-spacing: -.03em; }
+        .tx-facts span { color: #5b606c; font-size: 13px; }
+        .tx-panel { background: #fff; border: 1px solid #e2e4e9; border-radius: 16px; padding: 18px; }
+        .tx-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+        .tx-bar input { flex: 1; min-width: 200px; }
+        .tx-bar :is(input, select, button), .tx td button { font: inherit; min-height: 42px; padding: 0 12px; border: 1px solid #cdd0d8; border-radius: 10px; background: #fff; }
+        .tx button { cursor: pointer; font-weight: 700; }
+        .tx button:disabled { opacity: .4; cursor: default; }
+        .tx-pages { justify-content: flex-end; align-items: center; margin: 12px 0 0; color: #5b606c; font-size: 14px; }
+        .tx-scroll { overflow-x: auto; }
+        .tx table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        .tx th { text-align: left; font-size: 13px; color: #5b606c; padding: 8px 10px; border-bottom: 1px solid #d9dce2; }
+        .tx td { padding: 10px; border-bottom: 1px solid #eceef1; vertical-align: top; }
+        .tx .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 800; }
+        .tx .tag { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #eceef1; }
+        .tx .tag.cash { background: #e3f4ea; color: #0d6b3b; }
+        .tx .tag.momo { background: #fdf0d5; color: #8a5200; }
+        .tx .tag.card { background: #e4ecfb; color: #1d4ba0; }
+        .tx .tag.credit { background: #efe6fb; color: #5b2aa0; }
+        .tx .tag.return { background: #fde8e8; color: #9b1c1c; }
+        .tx summary { cursor: pointer; }
+    </style>
+
+    <script src="/transactions.page.js"></script>
+
+<!-- ================== GLOBAL UX FIXES ================== -->
+<style>
+#custom-toast-container { position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.custom-toast { background: #7a0a14; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Jakarta', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
+.custom-toast.show { opacity: 1; transform: translateY(0); }
+.custom-toast.error { background: #b3261e; }
+.custom-toast.success { background: #0d7441; }
+</style>
+<script>
+(function() {
+    // 1. Toast Notification Override
+    const container = document.createElement('div');
+    container.id = 'custom-toast-container';
+    document.body.appendChild(container);
+
+    window.alert = function(message) {
+        const toast = document.createElement('div');
+        toast.className = 'custom-toast';
+        if (typeof message === 'string') {
+            const msg = message.toLowerCase();
+            if (msg.includes('error') || msg.includes('fail')) toast.classList.add('error');
+            else if (msg.includes('success') || msg.includes('saved')) toast.classList.add('success');
+        }
+        toast.textContent = message;
+        container.appendChild(toast);
+        toast.offsetHeight; // trigger reflow
+        toast.classList.add('show');
+        setTimeout(() => {
+            toast.classList.remove('show');
+            setTimeout(() => toast.remove(), 300);
+        }, 4000);
+    };
+
+    // 2. Mobile Table Auto-Labeler
+    function applyTableDataLabels() {
+        document.querySelectorAll('.card-table').forEach(table => {
+            const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
+            if (headers.length === 0) return;
+            table.querySelectorAll('tbody tr').forEach(tr => {
+                tr.querySelectorAll('td').forEach((td, index) => {
+                    if (headers[index] && !td.hasAttribute('data-label')) {
+                        td.setAttribute('data-label', headers[index]);
+                    }
+                });
+            });
+        });
+    }
+    /* Optimized: Global MutationObserver removed to prevent DOM thrashing */
+    
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', applyTableDataLabels);
+    } else {
+        applyTableDataLabels();
+    }
+})();
+</script>
+<!-- ====================================================== -->
+<script src="shell.js"></script>
+</body>
+</html>

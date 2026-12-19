@@ -1,0 +1,181 @@
+<!-- c:\Users\GUYMAN-GH\OneDrive\Documents\2025 PROJECT\2025 POS\2025 POS\promotions.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="auth-guard.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Novelty The Sparrow | Promotions</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/promotions.page.css">
+    <script src="currency.js"></script>
+    <script src="telemetry-guard.js"></script>
+    <script src="instant-nav.js"></script>
+    <link rel="stylesheet" href="sidebar.css">
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="brand.css">
+    <script src="skeleton.js"></script>
+    <link rel="stylesheet" href="/finish.css">
+</head>
+<body>
+    <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+    <div class="overlay" onclick="toggleSidebar()"></div>
+
+    <div id="notification" class="notification"></div>
+
+    <!-- Confirmation Modal -->
+    <div id="confirmModal" class="modal">
+        <div class="modal-content">
+            <div style="font-size: 48px; color: var(--secondary-color); margin-bottom: 20px;"><i class="fas fa-exclamation-circle"></i></div>
+            <h3 id="confirmTitle" style="margin-bottom: 10px;">Confirm Action</h3>
+            <p id="confirmText" style="color: #666; margin-bottom: 25px;"></p>
+            <div class="modal-actions">
+                <button type="button" class="btn-cancel" onclick="closeConfirmModal()">Cancel</button>
+                <button type="button" class="btn-confirm" id="confirmActionBtn">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="sidebar">
+        <div class="brand" style="display: flex; flex-direction: column; align-items: center;">
+            <img alt="Novelty" src="logo-mark.png" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;">
+            
+        </div>
+        <div class="nav-links">
+        </div>
+        <div class="user-profile">
+            <div class="user-profile-row">
+                <div class="user-avatar"><i class="fas fa-user"></i></div>
+            <div class="user-info">
+                <div style="font-weight: bold;" id="userName"></div>
+                <div style="font-size: 12px; opacity: 0.7;" id="userRole"></div>
+            </div>
+            </div>
+            <button class="sidebar-logout-btn" onclick="logout()" title="Logout" aria-label="Logout"><i class="fas fa-sign-out-alt"></i></button>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="page-header">
+            <div>
+                <h2>Promotions &amp; discount codes</h2>
+                <p>Create checkout promo codes and monitor total discounts redeemed at the till.</p>
+            </div>
+        </div>
+
+        <div class="hub-kpis" id="promoKpis">
+            <div><span>Total discounted</span><strong id="pTotalDisc">GH₵ 0.00</strong></div>
+            <div><span>Active promo codes</span><strong id="pCount">0</strong></div>
+            <div><span>Highest discount</span><strong id="pMax">0%</strong></div>
+            <div><span>Average rate</span><strong id="pAvg">0%</strong></div>
+        </div>
+
+        <div class="add-form">
+            <div class="form-group">
+                <label for="newCode">Promo code</label>
+                <input type="text" id="newCode" placeholder="e.g. SAVE20" style="text-transform: uppercase;">
+            </div>
+            <div class="form-group">
+                <label for="newDiscount">Discount percentage (%)</label>
+                <input type="number" id="newDiscount" placeholder="e.g. 20" min="1" max="100">
+            </div>
+            <button class="btn-add" onclick="addPromotion()">Create promo</button>
+        </div>
+
+        <div class="card">
+            <div style="margin-bottom: 16px;">
+                <input type="text" id="promoSearch" placeholder="Search promo codes…" onkeyup="filterPromotions()" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; outline: none;">
+            </div>
+            <table class="promo-table">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th style="text-align:right">Discount</th>
+                        <th style="text-align:right">Total discounted</th>
+                        <th>Created</th>
+                        <th style="text-align:right">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="promoTable">
+                    <tr><td colspan="5" style="text-align:center; padding:20px;">Loading…</td></tr>
+                </tbody>
+            </table>
+            <div class="pagination-controls" style="display: flex; justify-content: flex-end; padding-top: 15px; gap: 10px; align-items: center; border-top: 1px solid #eee; margin-top: 15px;">
+                <span style="font-size: 13px; color: #666;">Rows per page:</span>
+                <select aria-label="Rows per page" id="promoRowsPerPage" onchange="changePromoRows()" style="padding: 5px 10px; border: 1px solid #ddd; border-radius: 6px; outline: none;">
+                    <option value="10">10</option>
+                    <option value="25">25</option>
+                    <option value="100">100</option>
+                </select>
+                <span id="promoPageInfo" style="font-size: 13px; color: #666;">Page 1 of 1</span>
+                <button aria-label="Previous page" onclick="changePromoPage(-1)" id="btnPromoPrev" disabled style="padding: 5px 10px; border: 1px solid #ddd; background: white; border-radius: 4px; cursor: pointer;"><i class="fas fa-chevron-left"></i></button>
+                <button aria-label="Next page" onclick="changePromoPage(1)" id="btnPromoNext" disabled style="padding: 5px 10px; border: 1px solid #ddd; background: white; border-radius: 4px; cursor: pointer;"><i class="fas fa-chevron-right"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <footer>© 2026 Novelty The Sparrow</footer>
+
+    <script src="/promotions.page.js"></script>
+
+<!-- ================== GLOBAL UX FIXES ================== -->
+<style>
+#custom-toast-container { position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.custom-toast { background: #7a0a14; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Jakarta', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
+.custom-toast.show { opacity: 1; transform: translateY(0); }
+.custom-toast.error { background: #b3261e; }
+.custom-toast.success { background: #0d7441; }
+</style>
+<script>
+(function() {
+    // 1. Toast Notification Override
+    const container = document.createElement('div');
+    container.id = 'custom-toast-container';
+    document.body.appendChild(container);
+
+    window.alert = function(message) {
+        const toast = document.createElement('div');
+        toast.className = 'custom-toast';
+        if (typeof message === 'string') {
+            const msg = message.toLowerCase();
+            if (msg.includes('error') || msg.includes('fail')) toast.classList.add('error');
+            else if (msg.includes('success') || msg.includes('saved')) toast.classList.add('success');
+        }
+        toast.textContent = message;
+        container.appendChild(toast);
+        toast.offsetHeight; // trigger reflow
+        toast.classList.add('show');
+        setTimeout(() => {
+            toast.classList.remove('show');
+            setTimeout(() => toast.remove(), 300);
+        }, 4000);
+    };
+
+    // 2. Mobile Table Auto-Labeler
+    function applyTableDataLabels() {
+        document.querySelectorAll('.card-table').forEach(table => {
+            const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
+            if (headers.length === 0) return;
+            table.querySelectorAll('tbody tr').forEach(tr => {
+                tr.querySelectorAll('td').forEach((td, index) => {
+                    if (headers[index] && !td.hasAttribute('data-label')) {
+                        td.setAttribute('data-label', headers[index]);
+                    }
+                });
+            });
+        });
+    }
+    /* Optimized: Global MutationObserver removed to prevent DOM thrashing */
+    
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', applyTableDataLabels);
+    } else {
+        applyTableDataLabels();
+    }
+})();
+</script>
+<!-- ====================================================== -->
+<script src="shell.js"></script>
+</body>
+</html>

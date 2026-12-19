@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <script src="auth-guard.js"></script>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Novelty The Sparrow | Settings</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="sidebar.css">
+    <link rel="stylesheet" href="/settings.page.css">
+    <script src="currency.js"></script>
+    <script src="telemetry-guard.js"></script>
+    <script src="instant-nav.js"></script>
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="brand.css">
+    <script src="skeleton.js"></script>
+    <link rel="stylesheet" href="/finish.css">
+</head>
+
+<body>
+    <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+    <div class="overlay" onclick="toggleSidebar()"></div>
+
+    <div id="notification" class="notification"></div>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="brand">
+            <img src="logo-mark.png" alt="Novelty The Sparrow">
+        </div>
+        <div class="nav-links">
+        </div>
+        <div class="user-profile">
+            <div class="user-profile-row">
+                <div class="user-avatar"><i class="fas fa-user"></i></div>
+                <div class="user-info">
+                    <div id="userName"></div>
+                    <div id="userRole"></div>
+                </div>
+            </div>
+            <button class="sidebar-logout-btn" onclick="logout()" title="Logout" aria-label="Logout"><i class="fas fa-sign-out-alt"></i></button>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="page-header">
+            <h1>System Settings</h1>
+            <p>Manage your store details, financial options, and receipt configuration</p>
+        </div>
+
+        <form id="settingsForm" onsubmit="event.preventDefault(); saveSettings();">
+            <!-- Store Profile Card -->
+            <div class="settings-card">
+                <div class="card-header">
+                    <h2>Store Profile</h2>
+                    <p>Basic identification for receipts and customer communications</p>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="storeName">Store Name</label>
+                        <input type="text" id="storeName" placeholder="Novelty The Sparrow" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="phone">Support Phone</label>
+                        <input type="text" id="phone" placeholder="+233 24 000 0000">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="address">Address on receipt</label>
+                    <input type="text" id="address" placeholder="Leave empty to print the branch name">
+                </div>
+                <div class="form-group">
+                    <label for="taxId">Tax Identification Number (TIN)</label>
+                    <input type="text" id="taxId" placeholder="TIN-00000000">
+                </div>
+            </div>
+
+            <!-- Financial Configuration Card -->
+            <div class="settings-card">
+                <div class="card-header">
+                    <h2>Financial & Tax Configuration</h2>
+                    <p>Currency presentation and taxation rates</p>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="currencySymbol">Currency Symbol</label>
+                        <select id="currencySymbol">
+                            <option value="₵">₵ (GHS - Ghana Cedi)</option>
+                            <option value="$">$ (USD - US Dollar)</option>
+                            <option value="£">£ (GBP - British Pound)</option>
+                            <option value="€">€ (EUR - Euro)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="vatRate">VAT Rate (%)</label>
+                        <input type="number" id="vatRate" step="0.01" min="0" max="100" placeholder="0.00">
+                    </div>
+                </div>
+                <div class="form-group" id="monthlyTargetGroup">
+                    <label for="monthlyTarget">Monthly Sales Target</label>
+                    <input type="number" id="monthlyTarget" step="100" min="0" placeholder="50000">
+                </div>
+            </div>
+
+            <!-- Shop taxes: the manager sets the levies charged at this shop's till -->
+            <div class="settings-card" id="shopTaxCard" style="display:none">
+                <div class="card-header">
+                    <h2>Taxes charged at this shop</h2>
+                    <p>Levies added to every sale here, besides VAT above</p>
+                </div>
+                <div id="shopTaxList" class="form-group"></div>
+                <div class="form-grid">
+                    <div class="form-group"><label for="taxName">Name</label><input type="text" id="taxName" placeholder="e.g. NHIL"></div>
+                    <div class="form-group"><label for="taxRate">Rate (%)</label><input type="number" id="taxRate" step="0.01" min="0" max="100"></div>
+                </div>
+                <button type="button" class="btn-save" id="addTaxBtn" onclick="addShopTax()">Add or update tax</button>
+            </div>
+
+            <!-- Receipt & POS Card -->
+            <div class="settings-card">
+                <div class="card-header">
+                    <h2>Receipt Configuration</h2>
+                    <p>Printed customer receipts message</p>
+                </div>
+                <div class="form-group">
+                    <label for="receiptFooter">Receipt Footer Message</label>
+                    <textarea id="receiptFooter" rows="4" style="width:100%;padding:10px 12px;border:1px solid #c9cccf;border-radius:8px;font:inherit;resize:vertical;" placeholder="Thank you for shopping with us!&#10;Kindly check your items before you leave.">Thank you for shopping with us!</textarea>
+                </div>
+            </div>
+
+            <!-- Action Bar with Save Button -->
+            <div class="action-bar">
+                <button type="submit" class="btn-save" id="btnSaveSettings">
+                    <span class="btn-spinner" id="btnSpinner"></span>
+                    <span id="btnText"><i class="fas fa-check"></i> Save Settings</span>
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <footer>
+        <span>&copy; 2026 Novelty The Sparrow</span>
+        <span>&bull;</span>
+        <a href="#">Support</a>
+    </footer>
+
+    <script src="/settings.page.js"></script>
+<script src="shell.js"></script>
+</body>
+</html>

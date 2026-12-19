@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Novelty The Sparrow | Warehouse</title>
+    <script src="auth-guard.js"></script>
+    <script src="currency.js"></script>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="sidebar.css">
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="brand.css">
+    <style>
+        body { margin: 0; display: flex; min-height: 100vh; background: #f2f3f5; color: #14161b; }
+        .main-content { flex: 1; min-width: 0; margin-left: var(--sidebar-width, 260px); padding: 24px 32px 48px; }
+        h1 { font-size: 28px; font-weight: 800; letter-spacing: -.03em; margin: 0 0 4px; }
+        h2 { font-size: 18px; margin: 0 0 12px; }
+        .sub { color: #5f6470; margin: 0 0 20px; }
+        .tabs { display: flex; gap: 4px; border-bottom: 1px solid #d9dce2; margin-bottom: 20px; overflow-x: auto; }
+        .tabs button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 14px; font: inherit; font-weight: 700; color: #5f6470; cursor: pointer; white-space: nowrap; min-height: 44px; }
+        .tabs button[aria-selected="true"] { color: #7a0a14; border-bottom-color: #7a0a14; }
+        .panel { background: #fff; border: 1px solid #e2e4e9; border-radius: 16px; padding: 20px; margin-bottom: 16px; }
+        .facts { display: flex; flex-wrap: wrap; gap: 32px; margin-bottom: 20px; }
+        .facts strong { display: block; font-size: 30px; font-weight: 800; letter-spacing: -.03em; }
+        .facts span { color: #5f6470; font-size: 13px; }
+        .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 14px; }
+        label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+        input, select { font: inherit; padding: 9px 11px; border: 1px solid #c9ccd4; border-radius: 10px; min-height: 42px; box-sizing: border-box; background: #fff; width: 100%; }
+        .btn { font: inherit; font-weight: 700; min-height: 42px; padding: 0 16px; border-radius: 10px; border: 1px solid #c9ccd4; background: #fff; color: #14161b; cursor: pointer; }
+        .btn.main { background: #7a0a14; border-color: #7a0a14; color: #fff; }
+        .btn.small { min-height: 36px; padding: 0 12px; font-size: 13px; }
+        .btn:disabled { opacity: .5; cursor: default; }
+        .scroll { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th { text-align: left; color: #5f6470; font-size: 13px; padding: 8px 10px; border-bottom: 1px solid #d9dce2; }
+        td { padding: 10px; border-bottom: 1px solid #eceef1; vertical-align: middle; }
+        td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+        .tag { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #eceef1; color: #3f434d; }
+        .tag.bad { background: #fde8e8; color: #9b1c1c; }
+        .tag.warn { background: #fdf0d5; color: #8a5200; }
+        .tag.good { background: #e3f4ea; color: #0d6b3b; }
+        dialog { border: 0; border-radius: 16px; padding: 24px; width: min(440px, 92vw); }
+        dialog::backdrop { background: rgba(20,22,27,.5); }
+        dialog .field { margin-bottom: 12px; }
+        .actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+        #msg { position: fixed; right: 20px; bottom: 20px; max-width: 360px; padding: 12px 16px; border-radius: 10px; background: #14161b; color: #fff; z-index: 2000; }
+        #msg.bad { background: #9b1c1c; }
+        [hidden] { display: none !important; }
+        .menu-btn { display: none; margin-bottom: 12px; }
+        @media (max-width: 768px) { body { display: block; } .menu-btn { display: inline-block; } .main-content { margin: 0 !important; padding: 16px; } }
+            /* Same card wording as the other pages */
+        strong + span::first-letter { text-transform: uppercase; }
+        strong + span { display: block; }
+    </style>
+    <script src="skeleton.js"></script>
+    <link rel="stylesheet" href="/finish.css">
+</head>
+<body>
+    <div class="sidebar">
+        <div class="brand"><img src="logo-mark.png" alt="Novelty" style="width:140px;height:auto"></div>
+        <div class="nav-links">
+        </div>
+        <div class="user-profile">
+            <div class="user-profile-row">
+                <div class="user-avatar"><i class="fas fa-user"></i></div>
+                <div class="user-info"><div style="font-weight:bold" id="userName"></div><div style="font-size:12px;opacity:.8" id="userRole"></div></div>
+            </div>
+            <button class="sidebar-logout-btn" onclick="window.authGuard.logout()" title="Log out" aria-label="Log out"><i class="fas fa-sign-out-alt"></i></button>
+        </div>
+    </div>
+
+    <main class="main-content">
+        <button type="button" class="btn menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('active')" aria-label="Open menu"><i class="fas fa-bars"></i></button>
+        <h1>Warehouse</h1>
+        <p class="sub">Receive goods, keep counts right and send stock to <span id="shopName">the shop</span>.</p>
+        <div class="tabs" role="tablist">
+            <button role="tab" data-tab="stock" aria-selected="true">Stock</button>
+            <button role="tab" data-tab="receive">Receive goods</button>
+            <button role="tab" data-tab="send">Send to shop</button>
+            <button role="tab" data-tab="deliveries">Deliveries</button>
+            <button role="tab" data-tab="suppliers">Suppliers</button>
+            <button role="tab" data-tab="history">History</button>
+        </div>
+
+        <section id="tab-stock">
+            <div class="facts">
+                <div><strong id="fUnits">0</strong><span>total warehouse units</span></div>
+                <div><strong id="fRestock">0</strong><span>items the shop needs</span></div>
+                <div><strong id="fLow">0</strong><span>low in the warehouse</span></div>
+                <div><strong id="fTransit">0</strong><span>deliveries on the way</span></div>
+            </div>
+            <div class="panel">
+                <div class="bar">
+                    <div style="flex:1;min-width:200px"><label for="search">Find an item</label><input id="search" type="search" placeholder="Name, barcode or category"></div>
+                    <div><label for="filter">Show</label><select id="filter"><option value="all">All items</option><option value="restock">Shop needs restock</option><option value="low">Low in warehouse</option></select></div>
+                    <button class="btn" id="fillRestock">Send what the shop needs</button>
+                </div>
+                <div class="scroll"><table><thead><tr><th>Item</th><th class="num">Warehouse</th><th class="num">Shop</th><th class="num">Reorder at</th><th>Status</th><th></th></tr></thead><tbody id="stockRows"><tr><td colspan="9">Loading…</td></tr></tbody></table></div>
+            </div>
+        </section>
+
+        <section id="tab-receive" hidden>
+            <form class="panel" id="receiveForm">
+                <h2>Goods arriving at the warehouse</h2>
+                <p class="sub">One delivery can hold many items: choose the supplier, add each item, then receive them all together.</p>
+                <div class="bar">
+                    <div style="flex:1;min-width:200px"><label for="rSupplier">Supplier</label><select id="rSupplier" class="supplierPick"></select></div>
+                    <div style="flex:1;min-width:220px"><label for="invoice">Supplier invoice number (optional)</label><input id="invoice"></div>
+                </div>
+                <div class="bar">
+                    <div style="flex:2;min-width:220px"><label for="rItem">Item (type or scan)</label><input id="rItem" list="itemList" autocomplete="off"></div>
+                    <div style="width:110px"><label for="rQty">Quantity</label><input id="rQty" type="number" min="1" step="1"></div>
+                    <div style="width:150px"><label for="rBatch">Batch (optional)</label><input id="rBatch"></div>
+                    <div style="width:170px"><label for="rExpiry">Expiry (optional)</label><input id="rExpiry" type="date"></div>
+                    <div style="width:130px" data-money><label for="rCost">Unit cost</label><input id="rCost" type="number" min="0" step="0.01"></div>
+                    <button type="button" class="btn" id="rAdd">Add item</button>
+                </div>
+                <p class="sub" id="rStock" aria-live="polite"></p>
+                <div class="scroll"><table><thead><tr><th>Item</th><th class="num">Quantity</th><th>Batch</th><th>Expiry</th><th class="num">In warehouse now</th><th class="num">After receiving</th><th></th></tr></thead><tbody id="receiveRows"></tbody></table></div>
+                <div class="bar" style="margin-top:14px;justify-content:space-between">
+                    <p class="sub" id="rTotal" style="margin:0"></p>
+                    <button type="submit" class="btn main">Receive into warehouse</button>
+                </div>
+            </form>
+        </section>
+
+        <section id="tab-send" hidden>
+            <form class="panel" id="sendForm">
+                <h2>Delivery to a shop</h2>
+                <div class="bar">
+                    <div style="flex:1;min-width:220px"><label for="sShop">Send to</label><select id="sShop"></select></div>
+                </div>
+                <div class="bar">
+                    <div style="flex:2;min-width:220px"><label for="sItem">Item (type or scan)</label><input id="sItem" list="itemList" autocomplete="off"></div>
+                    <div style="width:110px"><label for="sQty">Quantity</label><input id="sQty" type="number" min="1" step="1"></div>
+                    <button type="button" class="btn" id="sAdd">Add item</button>
+                </div>
+                <p class="sub" id="sStock" aria-live="polite"></p>
+                <div class="scroll"><table><thead><tr><th>Item</th><th class="num">Quantity</th><th class="num">In warehouse now</th><th class="num">After sending</th><th class="num">In that shop now</th><th></th></tr></thead><tbody id="sendRows"></tbody></table></div>
+                <div class="bar" style="margin-top:14px">
+                    <div style="flex:1;min-width:220px"><label for="notes">Note for the shop (optional)</label><input id="notes"></div>
+                    <button type="submit" class="btn main">Send delivery</button>
+                </div>
+            </form>
+        </section>
+
+        <section id="tab-deliveries" hidden>
+            <div class="panel">
+                <h2>Deliveries to the shop</h2>
+                <div class="scroll"><table><thead><tr><th>Sent</th><th>Items</th><th>Status</th><th></th></tr></thead><tbody id="deliveryRows"><tr><td colspan="9">Loading…</td></tr></tbody></table></div>
+            </div>
+        </section>
+
+        <section id="tab-suppliers" hidden>
+            <div class="panel">
+                <div class="bar">
+                    <h2 style="flex:1;margin:0">Suppliers</h2>
+                    <button class="btn main" id="newSupplier">Add supplier</button>
+                </div>
+                <div class="scroll"><table><thead><tr><th>Supplier</th><th>Contact</th><th>Last delivery</th><th class="num" data-money>Bought</th><th class="num" data-money>Returned</th><th class="num" data-money>Paid</th><th class="num" data-money>Still owed</th><th></th></tr></thead><tbody id="supplierRows"><tr><td colspan="9">Loading…</td></tr></tbody></table></div>
+            </div>
+            <div class="panel" id="record" hidden>
+                <div class="bar">
+                    <h2 style="flex:1;margin:0" id="recordName"></h2>
+                    <button class="btn" id="startReturn">Return goods</button>
+                    <button class="btn" id="startPayment" data-money>Record payment</button>
+                </div>
+                <h2>Deliveries received</h2>
+                <div class="scroll"><table><thead><tr><th>When</th><th>Item</th><th class="num">Quantity</th><th>Invoice</th><th class="num" data-money>Unit cost</th></tr></thead><tbody id="recordDeliveries"></tbody></table></div>
+                <h2 style="margin-top:18px">Returns and payments</h2>
+                <div class="scroll"><table><thead><tr><th>When</th><th>What</th><th>Details</th><th class="num" data-money>Amount</th></tr></thead><tbody id="recordEntries"></tbody></table></div>
+                <h2 style="margin-top:18px">Purchase orders</h2>
+                <div class="scroll"><table><thead><tr><th>When</th><th>Order</th><th>Status</th><th class="num" data-money>Total</th></tr></thead><tbody id="recordOrders"></tbody></table></div>
+            </div>
+        </section>
+
+        <section id="tab-history" hidden>
+            <div class="panel">
+                <h2>Stock movements</h2>
+                <div class="scroll"><table><thead><tr><th>When</th><th>What</th><th>Item</th><th class="num">Before</th><th class="num">After</th><th>By</th><th>Note</th></tr></thead><tbody id="historyRows"><tr><td colspan="9">Loading…</td></tr></tbody></table></div>
+            </div>
+        </section>
+        <datalist id="itemList"></datalist>
+    </main>
+
+    <dialog id="countDialog">
+        <form id="countForm">
+            <h2>Count: <span id="countName"></span></h2>
+            <p class="sub">The system shows <strong id="countNow"></strong> in the warehouse.</p>
+            <div class="field"><label for="counted">Quantity you counted</label><input id="counted" type="number" min="0" step="1" required></div>
+            <div class="field"><label for="reason">Why is it different?</label><input id="reason" placeholder="Damaged, missed delivery, miscount"></div>
+            <div class="actions"><button type="button" class="btn" data-close>Close</button><button class="btn main">Save count</button></div>
+        </form>
+    </dialog>
+
+    <dialog id="editDialog">
+        <form id="editForm">
+            <h2>Item details</h2>
+            <div class="field"><label for="eName">Name</label><input id="eName" required></div>
+            <div class="field"><label for="eCategory">Category</label><input id="eCategory"></div>
+            <div class="field"><label for="eUnit">Selling unit</label><input id="eUnit"></div>
+            <div class="field"><label for="ePack">Pack name</label><input id="ePack"></div>
+            <div class="field"><label for="ePer">Units per pack</label><input id="ePer" type="number" min="0.01" step="0.01" required></div>
+            <div class="field"><label for="eReorder">Reorder when at or below</label><input id="eReorder" type="number" min="0" step="1" required></div>
+            <p class="sub">Prices are set by the manager.</p>
+            <div class="actions"><button type="button" class="btn" data-close>Close</button><button class="btn main">Save details</button></div>
+        </form>
+    </dialog>
+    <dialog id="supplierDialog">
+        <form id="supplierForm">
+            <h2>Supplier details</h2>
+            <div class="field"><label for="pName">Name</label><input id="pName" required></div>
+            <div class="field"><label for="pContact">Contact person</label><input id="pContact"></div>
+            <div class="field"><label for="pPhone">Phone</label><input id="pPhone" type="tel"></div>
+            <div class="field"><label for="pEmail">Email</label><input id="pEmail" type="email"></div>
+            <div class="field"><label for="pAddress">Address</label><input id="pAddress"></div>
+            <div class="actions"><button type="button" class="btn" data-close>Close</button><button class="btn main">Save supplier</button></div>
+        </form>
+    </dialog>
+    <dialog id="returnDialog">
+        <form id="returnForm">
+            <h2>Return goods to supplier</h2>
+            <div class="field"><label for="retItem">Item (type or scan)</label><input id="retItem" list="itemList" autocomplete="off" required></div>
+            <p class="sub" id="retStock" aria-live="polite"></p>
+            <div class="field"><label for="retQty">Quantity</label><input id="retQty" type="number" min="1" step="1" required></div>
+            <div class="field"><label for="retReason">Why is it going back?</label><input id="retReason" placeholder="Damaged, expired, wrong item" required></div>
+            <p class="sub">The quantity leaves warehouse stock.</p>
+            <div class="actions"><button type="button" class="btn" data-close>Close</button><button class="btn main">Return goods</button></div>
+        </form>
+    </dialog>
+    <dialog id="payDialog">
+        <form id="payForm">
+            <h2>Payment to supplier</h2>
+            <div class="field"><label for="payAmount">Amount paid</label><input id="payAmount" type="number" min="0.01" step="0.01" required></div>
+            <div class="field"><label for="payNote">How it was paid, or reference</label><input id="payNote"></div>
+            <div class="actions"><button type="button" class="btn" data-close>Close</button><button class="btn main">Save payment</button></div>
+        </form>
+    </dialog>
+    <div id="msg" role="status" hidden></div>
+
+    <script src="/warehouse.page.js"></script>
+<script src="shell.js"></script>
+</body>
+</html>

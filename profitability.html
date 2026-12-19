@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="auth-guard.js"></script>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Novelty The Sparrow | Profitability</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="sidebar.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js" crossorigin="anonymous"></script>
+    <style>
+        :root { 
+            --primary-color: #7a0a14; 
+            --secondary-color: #5e0003; 
+            --accent-color: #7a0a14; 
+            --text-color: #202223; 
+            --text-secondary: #6d7175;
+            --gray-light: #f6f6f7; 
+            --border-color: #e1e3e5;
+            --sidebar-width: 260px; 
+            --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.05);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Jakarta', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+        body { background: var(--gray-light); display: flex; flex-direction: column; min-height: 100vh; color: var(--text-color); }
+        
+        /* Main Content */
+        .main-content { margin-left: var(--sidebar-width); flex: 1; padding: 28px 36px; }
+        
+        .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px; }
+        .kpi-card { background: white; padding: 20px 22px; border-radius: 8px; border: 1px solid var(--border-color); box-shadow: var(--shadow-card); text-align: center; }
+        .kpi-value { font-size: 24px; font-weight: 700; color: var(--text-color); margin: 8px 0; }
+        .kpi-label { color: var(--text-secondary); font-size: 13px; font-weight: 500; }
+
+        /* Stats Grid from Dashboard */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .stat-card { background: white; padding: 20px 22px; border-radius: 8px; border: 1px solid var(--border-color); box-shadow: var(--shadow-card); display: flex; justify-content: space-between; align-items: center; }
+        .stat-info h3 { font-size: 24px; font-weight: 700; color: var(--text-color); margin-bottom: 4px; }
+        .stat-info p { color: var(--text-secondary); font-size: 13px; }
+        .stat-icon { width: 44px; height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+
+        .chart-container { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); height: 400px; }
+
+        /* Footer */
+        footer {
+            margin-left: var(--sidebar-width);
+            padding: 10px;
+            text-align: center;
+            color: white;
+            font-size: 12px;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+        }
+
+        /* Mobile Responsive Styles */
+        .mobile-menu-btn {
+            display: none;
+            position: fixed;
+            top: 15px;
+            left: 15px;
+            z-index: 1001;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 999; }
+
+        @media (max-width: 768px) {
+            .sidebar { transform: translateX(-100%); z-index: 1000; transition: transform 0.3s ease; }
+            .sidebar.active { transform: translateX(0); }
+            .main-content { margin-left: 0; padding: 20px; padding-top: 70px; }
+            .mobile-menu-btn { display: block; }
+            .overlay.active { display: block; }
+            .kpi-grid { grid-template-columns: 1fr; }
+            footer { margin-left: 0; }
+        }
+    .user-profile-row { display: flex; align-items: center; gap: 10px; }
+        
+        .sidebar-logout-btn { margin-left: auto; flex-shrink: 0; background: none; border: none; color: rgba(255,255,255,0.65); cursor: pointer; padding: 7px; border-radius: 6px; font-size: 16px; line-height: 1; transition: color 0.2s ease, background 0.2s ease; } .sidebar-logout-btn:hover { color: white; background: rgba(220,53,69,0.6); }
+        </style>
+    <script src="currency.js"></script>
+    <script src="telemetry-guard.js"></script>
+    <script src="instant-nav.js"></script>
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="brand.css">
+    <style>h2 { font-size: 18px; } h3 { font-size: 16px; }</style>
+    <script src="skeleton.js"></script>
+    <link rel="stylesheet" href="/finish.css">
+</head>
+<body>
+    <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+    <div class="overlay" onclick="toggleSidebar()"></div>
+
+    <div class="sidebar">
+        <div class="brand" style="display: flex; flex-direction: column; align-items: center;">
+            <img alt="Novelty" src="logo-mark.png" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;">
+            
+        </div>
+        <div class="nav-links">
+        </div>
+        <div class="user-profile">
+            <div class="user-profile-row">
+                <div class="user-avatar"><i class="fas fa-user"></i></div>
+            <div class="user-info">
+                <div style="font-weight: bold;" id="userName"></div>
+                <div style="font-size: 12px; opacity: 0.7;" id="userRole"></div>
+            </div>
+            </div>
+            <button class="sidebar-logout-btn" onclick="logout()" title="Logout" aria-label="Logout"><i class="fas fa-sign-out-alt"></i></button>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <header style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px">
+            <div class="header-title">
+                <h2>Profitability &amp; margins</h2>
+                <p>Actual gross profit, unit cost of goods sold, and margin leaders.</p>
+            </div>
+            <a href="/analytics?r=profit-item" style="display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #c9ccd4;background:#fff;color:#14161b;font-size:13px;font-weight:700;text-decoration:none">Full item margin report</a>
+        </header>
+
+        <div class="hub-kpis">
+            <div><span>Gross revenue</span><strong id="totalRev">GH₵ 0.00</strong><em id="revSub">Completed sales</em></div>
+            <div><span>Cost of goods sold</span><strong id="totalCost">GH₵ 0.00</strong><em id="cogsSub">Actual unit cost prices</em></div>
+            <div><span>Gross profit</span><strong id="netProfit">GH₵ 0.00</strong><em>Revenue less COGS</em></div>
+            <div><span>Gross margin</span><strong id="grossMargin">0.0%</strong><em>Share of revenue retained</em></div>
+            <div><span>Best-selling item</span><strong id="bestProduct" style="font-size:18px !important">—</strong><em>Highest unit volume</em></div>
+            <div><span>Leading cashier</span><strong id="topCashier" style="font-size:18px !important">—</strong><em>Highest sales value</em></div>
+        </div>
+
+        <div id="missingCostAlert" style="display:none;background:#fff3dc;border:1px solid #e6c68a;border-radius:12px;padding:14px 18px;margin-bottom:18px;font-size:13.5px;color:#5c3700;"></div>
+
+        <div class="chart-container" style="height:360px;margin-bottom:18px">
+            <h3 style="margin-bottom: 14px; font-weight: 800; color: #14161b;">Revenue vs cost vs gross profit</h3>
+            <div style="height:290px;position:relative"><canvas id="profitChart"></canvas></div>
+        </div>
+    </div>
+
+    <footer>
+        © 2026 Novelty The Sparrow
+    </footer>
+
+    <script>
+        function toggleSidebar() {
+            document.querySelector('.sidebar').classList.toggle('active');
+            document.querySelector('.overlay').classList.toggle('active');
+        }
+
+        document.addEventListener('DOMContentLoaded', checkAuth);
+
+        async function checkAuth() {
+            // Immediate UI update from session storage
+            const userStr = localStorage.getItem('currentUser');
+            if (userStr) {
+                const user = JSON.parse(userStr);
+                document.getElementById('userName').textContent = user.name || 'User';
+                const _roleLabel = user.role === 'manager' ? 'Store Manager' : (user.role === 'admin' ? 'Administrator' : (user.role || 'Staff'));
+                const _branchLabel = user.store_location ? ` · ${user.store_location}` : '';
+                document.getElementById('userRole').textContent = _roleLabel + _branchLabel;
+            }
+
+            try {
+                const token = localStorage.getItem('authToken');
+                const response = await fetch('/api/session', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (!response.ok) throw new Error('Not authenticated');
+                const data = await response.json();
+                const user = data.user;
+
+                document.getElementById('userName').textContent = user.name || 'User';
+                const _roleLabel2 = user.role === 'manager' ? 'Store Manager' : (user.role === 'admin' ? 'Administrator' : (user.role || 'Staff'));
+                const _branchLabel2 = user.store_location ? ` · ${user.store_location}` : '';
+                document.getElementById('userRole').textContent = _roleLabel2 + _branchLabel2;
+                
+                loadData();
+            } catch (error) {
+                window.location.href = '/login';
+            }
+        }
+
+        async function loadData() {
+            const token = localStorage.getItem('authToken');
+            let transactions = [];
+
+            // 1. Fetch all transactions
+            try {
+                const res = await fetch('/transactions/all', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (res.ok) transactions = await res.json();
+            } catch (e) {
+                console.error("Error loading transactions:", e);
+            }
+            if (transactions.length === 0) transactions = JSON.parse(localStorage.getItem('transactions')) || [];
+
+            // 2. Calculate Revenue
+            const totalRevenue = transactions.reduce((sum, t) => sum + parseFloat(t.total_amount || t.total || 0), 0);
+
+            // 3. Calculate REAL COGS directly from cost_price stored on each transaction item
+            let totalCost = 0;
+            let missingCostProducts = new Set();
+
+            transactions.forEach(t => {
+                let items = t.items;
+                if (typeof items === 'string') {
+                    try { items = JSON.parse(items); } catch(e) { items = []; }
+                }
+                if (!Array.isArray(items)) return;
+
+                items.forEach(item => {
+                    const qty = parseFloat(item.qty) || 1;
+                    const costPrice = parseFloat(item.cost_price) || 0;
+                    if (costPrice === 0) missingCostProducts.add(item.name || item.barcode || 'Unknown');
+                    totalCost += costPrice * qty;
+                });
+            });
+
+            const netProfit = totalRevenue - totalCost;
+            const actualCostRatio = totalRevenue > 0 ? ((totalCost / totalRevenue) * 100).toFixed(1) : '0.0';
+
+            document.getElementById('totalRev').textContent = formatCurrency(totalRevenue);
+            document.getElementById('totalCost').textContent = formatCurrency(totalCost);
+            document.getElementById('netProfit').textContent = formatCurrency(netProfit);
+
+            const revSub = document.getElementById('revSub');
+            if (revSub) revSub.textContent = `Cost ratio: ${actualCostRatio}%`;
+
+            const alertBox = document.getElementById('missingCostAlert');
+            if (alertBox && missingCostProducts.size > 0) {
+                alertBox.style.display = 'block';
+                const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+                alertBox.innerHTML = `<strong>${missingCostProducts.size} sold item(s) have no unit cost recorded</strong> — add their cost price in <a href="inventory" style="color:#7a0a14;font-weight:700;">Inventory</a> for exact margins: <strong>${[...missingCostProducts].slice(0, 8).map(esc).join(', ')}</strong>`;
+            } else if (alertBox) {
+                alertBox.style.display = 'none';
+            }
+
+            // --- Performance Insights Calculation ---
+            const productSales = {};
+            const cashierSales = {};
+            const storeSales = {};
+
+            transactions.forEach(t => {
+                const amount = parseFloat(t.total_amount || t.total || 0);
+                // Cashier Stats
+                const cashier = t.cashier_name || t.cashier || 'Unknown';
+                if (!cashierSales[cashier]) cashierSales[cashier] = { count: 0, total: 0 };
+                cashierSales[cashier].count++;
+                cashierSales[cashier].total += amount;
+
+                // Store Stats
+                const store = t.store_location || t.storeLocation || 'Accra Main Branch'; // Default if missing
+                if (!storeSales[store]) storeSales[store] = 0;
+                storeSales[store] += amount;
+
+                // Product Stats
+                if (t.items) {
+                    t.items.forEach(item => {
+                        if (!productSales[item.name]) productSales[item.name] = 0;
+                        productSales[item.name] += item.qty;
+                    });
+                }
+            });
+
+            // Find Best Product
+            const bestProduct = Object.entries(productSales).sort((a,b) => b[1] - a[1])[0];
+            document.getElementById('bestProduct').textContent = bestProduct ? bestProduct[0] : 'None';
+
+            // Find Top Cashier
+            const topCashier = Object.entries(cashierSales).sort((a,b) => b[1].total - a[1].total)[0];
+            document.getElementById('topCashier').textContent = topCashier ? topCashier[0] : 'None';
+
+            // Find Top Store
+            const topStore = Object.entries(storeSales).sort((a,b) => b[1] - a[1])[0];
+            const topStoreName = topStore ? topStore[0] : 'None';
+
+            // Gross Margin
+            const margin = totalRevenue > 0 ? ((totalRevenue - totalCost) / totalRevenue) * 100 : 0;
+            document.getElementById('grossMargin').textContent = `${margin.toFixed(1)}%`;
+
+            // Prepare Chart Data (Last 5 Transactions for simplicity or grouped by day)
+            // Grouping by day for better chart
+            const dailyStats = {};
+            transactions.forEach(t => {
+                const date = new Date(t.created_at || t.date).toLocaleDateString();
+                if (!dailyStats[date]) dailyStats[date] = { rev: 0, cost: 0, profit: 0 };
+
+                const rev = parseFloat(t.total_amount || t.total || 0);
+
+                // Use cost_price stored directly on each item
+                let realCost = 0;
+                let items = t.items;
+                if (typeof items === 'string') { try { items = JSON.parse(items); } catch(e) { items = []; } }
+                if (Array.isArray(items)) {
+                    items.forEach(item => {
+                        const qty = parseFloat(item.qty) || 1;
+                        realCost += (parseFloat(item.cost_price) || 0) * qty;
+                    });
+                }
+
+                dailyStats[date].rev += rev;
+                dailyStats[date].cost += realCost;
+                dailyStats[date].profit += (rev - realCost);
+            });
+
+            const labels = Object.keys(dailyStats).slice(-7); // Last 7 days
+            const revData = labels.map(d => dailyStats[d].rev);
+            const costData = labels.map(d => dailyStats[d].cost);
+            const profitData = labels.map(d => dailyStats[d].profit);
+
+            new Chart(document.getElementById('profitChart'), {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Revenue',
+                            data: revData,
+                            backgroundColor: '#7a0a14'
+                        },
+                        {
+                            label: 'Cost',
+                            data: costData,
+                            backgroundColor: '#d97706'
+                        },
+                        {
+                            label: 'Profit',
+                            data: profitData,
+                            backgroundColor: '#27ae60',
+                            type: 'line',
+                            borderColor: '#27ae60',
+                            borderWidth: 3,
+                            fill: false
+                        }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        async function logout() {
+            if (window.authGuard && typeof window.authGuard.logout === 'function') {
+                return window.authGuard.logout();
+            }
+            try {
+                const token = localStorage.getItem('authToken');
+                if (token) {
+                    await fetch('/api/logout', { 
+                        method: 'POST',
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    }).catch(() => {});
+                }
+            } catch (e) {
+                console.error(e);
+            } finally {
+                localStorage.clear();
+                sessionStorage.clear();
+                window.location.replace('/login?logout=true');
+            }
+        }
+    </script>
+
+<!-- ================== GLOBAL UX FIXES ================== -->
+<style>
+#custom-toast-container { position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.custom-toast { background: #202223; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Jakarta', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
+.custom-toast.show { opacity: 1; transform: translateY(0); }
+.custom-toast.error { background: #b3261e; }
+.custom-toast.success { background: #0d7441; }
+</style>
+<script>
+(function() {
+    // 1. Toast Notification Override
+    const container = document.createElement('div');
+    container.id = 'custom-toast-container';
+    document.body.appendChild(container);
+
+    window.alert = function(message) {
+        const toast = document.createElement('div');
+        toast.className = 'custom-toast';
+        if (typeof message === 'string') {
+            const msg = message.toLowerCase();
+            if (msg.includes('error') || msg.includes('fail')) toast.classList.add('error');
+            else if (msg.includes('success') || msg.includes('saved')) toast.classList.add('success');
+        }
+        toast.textContent = message;
+        container.appendChild(toast);
+        toast.offsetHeight; // trigger reflow
+        toast.classList.add('show');
+        setTimeout(() => {
+            toast.classList.remove('show');
+            setTimeout(() => toast.remove(), 300);
+        }, 4000);
+    };
+
+    // 2. Mobile Table Auto-Labeler
+    function applyTableDataLabels() {
+        document.querySelectorAll('.card-table').forEach(table => {
+            const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
+            if (headers.length === 0) return;
+            table.querySelectorAll('tbody tr').forEach(tr => {
+                tr.querySelectorAll('td').forEach((td, index) => {
+                    if (headers[index] && !td.hasAttribute('data-label')) {
+                        td.setAttribute('data-label', headers[index]);
+                    }
+                });
+            });
+        });
+    }
+    /* Optimized: Global MutationObserver removed to prevent DOM thrashing */
+    
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', applyTableDataLabels);
+    } else {
+        applyTableDataLabels();
+    }
+})();
+</script>
+<!-- ====================================================== -->
+<script src="shell.js"></script>
+</body>
+</html>

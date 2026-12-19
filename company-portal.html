@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <script src="auth-guard.js"></script>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Company Portal | Novelty The Sparrow</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="sidebar.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer
+        crossorigin="anonymous"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js" defer
+        crossorigin="anonymous"></script>
+
+    <link rel="stylesheet" href="/company-portal.page.css">
+    <script src="currency.js"></script>
+    <script src="telemetry-guard.js"></script>
+    <script src="instant-nav.js"></script>
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="brand.css">
+    <style>
+        .table-scroll-wrapper,
+        .table-container {
+            padding: 8px;
+        }
+    </style>
+    <style>
+        .btn-proforma:hover,
+        .btn-proforma:hover * {
+            color: #fff !important;
+        }
+    </style>
+    <style>
+        .cart-labels span:nth-child(5),
+        .cart-item>div:nth-child(5),
+        #promoCode,
+        #promoCode+button {
+            display: none !important;
+        }
+
+        .cart-labels,
+        .cart-item {
+            grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 90px 110px 0 32px !important;
+        }
+    </style>
+    <script src="skeleton.js"></script>
+    <link rel="stylesheet" href="/finish.css">
+</head>
+
+<body class="pg-co">
+    <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="brand">
+            <img src="logo-mark.png" alt="Novelty The Sparrow">
+            <span class="sidebar-role-badge">Business Portal</span>
+        </div>
+        <div class="nav-links">
+            <a href="#" class="nav-item active" data-tab="dashboard">
+                <i class="fas fa-home"></i> Dashboard
+            </a>
+
+            <a href="#" class="nav-item" data-tab="proforma">
+                <i class="fas fa-file-invoice"></i> Proforma Invoices
+            </a>
+            <a href="#" class="nav-item" data-tab="transactions">
+                <i class="fas fa-exchange-alt"></i> Transactions
+            </a>
+            <a href="#" class="nav-item" data-tab="quick-sale">
+                <i class="fas fa-shopping-cart"></i> Quick Sale
+            </a>
+
+            <div class="nav-section">Management</div>
+            <a href="#" class="nav-item" data-tab="tax-management">
+                <i class="fas fa-percentage"></i> Tax Management
+            </a>
+            <a href="#" class="nav-item" data-tab="company-profile">
+                <i class="fas fa-building"></i> Company Profile
+            </a>
+            <a href="#" class="nav-item" data-tab="settings">
+                <i class="fas fa-cog"></i> Settings
+            </a>
+        </div>
+        <div class="user-profile">
+            <div class="user-profile-row">
+                <div class="user-avatar"><i class="fas fa-building"></i></div>
+                <div class="user-info">
+                    <div id="userName"></div>
+                    <div id="userRole"></div>
+                </div>
+            </div>
+            <button class="sidebar-logout-btn" onclick="logout()" title="Logout" aria-label="Logout"><i
+                    class="fas fa-sign-out-alt"></i></button>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="main-content">
+
+        <!-- Dashboard Tab (V3 Data Analytic) -->
+        <div id="dashboard" class="tab-content active">
+            <header>
+                <div style="display: flex; align-items: center;">
+                    <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+                    <div class="header-title">
+                        <h2>Business overview</h2>
+                        <p>Revenue, quotations, credit exposure, and recent invoice activity</p>
+                    </div>
+                </div>
+            </header>
+
+            <div class="quick-dock">
+                <button class="dock-btn" onclick="document.querySelector('[data-tab=\'quick-sale\']').click()">
+                    <i class="fas fa-plus"></i> New quick sale
+                </button>
+                <button class="dock-btn" onclick="document.querySelector('[data-tab=\'proforma\']').click()">
+                    <i class="fas fa-file-invoice"></i> Proforma quotes
+                </button>
+                <button class="dock-btn" onclick="loadDashboard()">
+                    <i class="fas fa-sync"></i> Refresh
+                </button>
+            </div>
+
+            <div class="analytic-grid">
+                <!-- KPI Card 1: Revenue -->
+                <div class="kpi-card">
+                    <div class="kpi-label">Total sales revenue</div>
+                    <div class="kpi-value" id="totalRevenue">GH₵ 0.00</div>
+                </div>
+
+                <!-- KPI Card 2: Credit Owed -->
+                <div class="kpi-card">
+                    <div class="kpi-label">Credit exposure</div>
+                    <div class="kpi-value" id="totalCreditOwed">GH₵ 0.00</div>
+                </div>
+
+                <!-- KPI Card 3: Debtors -->
+                <div class="kpi-card">
+                    <div class="kpi-label">Active debtors</div>
+                    <div class="kpi-value" id="activeDebtors">0</div>
+                    <div style="margin-top: 10px; font-size: 12px; font-weight: 600; color: #5d6270;">
+                        Credit utilization
+                        <div class="progress-container">
+                            <div class="progress-fill" id="creditUsageBar" style="width: 0%"></div>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; margin-top: 4px;">
+                            <span id="creditUsageLabel">0%</span>
+                            <span>Target &lt; 30%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI Card 4: Proformas -->
+                <div class="kpi-card">
+                    <div class="kpi-label">Proforma quotes</div>
+                    <div class="kpi-value" id="totalProforma">0</div>
+                    <div style="margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap;">
+                        <span
+                            style="background: #f2f3f5; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #474c58;">Drafts:
+                            <span id="pendingPayments" style="color:var(--primary-color)">0</span></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="analytic-section">
+                <div class="section-header-v3">
+                    <div class="section-title-v3">Recent invoices &amp; quotes</div>
+                    <button class="dock-btn" style="font-size: 12.5px; padding: 4px 12px; min-height: 34px;"
+                        onclick="document.querySelector('[data-tab=\'transactions\']').click()">
+                        View all transactions
+                    </button>
+                </div>
+                <div style="overflow-x: auto;">
+                    <table class="analytic-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Reference</th>
+                                <th>Document type</th>
+                                <th style="text-align:right">Amount</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="analyticActivityBody">
+                            <tr>
+                                <td colspan="5" style="text-align: center; padding: 32px; color: #5f6470;">
+                                    Loading activity…
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Proforma Invoices Tab -->
+        <div id="proforma" class="tab-content">
+            <header>
+                <div style="display: flex; align-items: center;">
+                    <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+                    <div class="header-title">
+                        <h2>Proforma Invoices</h2>
+                        <p>Manage and track your proforma invoices</p>
+                    </div>
+                </div>
+            </header>
+
+            <div class="content-section">
+                <div class="table-controls">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <span style="font-size: 14px; color: #666;">Show</span>
+                        <select aria-label="Rows per page" id="proformaLimitSelect" class="per-page-select"
+                            onchange="changeLimit('proforma', this.value)">
+                            <option value="10">10</option>
+                            <option value="25">25</option>
+                            <option value="100">100</option>
+                        </select>
+                        <span style="font-size: 14px; color: #666;">per page</span>
+                    </div>
+                    <div style="position: relative; width: 300px;">
+                        <input type="text" id="proformaSearchInput" placeholder="Search by Proforma # or Client..."
+                            style="width: 100%; padding: 10px 15px 10px 40px; border: 1px solid #ddd; border-radius: 8px; outline: none; font-size: 14px; transition: border-color 0.3s;"
+                            onkeyup="filterProformaTable()">
+                        <i class="fas fa-search"
+                            style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #5f6470;"></i>
+                    </div>
+                </div>
+                <div class="table-container">
+                    <table class="proforma-table">
+                        <thead>
+                            <tr>
+                                <th>Proforma #</th>
+                                <th>Client</th>
+                                <th>Issue Date</th>
+                                <th>Expiry Date</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="proformaTableBody">
+                            <tr>
+                                <td colspan="7" style="text-align: center; padding: 2rem; color: #6c757d;">
+                                    No proforma invoices found
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination -->
+                <div id="proformaPagination" class="pagination-container">
+                    <div class="pagination-info" id="proformaPaginationInfo">Showing 0-0 of 0</div>
+                    <div class="pagination-controls">
+                        <button class="pagination-btn" id="proformaPrevBtn" onclick="changePage('proforma', -1)"
+                            disabled>
+                            <i class="fas fa-chevron-left"></i> Previous
+                        </button>
+                        <button class="pagination-btn" id="proformaNextBtn" onclick="changePage('proforma', 1)"
+                            disabled>
+                            Next <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Transactions Tab -->
+        <div id="transactions" class="tab-content">
+            <header>
+                <div style="display: flex; align-items: center;">
+                    <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+                    <div class="header-title">
+                        <h2>Transactions</h2>
+                        <p>View all your financial transactions</p>
+                    </div>
+                </div>
+            </header>
+
+            <div class="content-section">
+                <div class="table-controls">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <span style="font-size: 14px; color: #666;">Show</span>
+                        <select aria-label="Rows per page" id="transactionsLimitSelect" class="per-page-select"
+                            onchange="changeLimit('transactions', this.value)">
+                            <option value="10">10</option>
+                            <option value="25">25</option>
+                            <option value="100">100</option>
+                        </select>
+                        <span style="font-size: 14px; color: #666;">per page</span>
+                    </div>
+                    <div style="position: relative; width: 300px;">
+                        <input type="text" id="transactionsSearchInput" placeholder="Search by Description or Type..."
+                            style="width: 100%; padding: 10px 15px 10px 40px; border: 1px solid #ddd; border-radius: 8px; outline: none; font-size: 14px; transition: border-color 0.3s;"
+                            onkeyup="filterTransactionsTable()">
+                        <i class="fas fa-search"
+                            style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #5f6470;"></i>
+                    </div>
+                </div>
+                <div class="table-container">
+                    <table class="transactions-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Description</th>
+                                <th>Type</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transactionsTableBody">
+                            <tr>
+                                <td colspan="5" style="text-align: center; padding: 2rem; color: #6c757d;">
+                                    No transactions found
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination -->
+                <div id="transactionsPagination" class="pagination-container">
+                    <div class="pagination-info" id="transactionsPaginationInfo">Showing 0-0 of 0</div>
+                    <div class="pagination-controls">
+                        <button class="pagination-btn" id="transactionsPrevBtn" onclick="changePage('transactions', -1)"
+                            disabled>
+                            <i class="fas fa-chevron-left"></i> Previous
+                        </button>
+                        <button class="pagination-btn" id="transactionsNextBtn" onclick="changePage('transactions', 1)"
+                            disabled>
+                            Next <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Sale Tab -->
+        <div id="quick-sale" class="tab-content">
+            <header style="margin-bottom: 20px;">
+                <div style="display: flex; align-items: center;">
+                    <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+                    <div class="header-title">
+                        <h2>Quick Sale</h2>
+                        <p>Fast POS-style selling for companies</p>
+                    </div>
+                </div>
+            </header>
+
+            <div class="quick-sale-container">
+                <!-- Search and Customer Row -->
+                <div class="search-customer-row">
+                    <!-- Search Section -->
+                    <div class="search-section">
+                        <h3>Product Search</h3>
+                        <div class="search-bar">
+                            <div style="position: relative; flex: 1;">
+                                <input type="text" id="barcodeInput"
+                                    placeholder="Scan barcode, type product name, or search..." autofocus
+                                    autocomplete="off">
+                                <div id="searchSuggestions" class="suggestions-dropdown"></div>
+                            </div>
+                            <button onclick="manualScan()" title="Search">
+                                <i class="fas fa-search"></i>
+                            </button>
+                            <button onclick="toggleScanner()" title="Scan with Camera">
+                                <i class="fas fa-camera"></i>
+                            </button>
+                            <button onclick="toggleKeyboardMode()" title="Keyboard Mode">
+                                <i class="fas fa-keyboard"></i>
+                            </button>
+                        </div>
+                        <div id="scanResult"></div>
+                        <div id="scannerStatus" class="scanner-status"></div>
+                    </div>
+
+                    <!-- Customer Info (Compact) -->
+                    <div class="customer-info">
+                        <h3>Customer Information</h3>
+                        <div class="customer-form">
+                            <input type="text" id="customerName" placeholder="Name *" required>
+                            <input type="email" id="customerEmail" placeholder="Email">
+                            <input type="tel" id="customerPhone" placeholder="Phone">
+                            <input type="text" id="customerCompany" placeholder="Company">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cart Section (POS Style) -->
+                <div class="cart-section">
+                    <div class="cart-main">
+                        <div class="cart-header">
+                            <span>Current Sale</span>
+                            <div style="display:flex; gap:15px; align-items:center;">
+                                <span id="cartCount">0 items</span>
+                                <button onclick="clearQuickCart()" title="Clear Cart"
+                                    style="background:none;border:none;color:var(--danger-color);cursor:pointer;">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="cart-items" id="cartItems">
+                            <div style="text-align: center; padding: 40px; color: #6c757d;">
+                                <i class="fas fa-shopping-cart"
+                                    style="font-size: 48px; margin-bottom: 15px; opacity: 0.5;"></i>
+                                <div>No items in cart</div>
+                                <div style="font-size: 12px; margin-top: 5px;">Scan or search products to add</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="cart-summary">
+                        <div style="display:flex;gap:5px;margin-bottom:15px;">
+                            <input id="promoCode" placeholder="Promo Code (e.g. SAVE10)"
+                                style="flex:1;padding:8px;border:1px solid #e0e0e0;border-radius:4px;">
+                            <button onclick="applyPromo()"
+                                style="background:var(--primary-color);color:white;border:none;padding:0 12px;border-radius:4px;cursor:pointer;">Apply</button>
+                        </div>
+
+                        <div class="summary-row">
+                            <span>Gross Amount</span>
+                            <span id="quickSubtotal">--</span>
+                        </div>
+                        <div class="summary-row" id="discountRow" style="display:none;color:var(--danger-color);">
+                            <span>Discount</span>
+                            <span id="discountAmt">---</span>
+                        </div>
+                        <!-- Detailed Tax Breakdown -->
+                        <div id="quickTaxBreakdown"
+                            style="border-top: 1px solid #eee; margin-top: 5px; padding-top: 5px;"></div>
+                        <!-- Hidden field to keep total rate for script compatibility if needed -->
+                        <input type="hidden" id="taxRate" value="0">
+
+                        <div class="summary-row total">
+                            <span>Total</span>
+                            <span id="quickTotal">--</span>
+                        </div>
+
+                        <div class="actions-row">
+                            <div class="actions-row-top">
+                                <button class="btn btn-pay-main" id="quickPayBtn" onclick="initiateQuickPay()">
+                                    <i class="fas fa-bolt"></i> PAY NOW
+                                </button>
+                                <button class="btn btn-credit-main" onclick="openQuickCreditModal()">
+                                    <i class="fas fa-credit-card"></i> CREDIT
+                                </button>
+                            </div>
+                            <div class="actions-row-docs">
+                                <button class="btn btn-proforma" onclick="initiateQuickDocument('proforma')">
+                                    <i class="fas fa-file-alt"></i> Proforma
+                                </button>
+                                <button class="btn btn-invoice" onclick="initiateQuickDocument('invoice')">
+                                    <i class="fas fa-file-invoice-dollar"></i> Invoice
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tax Management Tab -->
+        <div id="tax-management" class="tab-content">
+            <header>
+                <div style="display: flex; align-items: center;">
+                    <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+                    <div class="header-title">
+                        <h2>Tax Management & Reporting</h2>
+                        <p>Configure tax rates and monitor liabilities for your company operations</p>
+                    </div>
+                </div>
+            </header>
+
+            <div
+                style="display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 30px; margin-bottom: 30px;">
+                <!-- Left Column: Add New Tax -->
+                <div class="content-section" style="margin-bottom: 0;">
+                    <div class="section-header">
+                        <h3 class="section-title">Add New Tax Rule</h3>
+                    </div>
+                    <form onsubmit="handleAddTax(event)">
+                        <div class="form-group" style="margin-bottom: 20px;">
+                            <label>Tax Name</label>
+                            <input type="text" id="newTaxName" required placeholder="e.g. VAT, NHIS">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 20px;">
+                            <label>Rate (%)</label>
+                            <input type="number" id="newTaxRate" step="0.01" required placeholder="%" min="0" max="100">
+                        </div>
+                        <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center;">
+                            <i class="fas fa-plus"></i> Add Tax Rule
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Right Column: Active Rules List -->
+                <div class="content-section" style="margin-bottom: 0;">
+                    <div class="section-header">
+                        <h3 class="section-title">Active Tax Rules</h3>
+                        <button aria-label="Refresh" class="btn-sm" onclick="loadTaxes()"
+                            style="background: var(--gray-light); color: var(--text-color); border: 1px solid #ddd;">
+                            <i class="fas fa-sync"></i>
+                        </button>
+                    </div>
+                    <div id="taxList" style="max-height: 350px; overflow-y: auto;">
+                        <p style="text-align:center; color:#666; padding:20px;">Loading taxes...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tax Liability Report (Bottom Table) -->
+            <div class="content-section">
+                <div class="section-header">
+                    <h3 class="section-title">Tax Liability Report</h3>
+                </div>
+
+                <div style="display: flex; gap: 15px; margin-bottom: 25px; align-items: flex-end; flex-wrap: wrap;">
+                    <div style="flex: 1; min-width: 200px;">
+                        <label style="display:block; font-size:12px; margin-bottom:5px; font-weight:600;">Start
+                            Date</label>
+                        <input aria-label="Start Date" type="date" id="reportStart"
+                            style="width:100%; padding:10px; border:1px solid #e2e8f0; border-radius:8px;">
+                    </div>
+                    <div style="flex: 1; min-width: 200px;">
+                        <label style="display:block; font-size:12px; margin-bottom:5px; font-weight:600;">End
+                            Date</label>
+                        <input aria-label="End Date" type="date" id="reportEnd"
+                            style="width:100%; padding:10px; border:1px solid #e2e8f0; border-radius:8px;">
+                    </div>
+                    <button onclick="generateCompanyTaxReport()" class="btn btn-primary" style="height: 42px;">
+                        <i class="fas fa-search"></i> Generate Report
+                    </button>
+                </div>
+
+                <div class="table-container">
+                    <table id="taxReportTable" class="tax-report-table">
+                        <thead>
+                            <tr>
+                                <th>Period</th>
+                                <th style="text-align:right;">Invoices</th>
+                                <th style="text-align:right;">Gross Sales</th>
+                                <th style="text-align:right;">Net Sales</th>
+                                <th style="text-align:right; color:var(--primary-color);">Total Tax</th>
+                            </tr>
+                        </thead>
+                        <tbody id="taxReportTableBody">
+                            <tr>
+                                <td colspan="5" style="text-align: center; padding: 2rem; color: #6c757d;">
+                                    Loading tax liability summary…
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Company Profile Tab -->
+        <div id="company-profile" class="tab-content">
+            <header>
+                <div style="display: flex; align-items: center;">
+                    <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+                    <div class="header-title">
+                        <h2>Company profile</h2>
+                        <p>Who you are and how to reach you</p>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Profile Header Card -->
+            <div class="content-section profile-hero-banner"
+                style="background: linear-gradient(180deg, #7a0a14, #5e0003); color: white; border-color: #5e0003 !important;">
+                <div style="display: flex; align-items: center; gap: 20px;">
+                    <div
+                        style="width: 64px; height: 64px; border-radius: 14px; background: rgba(255,255,255,0.14); display: flex; align-items: center; justify-content: center; font-size: 26px; border: 1px solid rgba(255,255,255,0.22);">
+                        <i class="fas fa-building"></i>
+                    </div>
+                    <div style="flex: 1;">
+                        <h2 id="profileCompanyName"
+                            style="font-size: 24px; font-weight: 800; margin-bottom: 4px; letter-spacing: -0.02em; color: #ffffff !important;">
+                            Loading…</h2>
+                        <p style="color: #f5d8db !important; font-size: 13.5px; margin-bottom: 8px;"><i
+                                class="fas fa-envelope" style="margin-right: 6px;"></i> <span id="profileEmail">—</span>
+                        </p>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                            <span id="profileStatusBadge"
+                                style="background: #e5f5ec; color: #0d7441; padding: 3px 11px; border-radius: 999px; font-size: 12px; font-weight: 700;">Active</span>
+                            <span
+                                style="background: rgba(255,255,255,0.14); color: #ffffff; padding: 3px 11px; border-radius: 999px; font-size: 12px; font-weight: 700;">Business
+                                account</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Profile Details Grid -->
+            <div
+                style="display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 18px; margin-top: 18px;">
+
+                <!-- Contact Information Card -->
+                <div class="content-section" style="margin-bottom:0">
+                    <div class="section-header" style="border-bottom-color: #eef0f3;">
+                        <h3 class="section-title" style="display: flex; align-items: center; gap: 10px;">
+                            <span
+                                style="width: 34px; height: 34px; border-radius: 9px; background: #f8ebec; display: flex; align-items: center; justify-content: center; color: #7a0a14; font-size: 14px;"><i
+                                    class="fas fa-address-card"></i></span>
+                            Contact information
+                        </h3>
+                    </div>
+                    <form id="profileContactForm">
+                        <div style="display: flex; flex-direction: column; gap: 18px;">
+                            <div class="form-group">
+                                <label
+                                    style="font-size: 12px; font-weight: 700; color: #566176; text-transform: uppercase; letter-spacing: 0.5px;">Contact
+                                    Person</label>
+                                <input type="text" id="profileContactPerson" placeholder="Full name of contact person">
+                            </div>
+                            <div class="form-group">
+                                <label
+                                    style="font-size: 12px; font-weight: 700; color: #566176; text-transform: uppercase; letter-spacing: 0.5px;">Phone
+                                    Number</label>
+                                <input type="tel" id="profilePhone" placeholder="+233-XX-XXX-XXXX">
+                            </div>
+                            <div class="form-group">
+                                <label
+                                    style="font-size: 12px; font-weight: 700; color: #566176; text-transform: uppercase; letter-spacing: 0.5px;">Email
+                                    Address</label>
+                                <input type="email" id="profileEmailInput" placeholder="company@example.com" disabled
+                                    style="background: #f8fafc; cursor: not-allowed;">
+                            </div>
+                            <div class="form-group">
+                                <label
+                                    style="font-size: 12px; font-weight: 700; color: #566176; text-transform: uppercase; letter-spacing: 0.5px;">Business
+                                    Address</label>
+                                <textarea id="profileAddress" rows="3" style="resize: vertical;"
+                                    placeholder="Street address, city, region"></textarea>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Business Details Card -->
+                <div class="content-section" style="margin-bottom:0">
+                    <div class="section-header" style="border-bottom-color: #eef0f3;">
+                        <h3 class="section-title" style="display: flex; align-items: center; gap: 10px;">
+                            <span
+                                style="width: 34px; height: 34px; border-radius: 9px; background: #f8ebec; display: flex; align-items: center; justify-content: center; color: #7a0a14; font-size: 14px;"><i
+                                    class="fas fa-id-badge"></i></span>
+                            Business details
+                        </h3>
+                    </div>
+                    <form id="profileBusinessForm">
+                        <div style="display: flex; flex-direction: column; gap: 18px;">
+                            <div class="form-group">
+                                <label
+                                    style="font-size: 12px; font-weight: 700; color: #566176; text-transform: uppercase; letter-spacing: 0.5px;">Company
+                                    Name</label>
+                                <input type="text" id="profileCompanyNameInput" placeholder="Your company name">
+                            </div>
+                            <div class="form-group">
+                                <label
+                                    style="font-size: 12px; font-weight: 700; color: #566176; text-transform: uppercase; letter-spacing: 0.5px;">Tax
+                                    ID / TIN</label>
+                                <input type="text" id="profileTaxId" placeholder="GH-XXXXXXXXX">
+                            </div>
+                            <div class="form-group">
+                                <label
+                                    style="font-size: 12px; font-weight: 700; color: #566176; text-transform: uppercase; letter-spacing: 0.5px;">Registration
+                                    Number</label>
+                                <input type="text" id="profileRegNumber" placeholder="REG-XXXX-XXX">
+                            </div>
+
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Change Password Section -->
+            <div class="content-section" style="margin-top: 18px;">
+                <div class="section-header" style="border-bottom-color: #eef0f3;">
+                    <h3 class="section-title" style="display: flex; align-items: center; gap: 10px;">
+                        <span
+                            style="width: 34px; height: 34px; border-radius: 9px; background: #f8ebec; display: flex; align-items: center; justify-content: center; color: #7a0a14; font-size: 14px;"><i
+                                class="fas fa-lock"></i></span>
+                        Change password
+                    </h3>
+                </div>
+                <form id="profilePasswordForm" onsubmit="handleChangePassword(event)">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label
+                                style="font-size: 12px; font-weight: 700; color: #566176; text-transform: uppercase; letter-spacing: 0.5px;">Current
+                                Password</label>
+                            <input type="password" id="profileCurrentPassword" placeholder="Enter current password"
+                                required>
+                        </div>
+                        <div class="form-group">
+                            <label
+                                style="font-size: 12px; font-weight: 700; color: #566176; text-transform: uppercase; letter-spacing: 0.5px;">New
+                                Password</label>
+                            <input type="password" id="profileNewPassword" placeholder="Minimum 6 characters" required
+                                minlength="6">
+                        </div>
+                        <div class="form-group">
+                            <label
+                                style="font-size: 12px; font-weight: 700; color: #566176; text-transform: uppercase; letter-spacing: 0.5px;">Confirm
+                                New Password</label>
+                            <input type="password" id="profileConfirmPassword" placeholder="Re-enter new password"
+                                required minlength="6">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="margin-top: 10px;"><i class="fas fa-key"></i>
+                        Update password</button>
+                </form>
+            </div>
+
+            <!-- Save Profile Button -->
+            <div style="margin-top: 24px; display: flex; justify-content: flex-end; gap: 12px;">
+                <button class="btn" style="background: #f1f5f9; color: #475569;" onclick="loadCompanyProfile()"><i
+                        class="fas fa-undo"></i> Reset</button>
+                <button class="btn btn-primary" onclick="handleSaveProfile()"><i class="fas fa-save"></i> Save
+                    Profile</button>
+            </div>
+
+        </div>
+
+        <!-- Settings Tab: what appears on invoices, and the revenue target -->
+        <div id="settings" class="tab-content">
+            <header>
+                <div style="display: flex; align-items: center;">
+                    <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+                    <div class="header-title">
+                        <h2>Settings</h2>
+                        <p>How you get paid on invoices, and your monthly target</p>
+                    </div>
+                </div>
+            </header>
+            <div class="content-section">
+                <div class="section-header">
+                    <h3 class="section-title">Revenue target</h3>
+                </div>
+                <form id="companySettingsForm" onsubmit="handleSaveCompanySettings(event)">
+                    <div class="form-grid">
+                        <div class="form-group" style="display:none">
+                            <label>Name on invoices</label>
+                            <input type="text" id="settingCompanyName" placeholder="NOVELTY THE SPARROW">
+                        </div>
+                        <div class="form-group" style="display:none">
+                            <label>Tax ID on invoices</label>
+                            <input type="text" id="settingTaxId" placeholder="P000XXXXXXXX">
+                        </div>
+                        <div class="form-group" style="display:none">
+                            <label>Phone on invoices</label>
+                            <input aria-label="Primary Phone" type="tel" id="settingPhone">
+                        </div>
+                        <div class="form-group">
+                            <label>Default Revenue Target</label>
+                            <input type="number" id="settingRevenueTarget" placeholder="50000">
+                        </div>
+                    </div>
+
+                    <div class="section-header"
+                        style="margin-top: 30px; margin-bottom: 20px; border-bottom: none; padding-bottom: 0;">
+                        <h3 class="section-title">Payment Details (for Invoices)</h3>
+                    </div>
+
+                    <h4 style="margin-bottom:15px; color:#666; font-size: 15px;">Bank Account Details</h4>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Bank Name</label>
+                            <input type="text" id="settingBankName" placeholder="e.g. ECOBANK">
+                        </div>
+                        <div class="form-group">
+                            <label>Account Name</label>
+                            <input type="text" id="settingBankAccountName" placeholder="e.g. NOVELTY THE SPARROW">
+                        </div>
+                        <div class="form-group">
+                            <label>Account Number</label>
+                            <input type="text" id="settingBankAccountNumber" placeholder="e.g. 1441002424950">
+                        </div>
+                        <div class="form-group">
+                            <label>Branch</label>
+                            <input type="text" id="settingBankBranch" placeholder="e.g. ROMAN RIDGE">
+                        </div>
+                    </div>
+
+                    <h4 style="margin-bottom:15px; color:#666; font-size: 15px; margin-top:10px;">Mobile Money Details
+                    </h4>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>MoMo Number</label>
+                            <input type="text" id="settingMomoNumber" placeholder="e.g. 0248166711">
+                        </div>
+                        <div class="form-group">
+                            <label>MoMo Name</label>
+                            <input type="text" id="settingMomoName" placeholder="e.g. NOVELTY THE SPARROW">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" style="margin-top: 10px;">Save Settings</button>
+                </form>
+            </div>
+        </div>
+
+
+        <!-- Settings Tab -->
+
+
+        <!-- Payment Terms Modal -->
+        <div id="paymentTermsModal" class="modal">
+            <div class="modal-content" style="max-width: 400px; text-align: center;">
+                <div class="modal-body" style="padding: 40px 30px;">
+                    <h2 style="margin-bottom: 20px; color: var(--primary-color); font-size: 20px;">Select Payment Terms
+                    </h2>
+                    <div style="text-align: left; margin-bottom: 25px;">
+                        <label style="display: block; margin-bottom: 8px; font-size: 14px; color: #555;">Payment Method
+                            / Terms</label>
+                        <select aria-label="Payment Method / Terms" id="paymentTermsSelect"
+                            style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px;">
+                            <option value="Cash">Cash</option>
+                            <option value="MoMo">Mobile Money (MoMo)</option>
+                            <option value="Card">Card</option>
+                            <option value="Credit">Credit/Invoice</option>
+                            <option value="Bank">Bank Transfer</option>
+                            <option value="...........................................">Blank Line (Fill later)</option>
+                        </select>
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 10px;">
+                        <div style="display: flex; gap: 10px;">
+                            <button class="btn" style="background: #f1f5f9; color: #475569; flex: 1;"
+                                onclick="handleModalDone()">Done</button>
+                            <button class="btn btn-primary" style="flex: 1;"
+                                onclick="handleModalDownload()">Download</button>
+                        </div>
+                        <button class="btn" style="background: transparent; color: #566176; font-size: 13px;"
+                            onclick="closePaymentTermsModal()">Cancel</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Confirmation Modal -->
+        <div id="confirmModal" class="modal">
+            <div class="modal-content" style="max-width: 400px; text-align: center;">
+                <div class="modal-body" style="padding: 40px 30px;">
+                    <div id="confirmIcon" style="font-size: 48px; color: var(--danger-color); margin-bottom: 20px;">
+                        <i class="fas fa-exclamation-triangle"></i>
+                    </div>
+                    <h2 id="confirmTitle" style="margin-bottom: 10px; color: var(--primary-color); font-size: 20px;">
+                        Confirm Action</h2>
+                    <p id="confirmMessage" style="color: #666; margin-bottom: 30px; line-height: 1.5; font-size: 14px;">
+                        Are you sure?</p>
+                    <div style="display: flex; gap: 10px; justify-content: center;">
+                        <button class="btn" style="background: #f1f5f9; color: #475569;"
+                            onclick="closeConfirmModal()">Cancel</button>
+                        <button id="confirmBtn" class="btn btn-danger">Confirm</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Transaction Detail Modal -->
+    <div id="transactionModal" class="modal">
+        <div class="modal-content" style="max-width: 500px;">
+            <div class="modal-header">
+                <h2>Transaction Details</h2>
+                <button aria-label="Close" class="close-btn"
+                    onclick="document.getElementById('transactionModal').classList.remove('active')">&times;</button>
+            </div>
+            <div class="modal-body" id="transactionModalBody">
+                <!-- Content will be injected here -->
+            </div>
+            <div class="modal-footer"
+                style="padding: 8px 25px; border-top: 1px solid #eee; display: flex; justify-content: flex-end; gap: 10px;">
+                <button class="btn-sm" style="background: #6c757d; color: white;"
+                    onclick="document.getElementById('transactionModal').classList.remove('active')">Close</button>
+                <button id="downloadTransactionBtn" class="btn-sm"
+                    style="background: var(--primary-color); color: white;">
+                    <i class="fas fa-download"></i> Download PDF
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Proforma Modal -->
+    <div id="proformaModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 style="color: var(--primary-color);">Create Proforma Invoice</h2>
+                <button aria-label="Close" class="close-btn" onclick="closeProformaModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="proformaForm">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Client Name</label>
+                            <input aria-label="Client Name" type="text" id="proformaClient" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Email</label>
+                            <input aria-label="Email" type="email" id="proformaEmail" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Phone</label>
+                            <input aria-label="Phone" type="tel" id="proformaPhone">
+                        </div>
+                        <div class="form-group">
+                            <label>Due Date</label>
+                            <input aria-label="Due Date" type="date" id="proformaDueDate" required>
+                        </div>
+                    </div>
+
+                    <div class="invoice-items">
+                        <h3>Invoice Items</h3>
+                        <div id="proformaItems">
+                            <div class="item-row">
+                                <input type="text" placeholder="Description" class="form-group">
+                                <input type="number" placeholder="Quantity" class="form-group">
+                                <input type="number" placeholder="Unit Price" class="form-group">
+                                <input type="number" placeholder="Total" readonly class="form-group">
+                                <button aria-label="Remove item" type="button" class="remove-item" onclick="removeItem(this)">×</button>
+                            </div>
+                        </div>
+                        <button type="button" class="add-item" onclick="addProformaItem()">+ Add Item</button>
+                    </div>
+
+                    <div class="pricing-section">
+                        <div class="pricing-grid">
+                            <div class="form-group">
+                                <label>Discount Type</label>
+                                <select aria-label="Discount Type" id="proformaDiscountType">
+                                    <option value="none">None</option>
+                                    <option value="percentage">Percentage</option>
+                                    <option value="fixed">Fixed Amount</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Discount Value</label>
+                                <input type="number" id="proformaDiscountValue" placeholder="0">
+                            </div>
+                            <div class="form-group">
+                                <label>Markup Type</label>
+                                <select aria-label="Markup Type" id="proformaMarkupType">
+                                    <option value="none">None</option>
+                                    <option value="percentage">Percentage</option>
+                                    <option value="fixed">Fixed Amount</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Markup Value</label>
+                                <input type="number" id="proformaMarkupValue" placeholder="0">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="total-section">
+                        <div class="total-row">
+                            <span>Subtotal:</span>
+                            <span id="proformaSubtotal">--</span>
+                        </div>
+                        <div class="total-row">
+                            <span>Discount:</span>
+                            <span id="proformaDiscount">---</span>
+                        </div>
+                        <div class="total-row">
+                            <span>Markup:</span>
+                            <span id="proformaMarkup">+--</span>
+                        </div>
+                        <div class="total-row final">
+                            <span>Total:</span>
+                            <span id="proformaTotal">--</span>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 1.5rem;">
+                        <button type="button" class="btn" style="background: #6c757d; color: white;"
+                            onclick="closeProformaModal()">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Create Invoice</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+
+
+    <!-- Quick Credit Modal -->
+    <div id="quickCreditModal" class="modal">
+        <div class="modal-content" style="max-width: 450px;">
+            <div class="modal-header">
+                <h2 style="color: #7a0a14;"><i class="fas fa-credit-card"></i> Credit Sale Selection</h2>
+                <button aria-label="Close" class="close-btn" onclick="closeQuickCreditModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size: 14px; color: #566176; margin-bottom: 15px;">Search and select a client to bill this
+                    sale to their credit account.</p>
+
+                <div style="position: relative;">
+                    <input type="text" id="quickCreditSearch" placeholder="Search by name or phone..."
+                        style="width: 100%; padding: 12px 15px; border: 1px solid #ddd; border-radius: 8px; outline: none;"
+                        onkeyup="searchQuickCreditCustomers()">
+                    <i class="fas fa-search" style="position: absolute; right: 15px; top: 15px; color: #cbd5e1;"></i>
+                </div>
+
+                <div id="quickCreditResults" class="customer-search-list" style="display: none;"></div>
+
+                <div id="quickCreditStatus" class="credit-status-card">
+                    <h3 id="qcCustomerName" style="margin-bottom: 10px; color: var(--primary-color);">Customer Name</h3>
+                    <div class="credit-stat-row">
+                        <span>Credit Limit:</span>
+                        <span id="qcLimit">--</span>
+                    </div>
+                    <div class="credit-stat-row">
+                        <span>Current Debt:</span>
+                        <span id="qcDebt">--</span>
+                    </div>
+                    <div class="credit-stat-row">
+                        <span>Total for this Sale:</span>
+                        <span id="qcSaleTotal" style="color: var(--primary-color);">--</span>
+                    </div>
+                    <div class="credit-stat-row">
+                        <span>Remaining Balance:</span>
+                        <span id="qcRemaining">--</span>
+                    </div>
+                </div>
+
+                <div id="qcLimitAlert" class="credit-alert">
+                    <i class="fas fa-exclamation-circle"></i>
+                    <span><strong>Limit Exceeded:</strong> This client does not have enough available credit for this
+                        sale.</span>
+                </div>
+
+                <div style="margin-top: 25px; display: flex; gap: 10px;">
+                    <button class="btn" style="flex: 1; background: #f1f5f9; color: #475569;"
+                        onclick="closeQuickCreditModal()">Cancel</button>
+                    <button id="btnConfirmQuickCredit" class="btn"
+                        style="flex: 2; background: linear-gradient(135deg, #7a0a14, #b21f1f); color: white;" disabled
+                        onclick="processQuickCreditSale()">
+                        Select Client to Confirm
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Toast (Confirmation Snackbar) -->
+    <div id="actionToast" class="action-toast">
+        <span id="actionToastMessage" style="font-weight: 500;">Action message here...</span>
+        <div class="action-toast-buttons">
+            <button class="at-btn at-btn-cancel" onclick="hideActionToast()">Cancel</button>
+            <button id="actionToastConfirmBtn" class="at-btn at-btn-confirm">Confirm</button>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script src="/company-portal.page.js"></script>
+
+    <footer>© 2026 Novelty The Sparrow
+    </footer>
+
+
+    <!-- ================== GLOBAL UX FIXES ================== -->
+    <style>
+        #custom-toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 999999;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: none;
+        }
+
+        .custom-toast {
+            background: #202223;
+            color: white;
+            padding: 8px 25px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            font-family: 'Jakarta', sans-serif;
+            font-size: 14px;
+            opacity: 0;
+            transform: translateY(-20px);
+            transition: all 0.3s ease;
+            pointer-events: auto;
+            max-width: 350px;
+            word-wrap: break-word;
+        }
+
+        .custom-toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .custom-toast.error {
+            background: #b3261e;
+        }
+
+        .custom-toast.success {
+            background: #0d7441;
+        }
+    </style>
+    <script>
+        (function () {
+            // 1. Toast Notification Override
+            const container = document.createElement('div');
+            container.id = 'custom-toast-container';
+            document.body.appendChild(container);
+
+            window.alert = function (message) {
+                const toast = document.createElement('div');
+                toast.className = 'custom-toast';
+                if (typeof message === 'string') {
+                    const msg = message.toLowerCase();
+                    if (msg.includes('error') || msg.includes('fail')) toast.classList.add('error');
+                    else if (msg.includes('success') || msg.includes('saved')) toast.classList.add('success');
+                }
+                toast.textContent = message;
+                container.appendChild(toast);
+                toast.offsetHeight; // trigger reflow
+                toast.classList.add('show');
+                setTimeout(() => {
+                    toast.classList.remove('show');
+                    setTimeout(() => toast.remove(), 300);
+                }, 4000);
+            };
+
+            // 2. Mobile Table Auto-Labeler
+            function applyTableDataLabels() {
+                document.querySelectorAll('.card-table').forEach(table => {
+                    const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
+                    if (headers.length === 0) return;
+                    table.querySelectorAll('tbody tr').forEach(tr => {
+                        tr.querySelectorAll('td').forEach((td, index) => {
+                            if (headers[index] && !td.hasAttribute('data-label')) {
+                                td.setAttribute('data-label', headers[index]);
+                            }
+                        });
+                    });
+                });
+            }
+            /* Optimized: Global MutationObserver removed to prevent DOM thrashing */
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', applyTableDataLabels);
+            } else {
+                applyTableDataLabels();
+            }
+        })();
+    </script>
+    <!-- ====================================================== -->
+    <link rel="stylesheet" href="company-ui.css">
+    <script src="shell.js"></script>
+    <script src="company-ui.js"></script>
+</body>
+
+</html>

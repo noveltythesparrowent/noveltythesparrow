@@ -1,0 +1,335 @@
+<!-- c:\Users\GUYMAN-GH\OneDrive\Documents\2025 PROJECT\2025 POS\POS\2025 POS\pos-register.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="auth-guard.js"></script>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Novelty The Sparrow | Staff Management</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/pos-register.page.css">
+    <script src="currency.js"></script>
+    <script src="telemetry-guard.js"></script>
+    <script src="instant-nav.js"></script>
+    <link rel="stylesheet" href="sidebar.css">
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="brand.css">
+    <style>h2 { font-size: 18px; } h3 { font-size: 15px; }</style>
+    <script src="skeleton.js"></script>
+    <link rel="stylesheet" href="/finish.css">
+</head>
+<body>
+    <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+    <div class="overlay" onclick="toggleSidebar()"></div>
+
+    <div class="sidebar">
+        <div class="brand" style="display: flex; flex-direction: column; align-items: center;">
+            <img alt="Novelty" src="logo-mark.png" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;">
+            
+        </div>
+        <div class="nav-links">
+        </div>
+        <div class="user-profile">
+            <div class="user-profile-row">
+                <div class="user-avatar"><i class="fas fa-user"></i></div>
+            <div class="user-info">
+                <div style="font-weight: bold;" id="userName"></div>
+                <div style="font-size: 12px; opacity: 0.7;" id="userRole"></div>
+            </div>
+            </div>
+            <button class="sidebar-logout-btn" onclick="logout()" title="Logout" aria-label="Logout"><i class="fas fa-sign-out-alt"></i></button>
+        </div>
+    </div>
+
+    <div id="notification" class="notification"></div>
+
+    <div class="main-content">
+        <!-- 1. OVERVIEW TAB (Landing Page) -->
+        <div id="tab-overview" class="tab-content active">
+            <div class="page-header">
+                <h2>Staff Management</h2>
+                <p>Onboard new staff members or manage existing user accounts.</p>
+            </div>
+            
+            <div class="menu-grid">
+                <div class="menu-card" onclick="switchTab('register')">
+                    <i class="fas fa-user-plus"></i>
+                    <h3>Onboard New Staff</h3>
+                    <p>Create a new account for cashiers, managers, or administrators.</p>
+                </div>
+                <div class="menu-card" onclick="switchTab('users')">
+                    <i class="fas fa-users-cog"></i>
+                    <h3>Manage Existing Users</h3>
+                    <p>View, edit, and manage all registered staff members.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. REGISTRATION FORM TAB -->
+        <div id="tab-register" class="tab-content">
+            <div onclick="switchTab('overview')" class="back-link"><i class="fas fa-arrow-left"></i> Back to Menu</div>
+            
+            <div class="page-header">
+                <h2>Onboard New Staff</h2>
+                <p>Fill in all required details to create a new staff account.</p>
+            </div>
+            
+            <div class="form-card">
+                <form id="registrationForm" onsubmit="registerStaff(event)">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Full Name</label>
+                            <input type="text" id="fullName" placeholder="e.g. John Doe" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Username</label>
+                            <input type="text" id="username" placeholder="e.g. johndoe" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Email Address</label>
+                            <input type="email" id="email" placeholder="john@footprint.com" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Phone Number</label>
+                            <input type="tel" id="phone" placeholder="024XXXXXXX" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Employee ID</label>
+                            <input type="text" id="employeeId" placeholder="Auto-generated" readonly style="background-color: #f9f9f9; cursor: not-allowed;">
+                        </div>
+                        <div class="form-group">
+                            <label>Role</label>
+                            <select aria-label="Role" id="role" required>
+                                <option value="">Select Role</option>
+                                <option value="cashier">Cashier</option>
+                                <option value="warehouse">Warehouse</option>
+                                <option value="manager">Manager</option>
+                                <option value="admin">Administrator</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="display: none;">
+                            <label>Assigned Store</label>
+                            <input aria-label="Assigned Store" type="text" id="store" readonly required style="background-color: #f9f9f9; cursor: not-allowed;">
+                        </div>
+                        <div class="form-group">
+                            <label>Initial Password</label>
+                            <input aria-label="Initial Password" type="text" id="password" value="FaithPharmacy123!" readonly style="background-color: #f9f9f9; cursor: not-allowed;">
+                            <small style="color: #666; font-size: 12px; margin-top: 5px;">Default password for new users.</small>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn-submit">Register Staff Member</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 3. EXISTING USERS MANAGEMENT TAB -->
+        <div id="tab-users" class="tab-content">
+            <div onclick="switchTab('overview')" class="back-link"><i class="fas fa-arrow-left"></i> Back to Menu</div>
+            
+            <div class="page-header">
+                <h2>Manage Existing Users</h2>
+                <p>View and manage all registered staff accounts.</p>
+            </div>
+            
+            <div class="search-container">
+                <input type="text" id="userSearch" placeholder="Search by name, username, or ID..." class="search-input" onkeyup="filterUsers()">
+                <select aria-label="Filter by role" id="roleFilter" class="search-filter" onchange="filterUsers()">
+                    <option value="">All Roles</option>
+                    <option value="cashier">Cashier</option>
+                    <option value="warehouse">Warehouse</option>
+                    <option value="manager">Manager</option>
+                    <option value="admin">Administrator</option>
+                </select>
+            </div>
+            
+            <div class="data-card">
+                <table id="usersTable" class="users-table">
+                    <thead>
+                        <tr>
+                            <th>Username</th>
+                            <th>Full Name</th>
+                            <th>Employee ID</th>
+                            <th>Phone Number</th>
+                            <th>Role</th>
+                            <th style="display: none;">Store Assigned</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersTableBody">
+                        <!-- Users will be populated here -->
+                    </tbody>
+                </table>
+                <div class="pagination-controls" style="display: flex; justify-content: flex-end; padding-top: 15px; gap: 10px; align-items: center; border-top: 1px solid #eee; margin-top: 15px;">
+                    <span style="font-size: 13px; color: #666;">Rows per page:</span>
+                    <select aria-label="Rows per page" id="rowsPerPage" onchange="changeRowsPerPage()" style="padding: 5px 10px; border: 1px solid #ddd; border-radius: 6px; outline: none;">
+                        <option value="10">10</option>
+                        <option value="25">25</option>
+                        <option value="100">100</option>
+                    </select>
+                    <span id="pageInfo" style="font-size: 13px; color: #666;">Page 1 of 1</span>
+                    <button aria-label="Previous page" onclick="changePage(-1)" id="btnPrev" disabled style="padding: 5px 10px; border: 1px solid #ddd; background: white; border-radius: 4px; cursor: pointer;"><i class="fas fa-chevron-left"></i></button>
+                    <button aria-label="Next page" onclick="changePage(1)" id="btnNext" disabled style="padding: 5px 10px; border: 1px solid #ddd; background: white; border-radius: 4px; cursor: pointer;"><i class="fas fa-chevron-right"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit User Modal -->
+    <div id="editUserModal" class="modal">
+        <div class="modal-content">
+            <h3 style="margin-bottom: 20px;">Edit User Details</h3>
+            <form id="editUserForm" onsubmit="saveUserChanges(event)">
+                <input type="hidden" id="editUserId">
+                <div class="form-group">
+                    <label>Full Name</label>
+                    <input aria-label="Full Name" type="text" id="editFullName" required>
+                </div>
+                <div class="form-group">
+                    <label>Username</label>
+                    <input aria-label="Username" type="text" id="editUsername" required>
+                </div>
+                <div class="form-group">
+                    <label>Email Address</label>
+                    <input aria-label="Email Address" type="email" id="editEmail" required>
+                </div>
+                <div class="form-group">
+                    <label>Phone Number</label>
+                    <input aria-label="Phone Number" type="tel" id="editPhone" required>
+                </div>
+                <div class="form-group">
+                    <label>Role</label>
+                    <select aria-label="Role" id="editRole" required>
+                        <option value="cashier">Cashier</option>
+                        <option value="warehouse">Warehouse</option>
+                        <option value="manager">Manager</option>
+                        <option value="admin">Administrator</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Assigned Store</label>
+                    <select aria-label="Assigned Store" id="editStore" required disabled style="background-color: #f9f9f9; cursor: not-allowed;">
+                        <option value="Accra Main Branch">Accra Main Branch</option>
+                        <option value="Accra Central">Accra Central</option>
+                        <option value="Kumasi Branch">Kumasi Branch</option>
+                        <option value="Takoradi Branch">Takoradi Branch</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Status</label>
+                    <select aria-label="Status" id="editStatus" required disabled style="background-color: #f9f9f9; cursor: not-allowed;">
+                        <option value="Active">Active</option>
+                        <option value="Inactive">Inactive</option>
+                    </select>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" onclick="closeEditModal()">Cancel</button>
+                    <button type="submit" class="btn-save">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Reset Password Modal -->
+    <div id="resetPasswordModal" class="modal">
+        <div class="modal-content">
+            <h3 style="margin-bottom: 20px;">Reset Password</h3>
+            <form id="resetPasswordForm" onsubmit="resetUserPassword(event)">
+                <input type="hidden" id="resetUserId">
+                <div class="form-group">
+                    <label>New Password</label>
+                    <input aria-label="New Password" type="password" id="newPassword" required>
+                </div>
+                <div class="form-group">
+                    <label>Confirm New Password</label>
+                    <input aria-label="Confirm New Password" type="password" id="confirmNewPassword" required>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" onclick="closeResetModal()">Cancel</button>
+                    <button type="submit" class="btn-save">Reset Password</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <div id="confirmationModal" class="confirm-overlay">
+        <div class="confirm-box">
+            <div class="confirm-icon"><i class="fas fa-exclamation-circle"></i></div>
+            <div class="confirm-title">Permanent Delete</div>
+            <div class="confirm-text">Are you sure you want to permanently delete this user? This action cannot be undone.</div>
+            <div class="confirm-buttons">
+                <button class="btn-no" onclick="closeConfirmation()">Cancel</button>
+                <button class="btn-yes" onclick="confirmDeleteAction()">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        © 2026 Novelty The Sparrow
+    </footer>
+
+    <script src="/pos-register.page.js"></script>
+
+<!-- ================== GLOBAL UX FIXES ================== -->
+<style>
+#custom-toast-container { position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.custom-toast { background: #7a0a14; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Jakarta', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
+.custom-toast.show { opacity: 1; transform: translateY(0); }
+.custom-toast.error { background: #b3261e; }
+.custom-toast.success { background: #0d7441; }
+</style>
+<script>
+(function() {
+    // 1. Toast Notification Override
+    const container = document.createElement('div');
+    container.id = 'custom-toast-container';
+    document.body.appendChild(container);
+
+    window.alert = function(message) {
+        const toast = document.createElement('div');
+        toast.className = 'custom-toast';
+        if (typeof message === 'string') {
+            const msg = message.toLowerCase();
+            if (msg.includes('error') || msg.includes('fail')) toast.classList.add('error');
+            else if (msg.includes('success') || msg.includes('saved')) toast.classList.add('success');
+        }
+        toast.textContent = message;
+        container.appendChild(toast);
+        toast.offsetHeight; // trigger reflow
+        toast.classList.add('show');
+        setTimeout(() => {
+            toast.classList.remove('show');
+            setTimeout(() => toast.remove(), 300);
+        }, 4000);
+    };
+
+    // 2. Mobile Table Auto-Labeler
+    function applyTableDataLabels() {
+        document.querySelectorAll('.card-table').forEach(table => {
+            const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
+            if (headers.length === 0) return;
+            table.querySelectorAll('tbody tr').forEach(tr => {
+                tr.querySelectorAll('td').forEach((td, index) => {
+                    if (headers[index] && !td.hasAttribute('data-label')) {
+                        td.setAttribute('data-label', headers[index]);
+                    }
+                });
+            });
+        });
+    }
+    /* Optimized: Global MutationObserver removed to prevent DOM thrashing */
+    
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', applyTableDataLabels);
+    } else {
+        applyTableDataLabels();
+    }
+})();
+</script>
+<!-- ====================================================== -->
+<script src="shell.js"></script>
+</body>
+</html>

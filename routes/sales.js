@@ -1,0 +1,530 @@
+/** Routes: sales. */
+module.exports = (app, { PAGE_ROLES, authenticateToken, guardPageRoute, hideCosts, inTransaction, logActivity, overrideLimiter, pool, sales }) => {
+app.get('/sales-dashboard', guardPageRoute(PAGE_ROLES.MANAGERS, 'sales-dashboard.html'));
+
+app.get('/promotions', guardPageRoute(PAGE_ROLES.MANAGERS, 'promotions.html'));
+
+app.get('/transactions', guardPageRoute(PAGE_ROLES.STAFF_ALL, 'transactions.html'));
+
+// Shift Management Endpoints
+app.get('/api/shifts/active', authenticateToken, async (req, res) => {
+    if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
+
+    try {
+        const result = await pool.query(
+            "SELECT * FROM shifts WHERE user_id = $1 AND end_time IS NULL",
+            [req.user.id]
+        );
+        res.json({ active: result.rows.length > 0, shift: result.rows[0] });
+    } catch (err) {
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+app.post('/api/shifts/open', authenticateToken, async (req, res) => {
+    if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
+
+    const { startCash, notes } = req.body;
+
+    try {
+        const opened = await pool.query(
+            "INSERT INTO shifts (user_id, start_cash, notes) SELECT $1::int, $2::numeric, $3::text WHERE NOT EXISTS (SELECT 1 FROM shifts WHERE user_id = $1::int AND end_time IS NULL) RETURNING id",
+            [req.user.id, startCash || 0, notes]
+        );
+        if (opened.rowCount) await logActivity(req, 'OPEN_SHIFT', { startCash });
+        res.json({ success: true, alreadyOpen: !opened.rowCount });
+    } catch (err) {
+        console.error('Shift open error:', err);
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+app.get('/api/shifts/summary', authenticateToken, async (req, res) => {
+    if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
+
+    try {
+        // Get active shift
+        const shiftRes = await pool.query(
+            "SELECT * FROM shifts WHERE user_id = $1 AND end_time IS NULL",
+            [req.user.id]
+        );
+
+        if (shiftRes.rows.length === 0) {
+            return res.status(404).json({ message: 'No active shift found' });
+        }
+
+        const shift = shiftRes.rows[0];
+
+        // Calculate sales for this shift
+        const salesRes = await pool.query(
+            `SELECT p.method AS payment_method, COALESCE(SUM(p.amount), 0) as total
+             FROM transactions t ${require('../sales').PAID_PARTS}
+             WHERE t.user_id = $1 AND t.created_at >= $2 AND t.status = 'completed'
+             GROUP BY p.method`,
+            [req.user.id, shift.start_time]
+        );
+
+        let cashSales = 0;
+        let momoSales = 0;
+        let cardSales = 0;
+
+        salesRes.rows.forEach(row => {
+            const method = (row.payment_method || '').toLowerCase();
+            const amount = parseFloat(row.total);
+            if (method === 'cash') cashSales += amount;
+            else if (method === 'momo' || method.includes('mobile')) momoSales += amount;
+            else if (method === 'card') cardSales += amount;
+        });
+
+        const startCash = parseFloat(shift.start_cash || 0);
+        const expectedCash = startCash + cashSales;
+
+        res.json({ startCash, cashSales, momoSales, cardSales, expectedCash });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+app.post('/api/shifts/close', authenticateToken, async (req, res) => {
+    if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
+    const { endCash, notes } = req.body;
+    try {
+        const result = await pool.query(
+            "UPDATE shifts SET end_time = NOW(), end_cash = $1, notes = $2, status = 'closed' WHERE user_id = $3 AND end_time IS NULL RETURNING id",
+            [endCash, notes, req.user.id]
+        );
+        await logActivity(req, 'CLOSE_SHIFT', { endCash });
+        if (result.rowCount === 0) return res.status(400).json({ message: 'No active shift to close' });
+        res.json({ success: true });
+    } catch (err) { console.error(err); res.status(500).json({ message: 'Server error' }); }
+});
+
+// Promotions Endpoints
+app.get('/api/promotions', authenticateToken, async (req, res) => {
+    if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
+    try {
+        let query;
+        let params = [];
+
+        // Filter by branch for non-CEO/Admin users if they are assigned to a store
+        if (req.user.role !== 'admin' && req.user.role !== 'ceo' && req.user.store_id) {
+            // For branch users, show only their branch's usage in 'total_discounted'
+            query = `
+                SELECT p.code, p.discount_percentage, p.created_at, p.branch_id,
+                       COALESCE(b.name, 'Global') as branch_name,
+                       COALESCE(pu.total_discounted, 0) as total_discounted
+                FROM promotions p
+                LEFT JOIN branches b ON p.branch_id = b.id
+                LEFT JOIN promotion_usage pu ON p.code = pu.promotion_code AND pu.branch_id = $1
+                WHERE p.tenant_id = $2 AND p.branch_id = $1 AND p.deleted_at IS NULL
+                ORDER BY p.created_at DESC`;
+            params.push(req.user.store_id, req.user.tenant_id);
+        } else {
+            // For Admin/CEO, show global total_discounted
+            query = `
+                SELECT p.*, COALESCE(b.name, 'Global') as branch_name 
+                FROM promotions p
+                LEFT JOIN branches b ON p.branch_id = b.id
+                WHERE p.tenant_id = $1 AND p.deleted_at IS NULL
+                ORDER BY p.created_at DESC`;
+            params.push(req.user.tenant_id);
+        }
+
+        const result = await pool.query(query, params);
+        res.json(result.rows);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+app.post('/api/promotions', authenticateToken, async (req, res) => {
+    if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
+    const { code, discount } = req.body;
+    const branchId = req.user.store_id;
+
+    try {
+        // Check if a soft-deleted promotion with the same code exists for this tenant
+        const deletedRes = await pool.query(
+            'SELECT id FROM promotions WHERE code = $1 AND tenant_id = $2 AND deleted_at IS NOT NULL LIMIT 1',
+            [code, req.user.tenant_id]
+        );
+
+        if (deletedRes.rows.length > 0) {
+            // RESTORE: clear deleted_at and update discount/branch with new values
+            await pool.query(
+                'UPDATE promotions SET discount_percentage = $1, branch_id = $2, deleted_at = NULL WHERE code = $3 AND tenant_id = $4',
+                [discount, branchId, code, req.user.tenant_id]
+            );
+            await logActivity(req, 'RESTORE_PROMOTION', { code, discount, branchId });
+            return res.json({ success: true, restored: true });
+        }
+
+        // Fresh INSERT — no deleted record found for this code
+        await pool.query(
+            'INSERT INTO promotions (code, discount_percentage, branch_id, tenant_id) VALUES ($1, $2, $3, $4)',
+            [code, discount, branchId, req.user.tenant_id]
+        );
+        await logActivity(req, 'CREATE_PROMOTION', { code, discount, branchId, tenantId: req.user.tenant_id });
+        res.json({ success: true });
+    } catch (err) {
+        if (err.code === '23505') {
+            return res.status(409).json({ message: `Promotion code "${code}" already exists and is active.` });
+        }
+        console.error(err);
+        res.status(500).json({ message: 'Error creating promotion' });
+    }
+});
+
+app.delete('/api/promotions/:code', authenticateToken, async (req, res) => {
+    if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
+    try {
+        // Soft delete: hidden from frontend but kept for compliance
+        let query = 'UPDATE promotions SET deleted_at = NOW() WHERE code = $1 AND tenant_id = $2 AND deleted_at IS NULL';
+        let params = [req.params.code, req.user.tenant_id];
+
+        if (req.user.role !== 'admin' && req.user.role !== 'ceo' && req.user.store_id) {
+            query += ' AND branch_id = $3';
+            params.push(req.user.store_id);
+        }
+
+        const result = await pool.query(query, params);
+        if (result.rowCount === 0) {
+            return res.status(404).json({ message: 'Promotion not found or access denied' });
+        }
+
+        await logActivity(req, 'SOFT_DELETE_PROMOTION', { code: req.params.code });
+        res.json({ success: true });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Error deleting promotion' });
+    }
+});
+
+app.get('/api/promotions/validate/:code', authenticateToken, async (req, res) => {
+    try {
+        let query = 'SELECT * FROM promotions WHERE code = $1 AND tenant_id = $2 AND deleted_at IS NULL';
+        let params = [req.params.code, req.user.tenant_id];
+
+        // Validate branch applicability
+        if (req.user && req.user.role !== 'admin' && req.user.role !== 'ceo' && req.user.store_id) {
+            query += ' AND branch_id = $3';
+            params.push(req.user.store_id);
+        }
+
+        const result = await pool.query(query, params);
+        if (result.rows.length > 0) {
+            res.json(result.rows[0]);
+        } else {
+            res.status(404).json({ message: 'Invalid promo code' });
+        }
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+// Transactions Endpoint
+app.get('/transactions/all', authenticateToken, async (req, res) => {
+    if (!req.user || (req.user.role !== 'admin' && req.user.role !== 'manager' && req.user.role !== 'ceo')) {
+        return res.status(403).json({ message: 'Unauthorized' });
+    }
+
+    try {
+        // CEO users see all branches; managers/admins see their location only
+        const storeLocation = req.user.role === 'ceo' ? null : req.user.store_location;
+        let query = `SELECT t.*, u.name as cashier_name 
+             FROM transactions t 
+             LEFT JOIN users u ON t.user_id = u.id
+             WHERE t.status = 'completed'`;
+
+        const params = [];
+        if (storeLocation) {
+            query += ` AND t.store_location = $1`;
+            params.push(storeLocation);
+        }
+
+        query += ` ORDER BY t.created_at DESC`;
+
+        const result = await pool.query(query, params);
+        await logActivity(req, 'VIEW_TRANSACTION_HISTORY');
+        res.json(result.rows);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+// User Transactions Endpoint
+app.get('/transactions/me', authenticateToken, hideCosts, async (req, res) => {
+    if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
+
+    try {
+        // Get current shift for the user
+        const shiftRes = await pool.query(
+            "SELECT id, start_time FROM shifts WHERE user_id = $1 AND end_time IS NULL",
+            [req.user.id]
+        );
+
+        let query = "SELECT * FROM transactions WHERE user_id = $1 AND status = 'completed'";
+        let params = [req.user.id];
+
+        // If user has an active shift, filter transactions from shift start time
+        if (shiftRes.rows.length > 0) {
+            const currentShift = shiftRes.rows[0];
+            query += " AND created_at >= $2";
+            params.push(currentShift.start_time);
+        }
+
+        query += " ORDER BY created_at DESC";
+
+        const result = await pool.query(query, params);
+        res.json(result.rows);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+// Get Single Transaction Endpoint
+app.get('/transactions/:id', authenticateToken, async (req, res) => {
+    if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
+
+    let { id } = req.params;
+    const isReceiptFormat = id.startsWith('RCP') || id.startsWith('REF') || (id.length > 10 && !isNaN(id));
+
+    try {
+        let result;
+        if (isReceiptFormat) {
+            // Query by receipt_number column
+            const receiptNum = (id.startsWith('RCP') || id.startsWith('REF')) ? id : 'RCP' + id;
+            result = await pool.query(`
+                SELECT t.*, CASE WHEN t.is_return THEN 'RETURN' ELSE 'SALE' END as type, u.name AS cashier_name, u.store_id, c.name AS customer_name, c.current_balance, c.credit_limit
+                FROM transactions t
+                LEFT JOIN users u ON t.user_id = u.id
+                LEFT JOIN customers c ON t.customer_id = c.id
+                WHERE t.receipt_number = $1
+            `, [receiptNum]);
+        } else {
+            // Query by numeric ID
+            const numericId = parseInt(id);
+            if (isNaN(numericId)) return res.status(400).json({ message: 'Invalid transaction ID format' });
+
+            result = await pool.query(`
+            SELECT t.*, CASE WHEN t.is_return THEN 'RETURN' ELSE 'SALE' END as type, u.name AS cashier_name, u.store_id, c.name AS customer_name, c.current_balance, c.credit_limit
+            FROM transactions t
+            LEFT JOIN users u ON t.user_id = u.id
+            LEFT JOIN customers c ON t.customer_id = c.id
+            WHERE t.id = $1
+            `, [numericId]);
+        }
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ message: 'Transaction not found' });
+        }
+
+        const txn = result.rows[0];
+        let taxBreakdown = [];
+        let totalTax = 0;
+        let subtotal = 0;
+
+        // Use stored breakdown if available (New System)
+        // Check for non-null to distinguish new transactions (even with 0 tax) from legacy ones
+        if (txn.tax_breakdown !== null) {
+            taxBreakdown = Array.isArray(txn.tax_breakdown) ? txn.tax_breakdown : [];
+            totalTax = taxBreakdown.reduce((sum, t) => sum + parseFloat(t.amount), 0);
+            subtotal = parseFloat(txn.total_amount) - totalTax;
+        } else {
+            // Legacy Fallback (Only for old transactions where tax_breakdown is NULL)
+            const branchId = txn.store_id || req.user.store_id || 1;
+            let settingsRes = await pool.query('SELECT vat_rate FROM system_settings WHERE branch_id = $1', [branchId]);
+            if (settingsRes.rows.length === 0) settingsRes = await pool.query('SELECT vat_rate FROM system_settings WHERE branch_id = 1');
+            const vatRate = settingsRes.rows.length > 0 ? parseFloat(settingsRes.rows[0].vat_rate) : 0.0;
+
+            const total = parseFloat(txn.total_amount);
+            totalTax = total - (total / (1 + (vatRate / 100)));
+            subtotal = total - totalTax;
+
+            taxBreakdown = [{ name: `VAT (${vatRate}%)`, amount: totalTax }];
+        }
+
+        await logActivity(req, 'VIEW_TRANSACTION_DETAIL', { id });
+        res.json({
+            ...txn,
+            subtotal,
+            tax: totalTax,
+            taxBreakdown,
+            discount: 0
+        });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+// Finalize Transaction Endpoint
+app.put('/transactions/:id/finalize', authenticateToken, overrideLimiter, async (req, res) => {
+    try {
+        const result = await inTransaction(client => sales.finalizeSale(client, req.user, req.params.id, req.body || {}));
+        if (!result.alreadyDone) {
+            await logActivity(req, 'FINALIZE_TRANSACTION', { id: req.params.id, paymentMethod: req.body.paymentMethod });
+        }
+        res.json({ success: true });
+    } catch (err) {
+        saleFailure(res, err, 'payment');
+    }
+});
+
+// Get Transaction by Receipt Number (for returns)
+app.get('/transactions/receipt/:receiptNumber', authenticateToken, hideCosts, async (req, res) => {
+    if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
+
+    const { receiptNumber } = req.params;
+
+    try {
+        let result;
+
+        // Try to determine if the input is numeric or text
+        const isNumeric = /^\d+$/.test(receiptNumber);
+
+        if (isNumeric) {
+            // Search by ID if input is numeric
+            result = await pool.query(`
+                SELECT t.*, u.name AS cashier_name, u.store_id, c.name AS customer_name, c.current_balance, c.credit_limit
+                FROM transactions t
+                LEFT JOIN users u ON t.user_id = u.id
+                LEFT JOIN customers c ON t.customer_id = c.id
+                WHERE t.id = $1 AND t.status = 'completed'
+            `, [receiptNumber]);
+        } else {
+            // Search by receipt_number if input contains letters
+            result = await pool.query(`
+                SELECT t.*, u.name AS cashier_name, u.store_id, c.name AS customer_name, c.current_balance, c.credit_limit
+                FROM transactions t
+                LEFT JOIN users u ON t.user_id = u.id
+                LEFT JOIN customers c ON t.customer_id = c.id
+                WHERE t.receipt_number = $1 AND t.status = 'completed'
+            `, [receiptNumber]);
+        }
+
+        if (result.rows.length === 0) {
+            // FALLBACK: Search in sales_invoices (Company Portal Quick Sales)
+            const invoiceResult = await pool.query(`
+                SELECT 
+                    si.id, 
+                    si.invoice_number as receipt_number, 
+                    si.total_amount, 
+                    si.subtotal, 
+                    si.tax_amount as tax,
+                    si.tax_details as tax_breakdown,
+                    si.created_at, 
+                    si.client_name as customer_name,
+                    si.payment_method,
+                    COALESCE(u.name, 'Admin') as cashier_name,
+                    'SALE' as type,
+                    (SELECT COALESCE(json_agg(json_build_object(
+                        'name', product_name,
+                        'qty', quantity,
+                        'price', unit_price,
+                        'barcode', barcode,
+                        'total', line_total
+                    )), '[]'::json) FROM sales_invoice_items WHERE invoice_id = si.id) as items
+                FROM sales_invoices si
+                LEFT JOIN users u ON si.created_by = u.id
+                WHERE si.invoice_number = $1 OR si.id::text = $1
+            `, [receiptNumber]);
+
+            if (invoiceResult.rows.length > 0) {
+                result = invoiceResult;
+            } else {
+                return res.status(404).json({ message: 'Transaction not found' });
+            }
+        }
+
+        const txn = result.rows[0];
+        let taxBreakdown = [];
+        let totalTax = 0;
+        let subtotal = 0;
+
+        // Use stored breakdown if available (New System)
+        if (txn.tax_breakdown !== null) {
+            taxBreakdown = Array.isArray(txn.tax_breakdown) ? txn.tax_breakdown : [];
+            totalTax = taxBreakdown.reduce((sum, t) => sum + parseFloat(t.amount), 0);
+            subtotal = parseFloat(txn.total_amount) - totalTax;
+        } else {
+            // Legacy fallback
+            totalTax = parseFloat(txn.tax) || 0;
+            subtotal = parseFloat(txn.total_amount) - totalTax;
+        }
+
+        const finalTransaction = {
+            ...txn,
+            subtotal: subtotal,
+            tax: totalTax,
+            taxBreakdown: taxBreakdown
+        };
+
+        res.json(finalTransaction);
+    } catch (err) {
+        console.error('Error fetching transaction by receipt:', err);
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+// Get All Return Transactions
+app.get('/api/transactions/returns', authenticateToken, async (req, res) => {
+    if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
+
+    try {
+        const result = await pool.query(`
+            SELECT t.*, u.name AS cashier_name, u.store_id, c.name AS customer_name, c.current_balance, c.credit_limit
+            FROM transactions t
+            LEFT JOIN users u ON t.user_id = u.id
+            LEFT JOIN customers c ON t.customer_id = c.id
+            WHERE t.is_return = TRUE AND t.status = 'completed'
+            ORDER BY t.created_at DESC
+        `);
+
+        res.json({ returns: result.rows });
+    } catch (err) {
+        console.error('Error fetching returns:', err);
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+const saleFailure = (res, err, what) => {
+    if (err instanceof sales.SaleError) return res.status(err.status).json({ message: err.message });
+    console.error(`${what} error:`, err);
+    res.status(500).json({ message: `Error processing ${what}` });
+};
+
+app.post('/api/transactions', authenticateToken, async (req, res) => {
+    if (!req.body) return res.status(400).json({ message: 'Invalid request: No body provided' });
+    const key = String(req.headers['x-idempotency-key'] || req.body.idempotencyKey || '').slice(0, 100) || null;
+    const replay = async () => key && (await pool.query(
+        'SELECT id, receipt_number FROM transactions WHERE idempotency_key = $1', [key])).rows[0];
+    const sendReplay = row => res.json({ success: true, isReplay: true, transactionId: row.id, receiptNumber: row.receipt_number });
+
+    try {
+        const existing = await replay();
+        if (existing) return sendReplay(existing);
+
+        const result = await inTransaction(client => req.body.isReturn
+            ? sales.createReturn(client, req.user, req.body, key)
+            : sales.createSale(client, req.user, req.body, key));
+
+        await logActivity(req, result.isReturn ? 'RETURN_SALE' : 'POS_SALE', {
+            total: result.total, receiptNumber: result.receiptNumber, itemCount: result.itemCount
+        });
+        res.json({ success: true, ...result });
+    } catch (err) {
+        // Two identical requests at once: the database lets only one in
+        if (err.code === '23505' && key) {
+            const winner = await replay();
+            if (winner) return sendReplay(winner);
+        }
+        saleFailure(res, err, 'transaction');
+    }
+});
+};

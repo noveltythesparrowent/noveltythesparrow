@@ -1,0 +1,34 @@
+/* CEO and company portal layouts */
+@media screen {
+.pg-ceo .main-content, .pg-co .main-content { background: #f2f3f5; }
+.pg-ceo .main-content h1, .pg-co .main-content :is(h2.page-title, .page-header h1, .page-header h2, .header-title h2) { color: #14161b !important; font-size: 28px !important; font-weight: 800 !important; letter-spacing: -.03em; }
+.pg-co .main-content header { background: none !important; height: auto !important; border: 0 !important; box-shadow: none !important; padding: 0 0 16px !important; }
+.pg-co .header-title i { display: none; }
+
+/* CEO overview */
+.pg-ceo .kpi-grid { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px !important; }
+.pg-ceo .kpi-card { padding: 20px !important; border-top: 1px solid #e2e4e9 !important; }
+.pg-ceo .kpi-title { text-transform: none !important; letter-spacing: 0 !important; font-size: 13px !important; font-weight: 700; color: #5f6470 !important; }
+.pg-ceo .kpi-value { font-size: 30px !important; font-weight: 800 !important; letter-spacing: -.03em; }
+.pg-ceo .kpi-icon { color: #7a0a14 !important; opacity: .25 !important; }
+.pg-ceo .goal-card { background: radial-gradient(120% 90% at 30% 20%, #8c0d18, #5e0003 60%, #3d0002) !important; border-radius: 16px !important; }
+.pg-ceo .ai-panel { border: 1px solid #e2e4e9 !important; border-radius: 16px !important; box-shadow: none !important; }
+.pg-ceo .ai-insight { border: 0 !important; border-radius: 0 !important; border-top: 1px solid #eceef1 !important; padding: 12px 0 !important; margin: 0 !important; background: none !important; box-shadow: none !important; }
+.pg-ceo footer { position: static !important; background: none !important; border: 0 !important; color: #5f6470 !important; }
+.pg-ceo .footer-content { animation: none !important; transform: none !important; white-space: normal !important; text-align: center; color: #5f6470 !important; padding: 0 !important; }
+
+/* one surface per block: nothing boxed inside a box */
+.pg-ceo :is(.card, .table-card, .chart-card) :is(.card, .kpi-card, .table-scroll-wrapper), .pg-co :is(.card, .table-card) :is(.card, .table-container) { border: 0 !important; box-shadow: none !important; }
+
+/* company dashboard and quick sale */
+.pg-co .analytic-grid { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px !important; }
+.pg-co .kpi-label { text-transform: none !important; letter-spacing: 0 !important; font-size: 13px !important; }
+.pg-co .kpi-value { font-size: 30px !important; font-weight: 800 !important; letter-spacing: -.03em; }
+.pg-co .dock-btn { min-height: 40px; border-radius: 10px !important; font-size: 13px !important; }
+.pg-co :is(#quickPayBtn, .btn-pay-main) { background: #0d7441 !important; border-color: #0d7441 !important; color: #fff !important; box-shadow: none !important; }
+.pg-co :is([onclick*="initiateCredit"], .btn-credit-main) { background: #6d28d9 !important; border-color: #6d28d9 !important; color: #fff !important; box-shadow: none !important; }
+.pg-co [class*="profile-"][class*="banner"], .pg-co .profile-hero { background: #5e0003 !important; }
+
+@media (max-width: 1100px) { .pg-ceo .kpi-grid, .pg-co .analytic-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .pg-ceo .kpi-grid, .pg-co .analytic-grid { grid-template-columns: 1fr; } }
+}

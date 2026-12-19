@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Novelty The Sparrow | Sign In</title>
+    <link rel="icon" type="image/png" href="logo.png">
+
+    <!-- Google Fonts: Inter -->
+
+    <!-- Guard Scripts -->
+    <script src="auth-guard.js"></script>
+    <script src="telemetry-guard.js"></script>
+    <script src="instant-nav.js"></script>
+
+    <link rel="stylesheet" href="auth.css">
+    <link rel="stylesheet" href="fonts.css">
+</head>
+
+<body>
+
+<div class="auth-split-layout">
+    <!-- LEFT HALF: Professional Enterprise Retail Showcase -->
+    <div class="auth-showcase-panel">
+        <div></div>
+        <div class="showcase-hero">
+            <img src="logo-mark.png" alt="Novelty The Sparrow">
+            <p>Sales, stock and shifts for the shop, in one place.</p>
+        </div>
+        <div class="showcase-footer">
+            <nav><a href="help">Help</a><a href="privacy">Privacy</a><a href="terms">Terms</a></nav>
+            <span>&copy; 2026 Novelty The Sparrow</span>
+        </div>
+    </div>
+
+    <!-- RIGHT HALF: Shopify Polaris Login Form Panel -->
+    <div class="auth-form-panel">
+        <div class="auth-form-container">
+            <!-- Mobile Brand Header -->
+            <div class="mobile-brand-header">
+                <img src="logo-mark.png" alt="Novelty The Sparrow">
+            </div>
+
+            <!-- Main Auth Card -->
+            <div class="auth-card">
+                <h1 class="auth-title">Sign in</h1>
+                <p class="auth-subtitle">Use your staff email and password.</p>
+
+                <!-- Login Form -->
+                <form id="loginForm" onsubmit="return false;">
+                    <!-- Email Field -->
+                    <div class="form-group">
+                        <div class="form-label-row">
+                            <label for="email" class="form-label">Email</label>
+                        </div>
+                        <div class="input-wrapper">
+                            <span class="input-icon">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                                    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+                                </svg>
+                            </span>
+                            <input 
+                                id="email" 
+                                type="email" 
+                                class="form-input" 
+                                placeholder="name@noveltythesparrow.com" 
+                                autocomplete="username email" 
+                                required 
+                                autofocus
+                            >
+                        </div>
+                    </div>
+
+                    <!-- Password Field -->
+                    <div class="form-group">
+                        <div class="form-label-row">
+                            <label for="password" class="form-label">Password</label>
+                            <a href="forgot-password" class="forgot-link">Forgot password?</a>
+                        </div>
+                        <div class="input-wrapper">
+                            <span class="input-icon">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                                </svg>
+                            </span>
+                            <input 
+                                id="password" 
+                                type="password" 
+                                class="form-input password-input" 
+                                placeholder="••••••••••••" 
+                                autocomplete="current-password" 
+                                required
+                            >
+                            <button 
+                                type="button" 
+                                id="togglePasswordBtn" 
+                                class="toggle-password-btn" 
+                                onclick="toggleVisibility('password')" 
+                                aria-label="Toggle password visibility"
+                            >
+                                <!-- Eye icon -->
+                                <svg id="eyeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                </svg>
+                                <!-- Eye-off icon (hidden by default) -->
+                                <svg id="eyeOffIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;">
+                                    <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path>
+                                    <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path>
+                                    <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path>
+                                    <line x1="2" y1="2" x2="22" y2="22"></line>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <button type="submit" id="loginBtn" class="submit-btn">
+                        <span class="btn-spinner" id="btnSpinner"></span>
+                        <span id="btnText">Sign in</span>
+                    </button>
+                </form>
+
+                <!-- Status Alert Box -->
+                <div id="msg" class="alert-box" role="alert">
+                    <span class="alert-icon" id="alertIcon"></span>
+                    <span id="alertText"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // Clear any stale violation messages on login view
+    sessionStorage.removeItem('rbac_violation');
+
+    const loginBtn = document.getElementById('loginBtn');
+    const loginForm = document.getElementById('loginForm');
+
+    if (loginBtn) {
+        loginBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            login();
+        });
+    }
+
+    if (loginForm) {
+        loginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            login();
+        });
+    }
+
+    // Allow pressing Enter anywhere inside inputs
+    document.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+            if (activeTag === 'input') {
+                e.preventDefault();
+                login();
+            }
+        }
+    });
+});
+
+function toggleVisibility(fieldId) {
+    const field = document.getElementById(fieldId);
+    if (!field) return;
+
+    const eyeIcon = document.getElementById('eyeIcon');
+    const eyeOffIcon = document.getElementById('eyeOffIcon');
+    const isPassword = field.getAttribute('type') === 'password';
+
+    field.setAttribute('type', isPassword ? 'text' : 'password');
+
+    if (eyeIcon && eyeOffIcon) {
+        eyeIcon.style.display = isPassword ? 'none' : 'block';
+        eyeOffIcon.style.display = isPassword ? 'block' : 'none';
+    }
+}
+
+function showAlert(text, type) {
+    const msg = document.getElementById("msg");
+    const alertText = document.getElementById("alertText");
+    const alertIcon = document.getElementById("alertIcon");
+
+    if (!msg || !alertText || !alertIcon) return;
+
+    alertText.textContent = text;
+    msg.className = `alert-box ${type}`;
+    msg.style.display = ''; // hideAlert leaves it at none
+
+    if (type === 'error') {
+        alertIcon.innerHTML = `
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+        `;
+    } else if (type === 'success') {
+        alertIcon.innerHTML = `
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+        `;
+    }
+}
+
+function hideAlert() {
+    const msg = document.getElementById("msg");
+    if (msg) {
+        msg.style.display = "none";
+        msg.className = "alert-box";
+    }
+}
+
+async function login() {
+    const emailInput = document.getElementById("email");
+    const passwordInput = document.getElementById("password");
+    const email = emailInput ? emailInput.value.trim() : '';
+    const password = passwordInput ? passwordInput.value.trim() : '';
+    const btn = document.getElementById("loginBtn");
+    const btnText = document.getElementById("btnText");
+    const btnSpinner = document.getElementById("btnSpinner");
+
+    hideAlert();
+
+    if (!email || !password) {
+        showAlert("Please enter your email and password.", "error");
+        if (!email && emailInput) emailInput.focus();
+        else if (passwordInput) passwordInput.focus();
+        return;
+    }
+
+    if (btn) btn.disabled = true;
+    if (btnSpinner) btnSpinner.style.display = "inline-block";
+    if (btnText) btnText.textContent = "Signing in...";
+
+    try {
+        const response = await fetch('/login', {
+            method: "POST",
+            headers: { 
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            body: JSON.stringify({ email, password }),
+            credentials: 'include'
+        });
+
+        const data = await response.json();
+
+        if (response.ok && data.success) {
+            handleSuccessfulLogin(data, data.user?.role === 'company' ? 'company' : 'staff');
+            return;
+        }
+
+        throw new Error(data.message || "Invalid credentials");
+
+    } catch (err) {
+        console.error('Login error:', err);
+        showAlert(err.message || "Cannot connect to authentication server.", "error");
+    }
+
+    if (btn) btn.disabled = false;
+    if (btnSpinner) btnSpinner.style.display = "none";
+    if (btnText) btnText.textContent = "Sign in";
+}
+
+function handleSuccessfulLogin(data, userType) {
+    showAlert("Authentication successful. Redirecting to workspace…", "success");
+
+    // Clean up any stale violation prompts so they do not bleed into the authenticated session
+    sessionStorage.removeItem('rbac_violation');
+
+    // Store user info and token in localStorage
+    if (data.user) {
+        const isCompany = userType === 'company' || data.user.role === 'company' || data.user.role === 'business_client' || data.user.type === 'company' || !!data.user.company_id;
+        localStorage.setItem(isCompany ? 'companyUser' : 'currentUser', JSON.stringify(data.user));
+        if (data.token) {
+            localStorage.setItem('authToken', data.token);
+            // One identity per browser: a company sign-in and a staff sign-in must not leave each other's token behind
+            if (isCompany) localStorage.setItem('companyToken', data.token); else localStorage.removeItem('companyToken');
+        }
+    }
+
+    // Redirect based on user type and server response
+    setTimeout(() => {
+        if (data.redirectTo) {
+            const redirectUrl = data.redirectTo.startsWith('/') 
+                ? data.redirectTo 
+                : '/' + data.redirectTo;
+            window.location.href = redirectUrl;
+        } else if (userType === 'company' || data.user?.role === 'company' || data.user?.type === 'company' || !!data.user?.company_id) {
+            window.location.href = '/company-portal';
+        } else {
+            const role = data.user ? data.user.role : 'cashier';
+            window.location.href = role === 'admin' ? '/dashboard' : '/open-shift';
+        }
+    }, 280);
+}
+</script>
+
+<!-- Custom Toast Notifications Container -->
+<style>
+#custom-toast-container { 
+    position: fixed; 
+    top: 20px; 
+    right: 20px; 
+    z-index: 999999; 
+    display: flex; 
+    flex-direction: column; 
+    gap: 10px; 
+    pointer-events: none; 
+}
+.custom-toast { 
+    background: #202223; 
+    color: white; 
+    padding: 12px 18px; 
+    border-radius: 8px; 
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15); 
+    font-size: 13.5px; 
+    font-weight: 500;
+    opacity: 0; 
+    transform: translateY(-8px); 
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1); 
+    pointer-events: auto; 
+    max-width: 360px; 
+    word-wrap: break-word; 
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.custom-toast.show { opacity: 1; transform: translateY(0); }
+.custom-toast.error { background: #c42b1c; }
+.custom-toast.success { background: #108043; }
+</style>
+<script>
+(function() {
+    const container = document.createElement('div');
+    container.id = 'custom-toast-container';
+    document.body.appendChild(container);
+
+    window.alert = function(message) {
+        const toast = document.createElement('div');
+        toast.className = 'custom-toast';
+        if (typeof message === 'string') {
+            const msg = message.toLowerCase();
+            if (msg.includes('error') || msg.includes('fail')) toast.classList.add('error');
+            else if (msg.includes('success') || msg.includes('saved')) toast.classList.add('success');
+        }
+        toast.textContent = message;
+        container.appendChild(toast);
+        toast.offsetHeight;
+        toast.classList.add('show');
+        setTimeout(() => {
+            toast.classList.remove('show');
+            setTimeout(() => toast.remove(), 250);
+        }, 3500);
+    };
+})();
+</script>
+<script src="auth-motion.js"></script>
+</body>
+</html>

@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Novelty The Sparrow | Reports</title>
+    <script src="auth-guard.js"></script>
+    <script src="currency.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="sidebar.css">
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="brand.css">
+    <link rel="stylesheet" href="suite.css">
+    <script src="skeleton.js"></script>
+    <link rel="stylesheet" href="/finish.css">
+</head>
+<body>
+    <main class="sv">
+        <div class="sv-head">
+            <div><h1 id="title" style="min-height:1.2em"></h1><p class="sv-sub" id="period" style="min-height:1.2em"></p></div>
+            <div class="sv-tools" id="tools" style="visibility:hidden">
+                <div><label for="report">Report</label><select id="report"></select></div>
+                <div id="branchBox"><label for="branch">Branch</label><select id="branch"><option value="">All branches</option></select></div>
+                <div id="presetBox"><label for="preset">Period</label><select id="preset"><option value="month">This month</option><option value="today">Today</option><option value="week">Last 7 days</option><option value="30">Last 30 days</option><option value="last">Last month</option><option value="year">This year</option><option value="custom">Custom</option></select></div>
+                <div id="fromBox"><label for="from">From</label><input type="date" id="from"></div>
+                <div id="toBox"><label for="to">To</label><input type="date" id="to"></div>
+                <button type="button" class="btn" id="print">Print</button>
+            </div>
+        </div>
+        <div id="kpis"></div>
+        <form class="card" id="expenseForm" hidden>
+            <h2 id="expenseHeading">Record an expense</h2>
+            <input type="hidden" id="eId">
+            <div class="table-tools">
+                <div><label for="eDate">Date</label><input type="date" id="eDate" required></div>
+                <div><label for="eBranch">Branch</label><select id="eBranch"></select></div>
+                <div><label for="eCategory">Category</label><input id="eCategory" list="categories" required><datalist id="categories"><option>Rent</option><option>Electricity</option><option>Water</option><option>Salaries</option><option>Transport</option><option>Repairs</option></datalist></div>
+                <div><label for="eAmount">Amount</label><input type="number" id="eAmount" min="0.01" step="0.01" required></div>
+                <div style="flex:1;min-width:180px"><label for="eNote">Note</label><input id="eNote" style="width:100%"></div>
+                <button class="btn main" id="eSubmit" style="align-self:flex-end">Save expense</button>
+                <button type="button" class="btn" id="eCancel" style="align-self:flex-end" hidden>Cancel</button>
+            </div>
+        </form>
+        <div class="card" id="chartCard" hidden><h2 id="chartTitle"></h2><div id="chart"></div></div>
+        <div class="card"><p class="sv-sub" id="note" style="margin:0 0 10px" hidden></p><div id="table">Loading…</div></div>
+    </main>
+    <script src="ui.js"></script>
+    <script src="shell.js"></script>
+    <script>
+        frame();
+        const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        const initialParams = new URLSearchParams(location.search);
+        let current = initialParams.get('r');
+        let expenseRows = [];
+        // The report list is kept from the last visit, so the title and the report picker are right on the first paint
+        let cachedList = [];
+        try { cachedList = JSON.parse(sessionStorage.getItem(`reportMenu:${me.role}`) || localStorage.getItem(`reportMenu:${me.role}`)) || []; } catch { }
+        const fillReportPicker = list => {
+            $('report').innerHTML = ['Money', 'Sales', 'Stock'].map(group => `<optgroup label="${group}">${list.filter(r => r.group === group).map(r => `<option value="${r.key}">${esc(r.title)}</option>`).join('')}</optgroup>`).join('');
+            $('report').value = current;
+        };
+        const firstPick = cachedList.find(r => r.key === current);
+        if (firstPick) { $('title').textContent = firstPick.title; document.title = `Novelty The Sparrow | ${firstPick.title}`; fillReportPicker(cachedList); $('tools').style.visibility = ''; }
+
+        function preset(name) {
+            const now = new Date(), from = new Date(now), to = new Date(now);
+            if (name === 'month') from.setDate(1);
+            if (name === 'week') from.setDate(now.getDate() - 6);
+            if (name === '30') from.setDate(now.getDate() - 29);
+            if (name === 'year') from.setMonth(0, 1);
+            if (name === 'last') { from.setMonth(now.getMonth() - 1, 1); to.setDate(0); }
+            $('from').value = iso(from); $('to').value = iso(to);
+        }
+
+        function resetExpenseForm() {
+            $('eId').value = '';
+            $('eDate').value = iso(new Date());
+            $('eCategory').value = '';
+            $('eAmount').value = '';
+            $('eNote').value = '';
+            if ($('branch').value) $('eBranch').value = $('branch').value;
+            $('expenseHeading').textContent = 'Record an expense';
+            $('eSubmit').textContent = 'Save expense';
+            $('eCancel').hidden = true;
+        }
+
+        async function load() {
+            $('report').value = current;
+            $('table').textContent = 'Loading…';
+            try {
+                const branchParam = $('branch').value ? `&branch=${encodeURIComponent($('branch').value)}` : '';
+                const r = await api(`/api/reports-centre/${encodeURIComponent(current)}?from=${$('from').value}&to=${$('to').value}${branchParam}`);
+                $('title').textContent = r.title;
+                document.title = `Novelty The Sparrow | ${r.title}`;
+                const where = r.branch ? ` · ${r.branch}` : (r.noBranch ? '' : ' · All branches');
+                $('period').textContent = (r.anyDate ? 'As things stand now' : `${show(r.from, 'date')} to ${show(r.to, 'date')}`) + where;
+                for (const id of ['presetBox', 'fromBox', 'toBox']) $(id).hidden = r.anyDate;
+                $('branchBox').hidden = !!r.noBranch;
+                $('kpis').innerHTML = kpiCards(r.kpis);
+                $('expenseForm').hidden = r.form !== 'expense';
+                $('note').hidden = !r.note; $('note').textContent = r.note || '';
+                $('chartCard').hidden = !r.chart || !r.rows.length;
+                if (r.chart) {
+                    const column = r.columns.find(c => c.key === r.chart.value);
+                    $('chartTitle').textContent = `${column.label} by ${r.columns.find(c => c.key === r.chart.label).label.toLowerCase()}`;
+                    $('chart').innerHTML = bars(r.rows, r.chart.label, r.chart.value, column.type, r.chart.keepOrder);
+                }
+                expenseRows = r.form === 'expense' ? r.rows : [];
+                const actions = r.form === 'expense'
+                    ? row => `<button type="button" class="btn small" data-edit-expense="${row.id}">Edit</button> <button type="button" class="btn small" data-del-expense="${row.id}">Delete</button>`
+                    : undefined;
+                dataTable($('table'), r.columns, r.rows, { name: `${current}-${r.from}-to-${r.to}`, actions });
+            } catch (err) { $('table').textContent = err.message; $('kpis').innerHTML = ''; $('chartCard').hidden = true; }
+        }
+
+        function open(key, push) {
+            current = key;
+            if (push) {
+                const b = $('branch').value ? `&branch=${encodeURIComponent($('branch').value)}` : '';
+                history.pushState(null, '', `/analytics?r=${key}${b}`);
+            }
+            load();
+        }
+
+        $('branch').addEventListener('change', () => {
+            if (!$('eId').value && $('branch').value) $('eBranch').value = $('branch').value;
+            load();
+        });
+        $('preset').addEventListener('change', e => { if (e.target.value !== 'custom') { preset(e.target.value); load(); } });
+        for (const id of ['from', 'to']) $(id).addEventListener('change', () => { $('preset').value = 'custom'; load(); });
+        $('print').addEventListener('click', () => window.print());
+        $('report').addEventListener('change', e => { open(e.target.value, true); window.dispatchEvent(new Event('reportchange')); });
+        window.addEventListener('popstate', () => open(new URLSearchParams(location.search).get('r') || 'daily-summary'));
+
+        $('eCancel').addEventListener('click', resetExpenseForm);
+        $('expenseForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const id = $('eId').value;
+            const payload = { date: $('eDate').value, branch_id: $('eBranch').value, category: $('eCategory').value, amount: $('eAmount').value, note: $('eNote').value };
+            try {
+                if (id) {
+                    await api(`/api/expenses/${encodeURIComponent(id)}`, 'PUT', payload);
+                    say('Expense updated');
+                } else {
+                    await api('/api/expenses', 'POST', payload);
+                    say('Expense saved');
+                }
+                resetExpenseForm();
+                load();
+            } catch (err) { say(err.message, true); }
+        });
+
+        $('table').addEventListener('click', async e => {
+            const editBtn = e.target.closest('[data-edit-expense]');
+            const delBtn = e.target.closest('[data-del-expense]');
+            if (editBtn) {
+                const row = expenseRows.find(r => String(r.id) === editBtn.dataset.editExpense);
+                if (!row) return;
+                $('eId').value = row.id;
+                $('eDate').value = String(row.day || '').slice(0, 10);
+                if (row.branch_id) $('eBranch').value = String(row.branch_id);
+                $('eCategory').value = row.category || '';
+                $('eAmount').value = row.amount || '';
+                $('eNote').value = row.note || '';
+                $('expenseHeading').textContent = 'Edit expense';
+                $('eSubmit').textContent = 'Update expense';
+                $('eCancel').hidden = false;
+                $('expenseForm').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            } else if (delBtn) {
+                if (!confirm('Delete this expense entry?')) return;
+                try {
+                    await api(`/api/expenses/${encodeURIComponent(delBtn.dataset.delExpense)}`, 'DELETE');
+                    if ($('eId').value === delBtn.dataset.delExpense) resetExpenseForm();
+                    say('Expense deleted');
+                    load();
+                } catch (err) { say(err.message, true); }
+            }
+        });
+
+        preset('month');
+        $('eDate').value = iso(new Date());
+
+        // Start the report straight away when the link already names it; a branch in the link waits for the branch list
+        const startedEarly = !!(current && !initialParams.get('branch') && (!cachedList.length || firstPick));
+        const startedFor = current;
+        if (startedEarly) load();
+
+        Promise.all([
+            api('/api/reports-centre'),
+            api('/api/branches').catch(() => [])
+        ]).then(([list, branches]) => {
+            if (Array.isArray(branches) && branches.length) {
+                const opts = branches.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
+                $('branch').insertAdjacentHTML('beforeend', opts);
+                $('eBranch').innerHTML = opts;
+                const wantedBranch = initialParams.get('branch');
+                if (wantedBranch) $('branch').value = wantedBranch;
+                const defaultExpBranch = wantedBranch || (me.store_id ? String(me.store_id) : String((branches.find(b => b.is_main) || branches[0]).id));
+                $('eBranch').value = defaultExpBranch;
+            }
+            try { localStorage.setItem(`reportMenu:${me.role}`, JSON.stringify(list)); } catch { }
+            if (!list.some(r => r.key === current)) current = list.some(r => r.key === 'profit-loss') ? 'profit-loss' : 'daily-summary';
+            fillReportPicker(list);
+            $('tools').style.visibility = '';
+            if (!startedEarly || startedFor !== current) load();
+            window.dispatchEvent(new Event('reportchange'));
+        }).catch(err => { $('tools').style.visibility = ''; say(err.message, true); });
+    </script>
+</body>
+</html>

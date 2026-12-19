@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="auth-guard.js"></script>
+    <meta charset="UTF-8">
+    <meta http-equiv="refresh" content="0;url=/analytics">
+    <title>Redirecting to Reports Centre…</title>
+    <script>
+        const params = new URLSearchParams(location.search);
+        const tab = params.get('tab');
+        const map = { transactions: 'transactions', products: 'trending', daily: 'daily-summary', stock: 'stock' };
+        location.replace('/analytics' + (tab && map[tab] ? `?r=${map[tab]}` : ''));
+    </script>
+</head>
+<body style="font-family: sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; background: #f2f3f5; color: #474c58;">
+    <p>Redirecting to Reports Centre…</p>
+</body>
+</html>

@@ -1,0 +1,573 @@
+/* ==========================================================================
+   NOVELTY THE SPARROW - SHOPIFY POLARIS DESIGN SYSTEM (SIDEBAR & FOOTER)
+   Applies authentic Shopify admin aesthetics: flat matte dark (#1a1a1a),
+   crisp borders, Inter typography, and signature brand red (#7a0a14) accents.
+   ========================================================================== */
+
+:root {
+    --sidebar-width: 260px;
+    --p-sidebar-bg: #1a1a1a;
+    --p-sidebar-surface: #222222;
+    --p-sidebar-active: #2a2a2a;
+    --p-sidebar-border: #2e2e2e;
+    --p-sidebar-text: #e3e5e7;
+    --p-sidebar-text-muted: #8c9196;
+    --p-sidebar-text-subdued: #6d7175;
+    --p-sidebar-hover: rgba(255, 255, 255, 0.06);
+    --p-color-primary: #7a0a14;
+    --p-color-primary-hover: #5e0003;
+    --p-color-primary-subdued: rgba(122, 10, 20, 0.15);
+    --p-color-bg: #f6f6f7;
+    --p-color-border: #e1e3e5;
+    --p-font-family: 'Jakarta', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+/* Custom Scrollbar */
+.sidebar::-webkit-scrollbar {
+    width: 4px;
+}
+.sidebar::-webkit-scrollbar-track {
+    background: transparent;
+}
+.sidebar::-webkit-scrollbar-thumb {
+    background: #333333;
+    border-radius: 4px;
+}
+.sidebar::-webkit-scrollbar-thumb:hover {
+    background: #444444;
+}
+
+/* Base Sidebar Container */
+.sidebar {
+    width: var(--sidebar-width) !important;
+    background-color: var(--p-sidebar-bg) !important;
+    background-image: none !important;
+    color: var(--p-sidebar-text) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    z-index: 1000 !important;
+    border-right: 1px solid var(--p-sidebar-border) !important;
+    box-shadow: 1px 0 0 var(--p-sidebar-border) !important;
+    transition: transform 0.2s cubic-bezier(0.25, 0.1, 0.25, 1) !important;
+    font-family: var(--p-font-family) !important;
+    -webkit-font-smoothing: antialiased !important;
+}
+
+/* Brand Header Area */
+.sidebar .brand {
+    padding: 18px 16px 14px !important;
+    border-bottom: 1px solid var(--p-sidebar-border) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: transparent !important;
+    flex-shrink: 0 !important;
+    gap: 8px !important;
+}
+
+.sidebar .brand img {
+    max-width: 160px !important;
+    width: 100% !important;
+    height: auto !important;
+    object-fit: contain !important;
+    filter: none !important;
+    transition: opacity 0.15s ease !important;
+}
+
+.sidebar .brand img:hover {
+    opacity: 0.9 !important;
+}
+
+/* Portal Role Badge - Polaris Pill */
+.sidebar-role-badge {
+    margin-top: 2px !important;
+    padding: 3px 8px !important;
+    border-radius: 4px !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.04em !important;
+    text-transform: uppercase !important;
+    color: #ff9b8e !important;
+    background: var(--p-color-primary-subdued) !important;
+    border: 1px solid rgba(122, 10, 20, 0.3) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+}
+
+.sidebar-role-badge::before {
+    content: '' !important;
+    width: 5px !important;
+    height: 5px !important;
+    border-radius: 50% !important;
+    background-color: var(--p-color-primary) !important;
+    display: inline-block !important;
+}
+
+/* Navigation Links Container */
+.sidebar .nav-links {
+    flex: 1 !important;
+    padding: 12px 8px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 2px !important;
+}
+
+/* Category / Section Headers */
+.sidebar .nav-section {
+    padding: 14px 10px 6px !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.04em !important;
+    text-transform: uppercase !important;
+    color: var(--p-sidebar-text-muted) !important;
+    opacity: 1 !important;
+    background: transparent !important;
+    border: none !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+}
+
+/* Navigation Item Pills - Polaris Style */
+.sidebar .nav-item {
+    display: flex !important;
+    align-items: center !important;
+    padding: 8px 12px !important;
+    margin: 1px 0 !important;
+    color: var(--p-sidebar-text) !important;
+    text-decoration: none !important;
+    font-size: 13px !important;
+    font-weight: 400 !important;
+    border-radius: 6px !important;
+    border: none !important;
+    background: transparent !important;
+    transition: background-color 0.15s ease, color 0.15s ease !important;
+    cursor: pointer !important;
+    gap: 10px !important;
+    position: relative !important;
+}
+
+.sidebar .nav-item i {
+    width: 18px !important;
+    font-size: 14px !important;
+    text-align: center !important;
+    color: var(--p-sidebar-text-muted) !important;
+    margin-right: 0 !important;
+    transition: color 0.15s ease !important;
+    flex-shrink: 0 !important;
+}
+
+/* Nav Item Hover State */
+.sidebar .nav-item:hover {
+    color: #ffffff !important;
+    background-color: var(--p-sidebar-hover) !important;
+    transform: none !important;
+}
+
+.sidebar .nav-item:hover i {
+    color: #ffffff !important;
+    transform: none !important;
+}
+
+/* Nav Item Active State - Shopify Selected Item with Red Accent Indicator */
+.sidebar .nav-item.active {
+    color: #ffffff !important;
+    background-color: var(--p-sidebar-active) !important;
+    border: none !important;
+    font-weight: 600 !important;
+    box-shadow: none!important;
+    transform: none !important;
+}
+
+.sidebar .nav-item.active i {
+    color: var(--p-color-primary) !important;
+    opacity: 1 !important;
+}
+
+/* User Profile Footer Card - Shopify Admin Account Box */
+.sidebar .user-profile,
+.sidebar > div:last-child {
+    margin: 10px 8px 12px !important;
+    padding: 9px 10px !important;
+    background: var(--p-sidebar-surface) !important;
+    border: 1px solid var(--p-sidebar-border) !important;
+    border-radius: 8px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    flex-shrink: 0 !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2) !important;
+}
+
+.sidebar .user-profile-row {
+    display: flex !important;
+    align-items: center !important;
+    gap: 9px !important;
+    overflow: hidden !important;
+    flex: 1 !important;
+}
+
+.sidebar .user-avatar {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    border-radius: 6px !important;
+    background: var(--p-color-primary) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    color: #ffffff !important;
+    margin-right: 0 !important;
+    box-shadow: none !important;
+}
+
+.sidebar .user-info {
+    overflow: hidden !important;
+    flex: 1 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 1px !important;
+}
+
+.sidebar .user-info #userName,
+.sidebar .user-info div:first-child {
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    color: #f1f1f1 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+
+.sidebar .user-info #userRole,
+.sidebar .user-info div:last-child {
+    font-size: 11px !important;
+    color: var(--p-sidebar-text-muted) !important;
+    text-transform: capitalize !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+
+/* Logout Button */
+.sidebar .sidebar-logout-btn,
+.sidebar .user-profile .fa-sign-out-alt,
+.sidebar .user-profile [onclick*="logout"] {
+    width: 30px !important;
+    height: 30px !important;
+    min-width: 30px !important;
+    min-height: 30px !important;
+    border-radius: 6px !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    color: #ff9b8e !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer !important;
+    transition: background-color 0.15s ease, color 0.15s ease !important;
+    margin-left: auto !important;
+    flex-shrink: 0 !important;
+    padding: 0 !important;
+    font-size: 13px !important;
+}
+
+.sidebar .sidebar-logout-btn:hover {
+    background: var(--p-color-primary) !important;
+    border-color: var(--p-color-primary) !important;
+    color: #ffffff !important;
+    transform: none !important;
+    box-shadow: none !important;
+}
+
+.sidebar .sidebar-logout-btn:active {
+    transform: scale(0.96) !important;
+}
+
+/* Mobile Menu & Overlay */
+.sidebar-overlay,
+.overlay {
+    background: rgba(0, 0, 0, 0.5) !important;
+    backdrop-filter: blur(2px) !important;
+}
+
+@media (max-width: 992px) {
+    .sidebar {
+        transform: translateX(-100%) !important;
+    }
+    .sidebar.active {
+        transform: translateX(0) !important;
+        box-shadow: 0 0 20px rgba(0, 0, 0, 0.4) !important;
+    }
+}
+
+/* ==========================================================================
+   SHOPIFY POLARIS FOOTER DESIGN SYSTEM
+   Clean, subdued, professional bottom bar matching Shopify admin standards
+   ========================================================================== */
+
+footer,
+.app-footer {
+    margin-left: var(--sidebar-width) !important;
+    padding: 14px 24px !important;
+    text-align: center !important;
+    font-size: 12px !important;
+    font-weight: 400 !important;
+    color: #6d7175 !important;
+    background-color: #f6f6f7 !important;
+    background-image: none !important;
+    border-top: 1px solid #e1e3e5 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 8px !important;
+    transition: margin-left 0.2s ease !important;
+    font-family: var(--p-font-family) !important;
+    margin-top: auto !important;
+    box-sizing: border-box !important;
+}
+
+footer a,
+.app-footer a {
+    color: var(--p-color-primary) !important;
+    text-decoration: none !important;
+    font-weight: 500 !important;
+    transition: color 0.15s ease !important;
+}
+
+footer a:hover,
+.app-footer a:hover {
+    color: var(--p-color-primary-hover) !important;
+    text-decoration: underline !important;
+}
+
+@media (max-width: 992px) {
+    footer,
+    .app-footer {
+        margin-left: 0 !important;
+    }
+}
+
+/* ==========================================================================
+   SHOPIFY POLARIS DATATABLE & INDEXTABLE DESIGN SYSTEM
+   Standardizes all tables across Novelty The Sparrow to match authentic
+   Shopify admin table aesthetics: crisp border-bottoms, subdued uppercase
+   headers, Polaris 13.5px body text, subtle row hover, and pill badges.
+   ========================================================================== */
+
+table,
+.stock-table,
+.card-table,
+.receiving-table,
+.transfer-table,
+.supplier-table,
+.po-table,
+.shelf-table,
+.returns-table,
+.negative-table,
+.analytics-table,
+.category-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-family: var(--p-font-family) !important;
+    font-size: 13.5px !important;
+    color: #202223 !important;
+    text-align: left !important;
+    background-color: #ffffff !important;
+}
+
+/* Shopify Table Card Wrapper */
+.table-card,
+.table-wrapper,
+.table-container,
+.table-scroll-wrapper,
+.card:has(table),
+.stock-card:has(table) {
+    background: #ffffff !important;
+    border: 1px solid #e1e3e5 !important;
+    border-radius: 8px !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+    overflow-x: auto !important;
+}
+
+/* Table Header (Polaris subdued column headers) */
+table thead,
+thead {
+    background-color: #fafbfb !important;
+    border-bottom: 1px solid #e1e3e5 !important;
+}
+
+table thead th,
+table th,
+thead tr th {
+    background-color: #fafbfb !important;
+    color: #5c5f62 !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.04em !important;
+    padding: 12px 16px !important;
+    border-top: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-bottom: 1px solid #e1e3e5 !important;
+    white-space: nowrap !important;
+    vertical-align: middle !important;
+    font-family: var(--p-font-family) !important;
+}
+
+/* Table Body Cells */
+table tbody tr,
+tbody tr {
+    background-color: #ffffff !important;
+    border-bottom: 1px solid #f1f2f3 !important;
+    transition: background-color 0.12s ease-in-out !important;
+}
+
+table tbody tr:hover,
+tbody tr:hover {
+    background-color: #f7f8f9 !important;
+}
+
+table tbody tr:last-child,
+tbody tr:last-child {
+    border-bottom: none !important;
+}
+
+table tbody td,
+table td,
+tbody tr td {
+    padding: 13px 16px !important;
+    border-top: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-bottom: 1px solid #f1f2f3 !important;
+    font-size: 13.5px !important;
+    font-weight: 400 !important;
+    line-height: 1.45 !important;
+    color: #202223 !important;
+    vertical-align: middle !important;
+    font-family: var(--p-font-family) !important;
+}
+
+/* Shopify Table Text Utilities */
+table td strong,
+table td b {
+    font-weight: 600 !important;
+    color: #202223 !important;
+}
+
+table td small,
+table td .subtext,
+table td .text-muted {
+    font-size: 12px !important;
+    color: #6d7175 !important;
+    display: block !important;
+    margin-top: 2px !important;
+}
+
+/* Right-aligned numeric columns */
+table th.text-right,
+table td.text-right,
+table th.numeric,
+table td.numeric {
+    text-align: right !important;
+    font-variant-numeric: tabular-nums !important;
+}
+
+/* Shopify Polaris Badges inside Tables */
+table .badge,
+table .status,
+table .status-badge,
+table .tag {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    padding: 3px 8px !important;
+    border-radius: 12px !important;
+    font-size: 11.5px !important;
+    font-weight: 500 !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+    text-transform: capitalize !important;
+}
+
+/* Success / Paid / In Stock Badge */
+table .badge-success,
+table .status-paid,
+table .status-completed,
+table .status-instock,
+table .badge-instock {
+    background-color: #e3f1df !important;
+    color: #108043 !important;
+    border: 1px solid transparent !important;
+}
+
+/* Warning / Pending / Low Stock Badge */
+table .badge-warning,
+table .status-pending,
+table .status-lowstock,
+table .badge-lowstock {
+    background-color: #fff5ea !important;
+    color: #b45309 !important;
+    border: 1px solid transparent !important;
+}
+
+/* Danger / Out of Stock / Cancelled Badge */
+table .badge-danger,
+table .status-cancelled,
+table .status-outstock,
+table .status-failed,
+table .badge-outstock {
+    background-color: #fde8e8 !important;
+    color: #7a0a14 !important;
+    border: 1px solid transparent !important;
+}
+
+/* Neutral / Default Badge */
+table .badge-secondary,
+table .badge-neutral,
+table .status-draft,
+table .badge-draft {
+    background-color: #e4e5e7 !important;
+    color: #4a4c4e !important;
+    border: 1px solid transparent !important;
+}
+
+/* Info / Blue Badge */
+table .badge-info,
+table .status-processing {
+    background-color: #e0f2fe !important;
+    color: #075985 !important;
+    border: 1px solid transparent !important;
+}
+
+/* The profile name and sign-out box stays on screen: it sticks to the bottom of the sidebar however
+   tall the menu is or short the window is, and the menu scrolls instead of pushing it out of view */
+.sidebar .user-profile,
+.sidebar > div:last-child {
+    position: sticky !important;
+    bottom: 0 !important;
+    margin-top: auto !important;
+    z-index: 3 !important;
+}
+.sidebar .nav-links { flex: 1 1 auto !important; min-height: 0 !important; overflow-y: auto !important; }
+@media (max-height: 720px) {
+    .sidebar .brand { padding: 10px 12px 8px !important; gap: 4px !important; }
+    .sidebar .brand img { max-height: 34px !important; width: auto !important; }
+    .sidebar .nav-item { padding-top: 6px !important; padding-bottom: 6px !important; }
+    .sidebar .user-profile, .sidebar > div:last-child { margin: 6px 8px 8px !important; padding: 6px 8px !important; }
+}

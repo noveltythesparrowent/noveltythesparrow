@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Novelty The Sparrow | Retail Dashboard</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="sidebar.css">
+    <script src="currency.js"></script>
+    <script src="telemetry-guard.js"></script>
+    <script src="instant-nav.js"></script>
+    <script src="auth-guard.js"></script>
+    <link rel="stylesheet" href="/dashboard.page.css">
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="brand.css">
+    <script src="skeleton.js"></script>
+    <link rel="stylesheet" href="/finish.css">
+</head>
+
+<body>
+    <button aria-label="Open menu" class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+    <div class="overlay" onclick="toggleSidebar()"></div>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="brand">
+            <img src="logo-mark.png" alt="Novelty The Sparrow">
+        </div>
+        <div class="nav-links">
+        </div>
+        <div class="user-profile">
+            <div class="user-profile-row">
+                <div class="user-avatar"><i class="fas fa-user"></i></div>
+                <div class="user-info">
+                    <div id="userName"></div>
+                    <div id="userRole"></div>
+                </div>
+            </div>
+            <button class="sidebar-logout-btn" onclick="logout()" title="Logout" aria-label="Logout"><i
+                    class="fas fa-sign-out-alt"></i></button>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <header>
+            <div class="header-title">
+                <h2>Store dashboard</h2>
+                <p>Live store performance, stock alerts, and cashier activity.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <a href="/sales-dashboard" class="btn-primary">Sales analytics</a>
+                <a href="/analytics" class="btn-primary"
+                    style="background:#fff;color:#14161b;border:1px solid #c9ccd4">Reports centre</a>
+            </div>
+        </header>
+
+        <!-- KPI Strip -->
+        <div class="stats-grid">
+            <div class="stat-card" onclick="window.location.href='sales-dashboard'">
+                <div class="stat-info">
+                    <p>Total revenue</p>
+                    <h3 id="totalSales">GH₵ 0.00</h3>
+                </div>
+                <div class="stat-icon icon-sales"><i class="fas fa-coins"></i></div>
+            </div>
+            <div class="stat-card" onclick="window.location.href='day-report'">
+                <div class="stat-info">
+                    <p>Completed sales</p>
+                    <h3 id="totalTxns">0</h3>
+                </div>
+                <div class="stat-icon icon-orders"><i class="fas fa-shopping-bag"></i></div>
+            </div>
+            <div class="stat-card" onclick="window.location.href='sales-dashboard'">
+                <div class="stat-info">
+                    <p>Average basket</p>
+                    <h3 id="avgBasket">GH₵ 0.00</h3>
+                </div>
+                <div class="stat-icon icon-sales"><i class="fas fa-receipt"></i></div>
+            </div>
+            <div class="stat-card" onclick="window.location.href='inventory?tab=stock&lowStock=true'">
+                <div class="stat-info">
+                    <p>Running low</p>
+                    <h3 id="lowStock">0</h3>
+                </div>
+                <div class="stat-icon icon-products"><i class="fas fa-exclamation-triangle"></i></div>
+            </div>
+            <div class="stat-card" onclick="window.location.href='inventory?tab=stock&outOfStock=true'">
+                <div class="stat-info">
+                    <p>Out of stock</p>
+                    <h3 id="outOfStock" style="color: #7a0a14;">0</h3>
+                </div>
+                <div class="stat-icon" style="background: rgba(198, 40, 40, 0.1); color: #7a0a14;">
+                    <i class="fas fa-ban"></i>
+                </div>
+            </div>
+            <div class="stat-card" onclick="window.location.href='pos-register'">
+                <div class="stat-info">
+                    <p>Active cashiers</p>
+                    <h3 id="activeCashiersCount">0</h3>
+                </div>
+                <div class="stat-icon icon-stores"><i class="fas fa-user-check"></i></div>
+            </div>
+        </div>
+
+        <!-- Recent Transactions -->
+        <div class="recent-section">
+            <div class="section-header">
+                <h3>Recent transactions</h3>
+                <a href="/analytics?r=transactions" class="btn-primary">View all</a>
+            </div>
+            <table class="recent-txn-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Location</th>
+                        <th>Customer</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th>Time</th>
+                    </tr>
+                </thead>
+                <tbody id="recentTxnBody">
+                    <tr>
+                        <td colspan="6" style="text-align: center; padding: 20px; color: #5f6470;">No recent
+                            transactions</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Cashier Performance -->
+        <div class="recent-section" style="margin-top: 30px;">
+            <div class="section-header">
+                <h3>Sales by Cashier</h3>
+            </div>
+            <table class="cashier-table">
+                <thead>
+                    <tr>
+                        <th>Cashier Name</th>
+                        <th>Transactions</th>
+                        <th>Total Sales</th>
+                    </tr>
+                </thead>
+                <tbody id="cashierStatsBody">
+                    <tr>
+                        <td colspan="3" style="text-align:center; color:#5f6470;">No data available</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <footer>
+        <span>&copy; 2026 Novelty The Sparrow</span>
+        <span>&bull;</span>
+        <a href="#">Support</a>
+    </footer>
+
+    <!-- Loading Indicator -->
+    <div id="loadingIndicator" style="display: none; text-align: center; padding: 20px;">
+        <div class="spinner"></div>
+        <p>Loading dashboard data...</p>
+    </div>
+
+    <!-- Error Message -->
+    <div id="errorMessage" class="message error" style="display: none; margin: 20px;"></div>
+
+    <!-- Low Stock Alert Modal -->
+    <div id="lowStockModal"
+        style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; align-items: center; justify-content: center;">
+        <div
+            style="background: white; padding: 30px; border-radius: 12px; width: 400px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.2); animation: popIn 0.3s ease;">
+            <div style="font-size: 48px; color: #8a5200; margin-bottom: 20px;"><i
+                    class="fas fa-exclamation-triangle"></i></div>
+            <h3 style="margin-bottom: 10px; color: #333; font-size: 20px;">Low Stock Alert</h3>
+            <p id="lowStockMsg" style="color: #666; margin-bottom: 25px; font-size: 14px;">Warning: There are <strong
+                    id="alertLowStockCount" style="color: #7a0a14;">0</strong> items running low on stock.</p>
+            <button onclick="closeLowStockAlert()"
+                style="background: var(--primary-color); color: white; border: none; padding: 12px 30px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 14px; transition: 0.2s;">Close
+                & Continue</button>
+        </div>
+    </div>
+
+    <script src="/dashboard.page.js"></script>
+
+    <!-- ================== GLOBAL UX FIXES ================== -->
+    <style>
+        #custom-toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 999999;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: none;
+        }
+
+        .custom-toast {
+            background: #202223;
+            color: white;
+            padding: 8px 25px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            font-family: 'Jakarta', sans-serif;
+            font-size: 14px;
+            opacity: 0;
+            transform: translateY(-20px);
+            transition: all 0.3s ease;
+            pointer-events: auto;
+            max-width: 350px;
+            word-wrap: break-word;
+        }
+
+        .custom-toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .custom-toast.error {
+            background: #b3261e;
+        }
+
+        .custom-toast.success {
+            background: #0d7441;
+        }
+    </style>
+    <script>
+        (function () {
+            // 1. Toast Notification Override
+            const container = document.createElement('div');
+            container.id = 'custom-toast-container';
+            document.body.appendChild(container);
+
+            window.alert = function (message) {
+                const toast = document.createElement('div');
+                toast.className = 'custom-toast';
+                if (typeof message === 'string') {
+                    const msg = message.toLowerCase();
+                    if (msg.includes('error') || msg.includes('fail')) toast.classList.add('error');
+                    else if (msg.includes('success') || msg.includes('saved')) toast.classList.add('success');
+                }
+                toast.textContent = message;
+                container.appendChild(toast);
+                toast.offsetHeight; // trigger reflow
+                toast.classList.add('show');
+                setTimeout(() => {
+                    toast.classList.remove('show');
+                    setTimeout(() => toast.remove(), 300);
+                }, 4000);
+            };
+
+            // 2. Mobile Table Auto-Labeler
+            function applyTableDataLabels() {
+                document.querySelectorAll('.card-table').forEach(table => {
+                    const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
+                    if (headers.length === 0) return;
+                    table.querySelectorAll('tbody tr').forEach(tr => {
+                        tr.querySelectorAll('td').forEach((td, index) => {
+                            if (headers[index] && !td.hasAttribute('data-label')) {
+                                td.setAttribute('data-label', headers[index]);
+                            }
+                        });
+                    });
+                });
+            }
+            /* Optimized: Global MutationObserver removed to prevent DOM thrashing */
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', applyTableDataLabels);
+            } else {
+                applyTableDataLabels();
+            }
+        })();
+    </script>
+    <!-- ====================================================== -->
+    <script src="shell.js"></script>
+</body>
+
+</html>

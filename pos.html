@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Novelty The Sparrow POS | Register</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="currency.js"></script>
+    <script src="telemetry-guard.js"></script>
+    <script src="instant-nav.js"></script>
+    <script src="offline-queue.js"></script>
+    <script src="auth-guard.js"></script>
+    <script>
+        (function() {
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('/sw.js').catch(function(err) {
+                    console.log('SW registration skipped:', err);
+                });
+            }
+        })();
+    </script>
+    <link rel="stylesheet" href="theme.css">
+    <link rel="stylesheet" href="pos.css">
+    <link rel="stylesheet" href="fonts.css">
+    <script src="skeleton.js"></script>
+</head>
+
+<body>
+
+    <div id="notification" class="notification"></div>
+
+    <!-- Camera Scanner Modal -->
+    <div id="scannerModal" class="scanner-modal">
+        <div class="scanner-content">
+            <div class="scanner-header">
+                <h3>Scan Barcode with Camera</h3>
+                <button aria-label="Close" onclick="closeCameraScanner()"
+                    style="background:none;border:none;color:white;cursor:pointer;font-size:20px;">✕</button>
+            </div>
+            <div class="scanner-body">
+                <div style="position: relative;">
+                    <div id="reader"></div>
+                    <div
+                        style="position:absolute; top:50%; left:10%; right:10%; height:2px; background:red; opacity:0.6; pointer-events:none; box-shadow: 0 0 4px red;">
+                    </div>
+                </div>
+                <div class="scanner-guide">
+                    <p>Align the red line across the entire barcode.</p>
+                    <p>Move camera closer or further to focus.</p>
+                </div>
+                <div style="margin-top:20px; display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+                    <input aria-label="Upload barcode image" type="file" id="barcodeFile" accept="image/*" style="display:none"
+                        onchange="handleFileUpload(this)">
+                    <button class="scanner-btn" onclick="document.getElementById('barcodeFile').click()">
+                        <i class="fas fa-upload"></i> Upload
+                    </button>
+                    <button class="scanner-btn" onclick="switchCamera()">
+                        <i class="fas fa-camera-rotate"></i> Switch Camera
+                    </button>
+                    <button type="button" class="scanner-btn" onclick="closeCameraScanner()"
+                        style="background:var(--secondary);color:white;">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Product Selection Modal -->
+    <div id="productSelectionModal" class="scanner-modal">
+        <div class="scanner-content" style="max-width: 500px;">
+            <div class="scanner-header">
+                <h3>Multiple Products Found</h3>
+                <button aria-label="Close" onclick="closeProductSelection()"
+                    style="background:none;border:none;color:white;cursor:pointer;font-size:20px;">✕</button>
+            </div>
+            <div class="scanner-body">
+                <div id="barcodeInfo" style="margin-bottom: 20px; text-align: center;">
+                    <p style="color: #666; font-size: 14px;">Barcode: <strong id="scannedBarcodeDisplay"></strong></p>
+                    <p style="color: var(--ink-3); font-size: 12px;">Please select the correct product:</p>
+                </div>
+                <div id="productOptions" class="product-options-list">
+                    <!-- Product options will be populated here -->
+                </div>
+                <div style="margin-top: 20px; text-align: center;">
+                    <button type="button" class="scanner-btn" onclick="closeProductSelection()"
+                        style="background:var(--secondary);color:white;">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Receipt Prompt Modal -->
+    <div id="receiptPromptModal" class="token-modal">
+        <div class="token-content" style="max-width: 400px;">
+            <div style="font-size: 48px; color: #27ae60; margin-bottom: 15px;"><i class="fas fa-check-circle"></i></div>
+            <h3 style="color:var(--primary); margin-bottom:10px;">Sale Successful!</h3>
+            <p style="color:#666; font-size:14px; margin-bottom:25px;">Would you like to print a receipt for this
+                transaction?</p>
+
+            <div style="display:flex; gap:10px;">
+                <button id="btnNoReceipt" class="btn btn-cancel" style="flex:1; font-size: 13px; padding: 12px;">No,
+                    Done</button>
+                <button id="btnPrintReceipt" class="btn btn-pay"
+                    style="flex:1; background:var(--primary); font-size: 13px; padding: 12px;">Yes, Print</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Credit Sale Modal -->
+    <div id="creditSaleModal" class="token-modal">
+        <div class="token-content" style="max-width: 450px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                <h3 style="color:var(--primary); margin:0;">Credit Sale</h3>
+                <button aria-label="Close" onclick="closeCreditSaleModal()"
+                    style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
+            </div>
+
+            <div class="credit-modal-body">
+                <input type="text" id="creditCustomerSearch" class="customer-search-box"
+                    placeholder="Search Client Name or Phone..." onkeyup="searchCreditCustomers()">
+                <div id="creditCustomerList" class="customer-list"></div>
+
+                <div id="selectedCustomerCard" class="selected-customer-card">
+                    <h4 id="ccName" style="margin:0 0 10px 0;">Customer Name</h4>
+                    <div class="customer-detail-row"><span>Phone:</span> <span id="ccPhone">-</span></div>
+                    <div class="customer-detail-row"><span>Credit Limit:</span> <span id="ccLimit"
+                            class="limit-badge">--</span></div>
+                    <div class="customer-detail-row"><span>Current Debt:</span> <span id="ccDebt"
+                            style="color:#7a0a14;">--</span></div>
+                    <div class="customer-detail-row"
+                        style="margin-top:5px; border-top:1px dashed #ccc; padding-top:5px;">
+                        <strong>Available Credit:</strong> <strong id="ccAvailable"
+                            style="color:#27ae60;">--</strong>
+                    </div>
+                </div>
+
+                <div class="credit-summary">
+                    <div style="font-size:12px; color:#666; margin-bottom:5px;">TOTAL TO PAY</div>
+                    <div class="credit-total" id="creditSaleTotal">--</div>
+                </div>
+
+                <button id="btnConfirmCredit" class="btn-credit-pay" onclick="processCreditSale()" disabled>Select
+                    Client to Proceed</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Manager Token Modal -->
+    <div id="managerTokenModal" class="token-modal">
+        <div class="token-content">
+            <div style="margin-bottom:20px;">
+                <i class="fas fa-user-shield" style="font-size:40px; color:var(--primary);"></i>
+            </div>
+            <h3 style="color:var(--primary); margin-bottom:10px;">Manager Authorization</h3>
+            <p style="color:#666; font-size:14px;">Enter 6-digit security token to access Credit Portal</p>
+
+            <input type="password" id="managerTokenInput" class="token-input" maxlength="6" placeholder="••••••"
+                autocomplete="off">
+            <div id="tokenError" style="color:#7a0a14; font-size:13px; margin-bottom:15px; display:none;">Invalid Token
+            </div>
+
+            <div style="display:flex; gap:10px;">
+                <button onclick="closeManagerTokenModal()" class="btn btn-cancel" style="flex:1;">Cancel</button>
+                <button onclick="verifyManagerToken()" class="btn btn-pay"
+                    style="flex:1; background:var(--primary);">Verify</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Parked Orders Modal -->
+    <div id="parkedModal" class="token-modal">
+        <div class="token-content" style="max-width: 500px; text-align:left; width: 95%;">
+            <div
+                style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; border-bottom: 1px solid #eee; padding-bottom: 10px;">
+                <h3 style="color:var(--primary); margin:0;"><i class="fas fa-clock"></i> Parked Orders</h3>
+                <button aria-label="Close" onclick="document.getElementById('parkedModal').classList.remove('active')"
+                    style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
+            </div>
+            <div id="parkedOrdersList" style="max-height:300px; overflow-y:auto;"></div>
+        </div>
+    </div>
+
+    <!-- Park Name Modal -->
+    <div id="parkNameModal" class="token-modal">
+        <div class="token-content" style="max-width: 400px;">
+            <h3 style="color:var(--primary); margin-bottom:10px;">Park Order</h3>
+            <p style="color:#666; font-size:14px; margin-bottom:20px;">Enter reference name (e.g. Customer Name):</p>
+
+            <input type="text" id="parkRefInput" class="token-input"
+                style="text-align:left; letter-spacing:normal; font-size:16px; "
+                placeholder="Customer Name" autocomplete="off">
+
+            <div style="display:flex; gap:10px; margin-top:20px;">
+                <button onclick="document.getElementById('parkNameModal').classList.remove('active')"
+                    class="btn btn-cancel" style="flex:1;">Cancel</button>
+                <button onclick="confirmParkOrder()" class="btn btn-pay"
+                    style="flex:1; background:var(--primary);">Park</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Receipt Search Modal -->
+    <div id="receiptSearchModal" class="token-modal">
+        <div class="token-content" style="max-width: 500px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                <h3 style="color:var(--primary); margin:0;"><i class="fas fa-receipt"></i> Search Receipt</h3>
+                <button aria-label="Close" onclick="closeReceiptSearch()"
+                    style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
+            </div>
+
+            <div style="margin-bottom:20px;">
+                <label style="display:block; margin-bottom:8px; color: #666; font-size: 14px;">Enter Receipt
+                    Number:</label>
+                <input type="text" id="receiptNumberInput" class="token-input"
+                    style="text-align:left; letter-spacing:normal; font-size:16px; "
+                    placeholder="e.g., RCP1234567890 or 1234567890" autocomplete="off">
+                <p style="color: var(--ink-3); font-size: 12px; margin-top: 5px;">You can enter the full receipt number with or
+                    without 'RCP' prefix</p>
+            </div>
+
+            <div style="display:flex; gap:10px;">
+                <button onclick="closeReceiptSearch()" class="btn btn-cancel" style="flex:1;">Cancel</button>
+                <button onclick="searchReceipt()" class="btn btn-pay"
+                    style="flex:1; background:var(--primary);">Search</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= HEADER ================= -->
+    <header>
+        <div class="brand"><img src="logo-mark.png" alt="Novelty">
+        </div>
+
+        <div class="user-menu">
+            <div id="connectionStatusBadge"><span id="statusDot"></span><span id="statusText">Online</span></div>
+            <span id="dateTime"></span>
+
+            <div class="notif-wrapper" id="notifWrapper" onclick="toggleNotifMenu(event)">
+                <button type="button" class="icon-btn" aria-label="Notifications"><i class="fas fa-bell notif-icon"></i></button>
+                <span class="notif-badge badge" id="notifCount" style="display:none;">0</span>
+
+                <div class="notif-dropdown" id="notifDropdown">
+                    <div class="header">
+                        <strong style="color:var(--primary); font-size:14px;">Notifications</strong>
+                        <button onclick="clearNotifications(event)"
+                            style="background:none; border:none; color:var(--secondary); font-size:11px; cursor:pointer; font-weight:600;">Clear
+                            All</button>
+                    </div>
+                    <div class="notif-list" id="notifList">
+                        <div class="notif-empty">No new alerts</div>
+                    </div>
+                </div>
+            </div>
+
+            <button type="button" class="user-pill" onclick="toggleUserMenu()" aria-haspopup="true">
+                <div class="user-avatar"><i class="fas fa-user"></i></div>
+                <span id="userName">Cashier</span>
+                <i class="fas fa-chevron-down" style="font-size:12px;"></i>
+            </button>
+
+            <div class="user-dropdown" id="userDropdown">
+                <div class="header">
+                    <strong>Cashier</strong>
+                    <span>Cashier</span>
+                </div>
+                <a href="profile"><i class="fas fa-user-cog"></i> Profile</a>
+                <a href="transactions"><i class="fas fa-history"></i> Sales History</a>
+                <a href="#" onclick="openCustomerDisplay(); return false"><i class="fas fa-desktop"></i> Customer
+                    Display</a>
+                <a href="close-shift"><i class="fas fa-door-closed"></i> Close Shift</a>
+                <a href="#" onclick="logout(); return false"><i class="fas fa-sign-out-alt"></i> Logout</a>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+
+        <!-- MAIN POS INTERFACE -->
+        <div class="pos-layout">
+            <main class="catalog-col">
+                <div class="search-bar">
+                    <div class="search-field">
+                        <i class="fas fa-barcode" aria-hidden="true"></i>
+                        <input id="barcodeInput" aria-label="Scan barcode, product name or receipt number" placeholder="Scan or search a product, or enter a receipt" autofocus autocomplete="off">
+                        <div id="searchSuggestions" class="suggestions-dropdown"></div>
+                    </div>
+                    <button class="tool-btn" onclick="manualScan()" title="Search" aria-label="Search"><i class="fas fa-search"></i></button>
+                    <button class="tool-btn" onclick="openCameraScanner()" title="Scan with Camera" aria-label="Scan with camera"><i class="fas fa-camera"></i></button>
+                    <button class="tool-btn" id="refreshProducts" title="Refresh Products" aria-label="Refresh products"><i class="fas fa-sync-alt"></i></button>
+                </div>
+                <div id="scanResult"></div>
+                <div id="scannerStatus" class="scanner-status"></div>
+            </main>
+
+            <section class="cart-section" aria-label="Current sale">
+                <div class="cart-main">
+                    <div class="cart-header">
+                        <span>Current Sale</span>
+                        <div class="cart-tools">
+                            <span id="cartCount">0 items</span>
+                            <button class="icon-btn" onclick="openParkedModal()" title="View Parked Orders" aria-label="Parked orders">
+                                <i class="fas fa-clock"></i><span id="parkedCount" class="badge" style="display:none;">0</span>
+                            </button>
+                            <button class="icon-btn" onclick="clearCart()" title="Clear Cart" aria-label="Clear cart"><i class="fas fa-trash-alt"></i></button>
+                        </div>
+                    </div>
+                    <div class="cart-items" id="cartItems"></div>
+                </div>
+
+                <div class="cart-summary">
+                    <div class="promo-row">
+                        <input id="promoCode" class="ui-input" placeholder="Promo code" aria-label="Promo code">
+                        <button class="ui-btn" onclick="applyPromo()">Apply</button>
+                    </div>
+                    <button type="button" class="ui-btn" id="customerBtn" onclick="openCustomer()" style="width:100%;margin-bottom:8px"><i class="fas fa-user-plus"></i> <span>Add customer</span></button>
+                    <div class="summary-row"><span>Subtotal</span><span id="subTotal">--</span></div>
+                    <div class="summary-row" id="discountRow" style="display:none;">
+                        <span>Discount</span><span id="discountAmt">---</span></div>
+                    <div id="taxRows"></div>
+                    <div class="summary-row total" aria-live="polite"><span>Total</span><span id="grandTotal">--</span></div>
+
+                    <div class="actions">
+                        <button class="btn btn-cash" onclick="processQuickPayment('cash')">Cash <kbd>F1</kbd></button>
+                        <button class="btn btn-momo" onclick="processQuickPayment('momo')">MoMo <kbd>F2</kbd></button>
+                        <button class="btn btn-card" onclick="processQuickPayment('card')">Card <kbd>F3</kbd></button>
+                        <button class="btn btn-credit" onclick="processQuickPayment('credit')">Credit <kbd>F4</kbd></button>
+                        <button class="btn btn-park btn-quiet" onclick="parkOrder()">Park sale <kbd>F5</kbd></button>
+                        <button class="btn btn-quiet" onclick="openSplit()">Split payment <kbd>F6</kbd></button>
+                        <button id="returnBtn" class="btn" style="display:none;" onclick="processReturn()">Confirm Refund</button>
+                        <button class="btn btn-quiet btn-return" onclick="openReceiptSearch()">Return items <kbd>F7</kbd></button>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+    </div>
+
+    <!-- Customer on this sale -->
+    <div id="customerModal" class="token-modal" role="dialog" aria-modal="true" aria-labelledby="custTitle">
+        <form class="token-content" onsubmit="event.preventDefault(); if (document.getElementById('custNew').open) saveCustomer();">
+            <div class="cust-head">
+                <h3 id="custTitle">Customer</h3>
+                <button type="button" class="cust-close" aria-label="Close" onclick="closeModal('customerModal')">&times;</button>
+            </div>
+            <input id="custSearch" class="cust-input" placeholder="Find by name or phone" aria-label="Find a customer" autocomplete="off" oninput="findCustomer()">
+            <div id="custMatches" aria-live="polite"></div>
+            <details id="custNew">
+                <summary>+ New customer</summary>
+                <input id="custName" class="cust-input" placeholder="Name" aria-label="New customer name" autocomplete="off">
+                <input id="custPhone" class="cust-input" type="tel" placeholder="Phone number" aria-label="New customer phone" autocomplete="off">
+                <button type="submit" class="ui-btn ok">Save customer</button>
+            </details>
+            <button type="button" class="cust-none" onclick="setCustomer(null); closeModal('customerModal')">Continue without a customer</button>
+        </form>
+    </div>
+
+    <!-- Pay with more than one method -->
+    <div id="splitModal" class="token-modal" role="dialog" aria-modal="true" aria-labelledby="splitTitle">
+        <form class="token-content" onsubmit="event.preventDefault(); confirmSplit();">
+            <h3 id="splitTitle">Split payment</h3>
+            <div class="pay-amount" id="splitAmount"></div>
+            <label style="display:block;margin:0 0 4px;font-weight:700;font-size:13px;text-align:left" for="splitCash">Cash</label><input id="splitCash" class="token-input split-part" data-method="cash" type="number" step="0.01" min="0" inputmode="decimal">
+            <label style="display:block;margin:0 0 4px;font-weight:700;font-size:13px;text-align:left" for="splitMomo">Mobile Money</label><input id="splitMomo" class="token-input split-part" data-method="momo" type="number" step="0.01" min="0" inputmode="decimal">
+            <label style="display:block;margin:0 0 4px;font-weight:700;font-size:13px;text-align:left" for="splitCard">Card</label><input id="splitCard" class="token-input split-part" data-method="card" type="number" step="0.01" min="0" inputmode="decimal">
+            <div class="change" aria-live="polite" style="display:flex"><span id="splitLeftLabel">Left to pay</span><strong id="splitLeft"></strong></div>
+            <p style="margin-bottom:16px;color:var(--ink-3)">Confirm MoMo and card money has arrived before completing.</p>
+            <div class="pay-buttons">
+                <button type="button" class="ui-btn" onclick="closeModal('splitModal')">Cancel</button>
+                <button type="submit" class="ui-btn ok" id="splitConfirm" disabled>Complete sale</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Take payment -->
+    <div id="paymentModal" class="token-modal" role="dialog" aria-modal="true" aria-labelledby="payTitle">
+        <form class="token-content" onsubmit="event.preventDefault(); confirmPayment();">
+            <h3 id="payTitle">Cash payment</h3>
+            <div class="pay-amount" id="payAmount"></div>
+            <div id="cashFields">
+                <div class="quick" id="quickCash"></div>
+                <input id="tender" class="token-input" type="number" step="0.01" min="0" inputmode="decimal" aria-label="Cash received" placeholder="Cash received" oninput="updateChange()">
+                <div class="change" id="changeRow" aria-live="polite"><span>Change</span><strong id="changeDue"></strong></div>
+            </div>
+            <p id="payHint" style="margin-bottom:16px;color:var(--ink-3);"></p>
+            <div class="pay-buttons">
+                <button type="button" class="ui-btn" onclick="closePayment()">Cancel</button>
+                <button type="submit" class="ui-btn ok" id="payConfirm">Complete sale</button>
+            </div>
+        </form>
+    </div>
+
+
+    <!-- Include barcode scanning library -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" crossorigin="anonymous"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.5/JsBarcode.all.min.js"
+        crossorigin="anonymous"></script>
+    <script src="/pos.page.js"></script>
+
+    <script src="/pos-2.page.js"></script>
+
+
+<!-- ================== GLOBAL UX FIXES ================== -->
+<style>
+#custom-toast-container { position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.custom-toast { background: #7a0a14; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: var(--font); font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
+.custom-toast.show { opacity: 1; transform: translateY(0); }
+.custom-toast.error { background: #e74c3c; }
+.custom-toast.success { background: #27ae60; }
+</style>
+<script>
+(function() {
+    // 1. Toast Notification Override
+    const container = document.createElement('div');
+    container.id = 'custom-toast-container';
+    document.body.appendChild(container);
+
+    window.alert = function(message) {
+        const toast = document.createElement('div');
+        toast.className = 'custom-toast';
+        if (typeof message === 'string') {
+            const msg = message.toLowerCase();
+            if (msg.includes('error') || msg.includes('fail')) toast.classList.add('error');
+            else if (msg.includes('success') || msg.includes('saved')) toast.classList.add('success');
+        }
+        toast.textContent = message;
+        container.appendChild(toast);
+        toast.offsetHeight; // trigger reflow
+        toast.classList.add('show');
+        setTimeout(() => {
+            toast.classList.remove('show');
+            setTimeout(() => toast.remove(), 300);
+        }, 4000);
+    };
+
+    // 2. Mobile Table Auto-Labeler
+    function applyTableDataLabels() {
+        document.querySelectorAll('.card-table').forEach(table => {
+            const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
+            if (headers.length === 0) return;
+            table.querySelectorAll('tbody tr').forEach(tr => {
+                tr.querySelectorAll('td').forEach((td, index) => {
+                    if (headers[index] && !td.hasAttribute('data-label')) {
+                        td.setAttribute('data-label', headers[index]);
+                    }
+                });
+            });
+        });
+    }
+    /* Optimized: Global MutationObserver removed to prevent DOM thrashing */
+    
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', applyTableDataLabels);
+    } else {
+        applyTableDataLabels();
+    }
+})();
+</script>
+<!-- ====================================================== -->
+</body>
+
+</html>

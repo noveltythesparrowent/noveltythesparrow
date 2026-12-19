@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Novelty The Sparrow | End of day</title>
+    <script src="auth-guard.js"></script>
+    <script src="currency.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="sidebar.css">
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="brand.css">
+    <link rel="stylesheet" href="suite.css">
+    <script src="skeleton.js"></script>
+    <link rel="stylesheet" href="/finish.css">
+</head>
+<body>
+    <main class="sv">
+        <div class="sv-head">
+            <div><h1>End of day</h1><p class="sv-sub" id="period"></p></div>
+            <div class="sv-tools">
+                <div><label for="branch">Branch</label><select id="branch"><option value="">All branches</option></select></div>
+                <div><label for="from">From</label><input id="from" type="date"></div>
+                <div><label for="to">To</label><input id="to" type="date"></div>
+                <button type="button" class="btn main" id="go">Show</button>
+                <button type="button" class="btn" onclick="window.print()">Print</button>
+            </div>
+        </div>
+        <div id="kpis">Loading…</div>
+        <div class="grid2">
+            <div class="card"><h2>How customers paid</h2><div id="methods">Loading…</div></div>
+            <div class="card"><h2>Sales through the day</h2><div id="hours">Loading…</div></div>
+        </div>
+        <div class="card"><h2>Cash in the drawer</h2><div id="shifts">Loading…</div></div>
+        <div class="card"><h2>By cashier</h2><div id="cashiers">Loading…</div></div>
+        <div class="grid2">
+            <div class="card"><h2>Best sellers</h2><div id="items">Loading…</div></div>
+            <div class="card"><h2>Returns</h2><div id="returns">Loading…</div></div>
+        </div>
+        <div class="grid2">
+            <div class="card"><h2>Company invoices</h2><div id="company">Loading…</div></div>
+            <div class="card"><h2>Warehouse movements</h2><div id="stock">Loading…</div></div>
+        </div>
+        <div class="card"><h2>Running low in the shop</h2><div id="low">Loading…</div></div>
+    </main>
+    <script src="ui.js"></script>
+    <script src="shell.js"></script>
+    <script>
+        frame();
+        const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        $('from').value = $('to').value = today;
+        const c = (key, label, type, filter) => ({ key, label, type, filter });
+        const table = (id, columns, rows, empty) => dataTable($(id), columns, rows, { name: `${id}-${$('from').value}`, empty });
+
+        async function load() {
+            try {
+                const branchParam = $('branch').value ? `&branch=${encodeURIComponent($('branch').value)}` : '';
+                const d = await api(`/api/insights/day?from=${$('from').value}&to=${$('to').value}${branchParam}`);
+                const t = d.totals;
+                const when = d.from === d.to ? day(d.from).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : `${show(d.from, 'date')} to ${show(d.to, 'date')}`;
+                $('period').textContent = `${when} · ${d.branch || 'All branches'}`;
+                const short = d.shifts.reduce((s, x) => s + (x.difference || 0), 0);
+                $('kpis').innerHTML = kpiCards([
+                    { label: 'Net sales', value: t.net, type: 'money' }, { label: 'Gross profit', value: t.profit, type: 'money' },
+                    { label: 'Sales made', value: t.count, type: 'number' }, { label: 'Average sale', value: t.count ? t.net / t.count : 0, type: 'money' },
+                    { label: 'Returns', value: t.returned, type: 'money' }, { label: 'Discounts', value: t.discounts, type: 'money' },
+                    { label: 'Cash over or short', value: short, type: 'money' }]);
+                $('methods').innerHTML = bars(d.methods, 'method', 'amount');
+                $('hours').innerHTML = bars(d.hours.map(h => ({ ...h, hour: String(h.hour).padStart(2, '0') + ':00' })), 'hour', 'amount', 'money', true);
+                table('shifts', [c('name', 'Cashier', 'text', true), c('start_time', 'Opened', 'datetime'), c('end_time', 'Closed', 'datetime'), c('start_cash', 'Float', 'money'), c('cash_sales', 'Cash sales', 'money'), c('expected', 'Expected', 'money'), c('end_cash', 'Counted', 'money'), c('difference', 'Difference', 'money')], d.shifts, 'No shifts in this period.');
+                table('cashiers', [c('name', 'Cashier'), c('count', 'Sales', 'number'), c('returns', 'Returns', 'number'), c('cash', 'Cash', 'money'), c('momo', 'MoMo', 'money'), c('card', 'Card', 'money'), c('credit', 'Credit', 'money'), c('net', 'Net', 'money')], d.cashiers, 'No sales in this period.');
+                table('items', [c('name', 'Item'), c('qty', 'Units', 'number'), c('amount', 'Sales', 'money')], d.items, 'Nothing sold.');
+                table('returns', [c('receipt_number', 'Receipt'), c('name', 'Cashier'), c('created_at', 'When', 'datetime'), c('amount', 'Refunded', 'money')], d.returns, 'No returns.');
+                table('company', [c('name', 'Company'), c('count', 'Invoices', 'number'), c('total', 'Total', 'money'), c('owed', 'Unpaid', 'money')], d.company, 'No company invoices.');
+                table('stock', [c('action', 'Movement'), c('count', 'Times', 'number'), c('units', 'Units', 'number')], d.stock, 'No warehouse movements.');
+                table('low', [c('name', 'Item'), c('shop', 'Shop', 'number'), c('warehouse', 'Warehouse', 'number'), c('reorder_level', 'Reorder at', 'number')], d.low, 'Nothing is running low.');
+            } catch (err) { say(err.message, true); }
+        }
+
+        $('go').addEventListener('click', load);
+        $('branch').addEventListener('change', load);
+
+        const wantedBranch = new URLSearchParams(location.search).get('branch');
+        if (!wantedBranch) load();
+
+        api('/api/branches').catch(() => []).then(branches => {
+            if (Array.isArray(branches) && branches.length) {
+                $('branch').insertAdjacentHTML('beforeend', branches.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join(''));
+                if (wantedBranch) {
+                    $('branch').value = wantedBranch;
+                    load();
+                }
+            } else if (wantedBranch) {
+                load();
+            }
+        });
+    </script>
+</body>
+</html>

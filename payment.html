@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="auth-guard.js"></script>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Novelty The Sparrow | Payment</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #7a0a14;
+            --secondary-color: #5e0003;
+            --gray-light: #f6f6f7;
+            --success-color: #0d7441;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Jakarta', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+        body { background: var(--gray-light); min-height: 100vh; display: flex; flex-direction: column; }
+
+        /* Header */
+        header {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            padding: 0 25px;
+            height: 70px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            color: white;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+        .brand { font-size: 24px; font-weight: 700; letter-spacing: 1px; font-family: 'Jakarta', sans-serif; display: flex; align-items: center; gap: 10px; }
+        .back-btn { color: white; text-decoration: none; display: flex; align-items: center; gap: 8px; font-size: 14px; opacity: 0.9; }
+        .back-btn:hover { opacity: 1; }
+
+        /* Main Layout */
+        .container {
+            max-width: 800px;
+            margin: 40px auto;
+            width: 90%;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+
+        .card { background: white; border-radius: 12px; padding: 30px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+
+        /* Left: Summary */
+        .total-display { text-align: center; margin-bottom: 30px; padding-bottom: 20px; border-bottom: 1px solid #eee; }
+        .total-label { font-size: 14px; color: #666; text-transform: uppercase; letter-spacing: 1px; }
+        .total-amount { font-size: 48px; font-weight: 700; color: var(--primary-color); margin-top: 5px; }
+        
+        .summary-row { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 15px; color: #555; }
+        .summary-row.highlight { font-weight: 600; color: #333; border-top: 1px dashed #ddd; padding-top: 12px; margin-top: 12px; }
+
+        /* Right: Payment Methods */
+        .methods-grid { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px; margin-bottom: 25px; }
+        .method-btn {
+            padding: 15px; border: 2px solid #eee; border-radius: 10px; cursor: pointer; text-align: center; transition: 0.2s;
+        }
+        .method-btn:hover { border-color: #ccc; }
+        .method-btn.active { border-color: var(--primary-color); background: #f0f7ff; color: var(--primary-color); }
+        .method-icon { font-size: 24px; margin-bottom: 5px; display: block; }
+        .method-name { font-size: 12px; font-weight: 600; }
+
+        /* Input Sections */
+        .payment-input-group { display: none; animation: fadeIn 0.3s; }
+        .payment-input-group.active { display: block; }
+        
+        .input-label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 8px; color: #555; }
+        .input-field {
+            width: 100%; padding: 15px; font-size: 18px; border: 1px solid #ddd; border-radius: 8px; outline: none; transition: 0.3s;
+        }
+        .input-field:focus { border-color: var(--primary-color); }
+
+        .change-display {
+            margin-top: 20px; background: #e8f5e9; padding: 15px; border-radius: 8px; text-align: center; color: var(--success-color);
+        }
+        .change-label { font-size: 12px; font-weight: 600; text-transform: uppercase; }
+        .change-amount { font-size: 24px; font-weight: 700; }
+
+        .provider-select {
+            width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #ddd; margin-bottom: 15px; outline: none;
+        }
+
+        .btn-confirm {
+            width: 100%; padding: 16px; background: var(--success-color); color: white; border: none; border-radius: 8px;
+            font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 30px; transition: 0.2s;
+        }
+        .btn-confirm:hover { opacity: 0.9; }
+        .btn-confirm:disabled { background: #ccc; cursor: not-allowed; }
+
+        /* Footer */
+        footer {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            padding: 8px 25px;
+            display: flex;
+            justify-content: center;
+            font-size: 12px;
+            color: white;
+            margin-top: auto;
+        }
+
+        /* Success Modal */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            display: none; justify-content: center; align-items: center;
+            z-index: 3000; backdrop-filter: blur(4px);
+        }
+        .modal-box {
+            background: white; padding: 40px; border-radius: 16px;
+            text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+            animation: popIn 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+            max-width: 90%; width: 350px;
+        }
+        .modal-icon { font-size: 64px; color: var(--success-color); margin-bottom: 20px; }
+        .modal-title { font-size: 20px; font-weight: 700; color: #333; margin-bottom: 10px; }
+        .modal-text { color: #666; font-size: 14px; }
+        
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(0.8); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* MANAGER TOKEN MODAL */
+        .token-modal {
+            display:none;
+            position:fixed;
+            top:0;left:0;
+            width:100%;height:100%;
+            background:rgba(0,0,0,0.6);
+            z-index:10002;
+            align-items:center;
+            justify-content:center;
+            backdrop-filter: blur(2px);
+        }
+        .token-modal.active {
+            display:flex;
+        }
+        .token-content {
+            background:white;
+            border-radius:12px;
+            width:90%;
+            max-width:350px;
+            padding:30px;
+            text-align:center;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+            animation: popIn 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .token-input {
+            width: 100%;
+            padding: 15px;
+            font-size: 24px;
+            letter-spacing: 8px;
+            text-align: center;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            margin: 20px 0;
+            outline: none;
+            transition: 0.3s;
+            font-family: monospace;
+        }
+        .token-input:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 4px rgba(26, 42, 108, 0.1);
+        }
+
+        /* Credit Customer Search Styles */
+        .customer-search-box {
+            width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px;
+            font-size: 16px; margin-bottom: 10px; outline: none;
+        }
+        .customer-list {
+            max-height: 150px; overflow-y: auto; border: 1px solid #eee; border-radius: 8px; margin-bottom: 15px;
+            display: none; background: white;
+        }
+        .customer-item {
+            padding: 10px; border-bottom: 1px solid #eee; cursor: pointer; display: flex; justify-content: space-between;
+        }
+        .customer-item:hover { background: #f9f9f9; }
+        .selected-customer-card {
+            background: #f0f7ff; border: 1px solid #cce5ff; padding: 15px; border-radius: 8px; margin-bottom: 15px; display: none; text-align: left;
+        }
+        .customer-detail-row { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 14px; }
+    </style>
+    <script src="currency.js"></script>
+    <script src="telemetry-guard.js"></script>
+    <script src="instant-nav.js"></script>
+    <link rel="stylesheet" href="sidebar.css">
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="brand.css">
+    <script src="skeleton.js"></script>
+</head>
+<body class="pg-pay">
+
+    <header>
+        <div class="brand"><img alt="Novelty" src="logo-mark.png" style="width: 100%; max-width: 180px; height: auto; object-fit: contain;"></div>
+        <a href="pos" class="back-btn"><i class="fas fa-arrow-left"></i> Back to Register</a>
+    </header>
+
+    <div class="container">
+        <!-- Left: Order Summary -->
+        <div class="card">
+            <div class="total-display">
+                <div class="total-label">Total Amount Due</div>
+                <div class="total-amount" id="displayTotal">--</div>
+            </div>
+            <div class="summary-row">
+                <span>Subtotal</span>
+                <span id="displaySubtotal">--</span>
+            </div>
+            <div class="summary-row">
+                <span>Discount</span>
+                <span id="displayDiscount" style="color: var(--success-color);">--</span>
+            </div>
+            <div id="taxContainer"></div>
+            <div class="summary-row highlight">
+                <span>Grand Total</span>
+                <span id="displayGrandTotal">--</span>
+            </div>
+        </div>
+
+        <!-- Right: Payment Input -->
+        <div class="card">
+            <div class="methods-grid">
+                <div class="method-btn active" onclick="selectMethod('cash')">
+                    <i class="fas fa-money-bill-wave method-icon"></i>
+                    <span class="method-name">Cash</span>
+                </div>
+                <div class="method-btn" onclick="selectMethod('momo')">
+                    <i class="fas fa-mobile-alt method-icon"></i>
+                    <span class="method-name">Mobile Money</span>
+                </div>
+                <div class="method-btn" onclick="selectMethod('card')">
+                    <i class="fas fa-credit-card method-icon"></i>
+                    <span class="method-name">Card</span>
+                </div>
+                <div class="method-btn" onclick="selectMethod('credit')">
+                    <i class="fas fa-address-book method-icon"></i>
+                    <span class="method-name">Store Credit</span>
+                </div>
+            </div>
+
+            <!-- CASH SECTION -->
+            <div id="cash-section" class="payment-input-group active">
+                <label class="input-label">Amount Received</label>
+                <input type="number" id="amountTendered" class="input-field" placeholder="0.00" oninput="calculateChange()">
+                
+                <div class="change-display">
+                    <div class="change-label">Change Due</div>
+                    <div class="change-amount" id="changeAmount">--</div>
+                </div>
+            </div>
+
+            <!-- MOMO SECTION -->
+            <div id="momo-section" class="payment-input-group">
+                <p style="margin:0 0 14px;color:#4a4f5c">Check the money has arrived on the shop's phone before confirming.</p>
+                <label class="input-label" for="momoRef">Transaction ID (optional)</label>
+                <input type="text" id="momoRef" class="input-field" placeholder="From the MoMo message">
+            </div>
+
+            <!-- CARD SECTION -->
+            <div id="card-section" class="payment-input-group">
+                <div style="text-align: center; padding: 20px; color: #666;">
+                    <i class="fas fa-credit-card" style="font-size: 40px; margin-bottom: 10px;"></i>
+                    <p>Process payment on POS terminal.</p>
+                </div>
+                <label class="input-label">Transaction Reference (from Receipt)</label>
+                <input type="text" id="cardRef" class="input-field" placeholder="Enter Ref / Auth Code" oninput="validatePayment()">
+            </div>
+
+            <!-- CREDIT SECTION -->
+            <div id="credit-section" class="payment-input-group">
+                <div style="text-align: center; margin-bottom: 15px;">
+                    <i class="fas fa-address-book" style="font-size: 30px; color: var(--primary-color);"></i>
+                    <p style="font-size:13px; color:#666;">Search and select a credit customer</p>
+                </div>
+
+                <input type="text" id="creditSearchInput" class="customer-search-box" placeholder="Search Name or Phone..." onkeyup="searchCreditCustomers()" autocomplete="off">
+                <div id="creditSearchResults" class="customer-list"></div>
+
+                <div id="creditCustomerDetails" class="selected-customer-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <h4 id="ccName" style="margin:0; color:var(--primary-color);">Customer Name</h4>
+                        <button onclick="clearCreditCustomer()" style="background:none; border:none; color:#7a0a14; cursor:pointer; font-size:12px;">Change</button>
+                    </div>
+                    <div class="customer-detail-row"><span>Phone:</span> <span id="ccPhone">-</span></div>
+                    <div class="customer-detail-row"><span>Credit Limit:</span> <span id="ccLimit">--</span></div>
+                    <div class="customer-detail-row"><span>Current Debt:</span> <span id="ccDebt" style="color:#7a0a14;">--</span></div>
+                    <div class="customer-detail-row" style="border-top:1px dashed #ccc; padding-top:5px; margin-top:5px;">
+                        <strong>Available:</strong> <strong id="ccAvailable" style="color:#0d7441;">--</strong>
+                    </div>
+                </div>
+
+                <div id="creditOverrideUI" style="display:none; text-align: center; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #ddd;">
+                    <p style="color: #7a0a14; font-size: 13px; margin-bottom: 10px;">Credit limit exceeded.</p>
+                    <button type="button" onclick="requestOverride()" style="background: #9a5b00; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: 600;">
+                        <i class="fas fa-user-shield"></i> Request Manager Override
+                    </button>
+                </div>
+            </div>
+
+            <button id="confirmBtn" class="btn-confirm" onclick="processPayment()" disabled>Confirm Payment</button>
+        </div>
+    </div>
+
+    <!-- Manager Token Modal -->
+    <div id="managerTokenModal" class="token-modal">
+        <div class="token-content">
+            <div style="margin-bottom:20px;">
+                <i class="fas fa-user-shield" style="font-size:40px; color:var(--primary-color);"></i>
+            </div>
+            <h3 style="color:var(--primary-color); margin-bottom:10px;">Manager Authorization</h3>
+            <p style="color:#666; font-size:14px;">Enter authorization code to access Store Credit</p>
+            
+            <input type="password" id="managerTokenInput" class="token-input" maxlength="6" placeholder="••••••" autocomplete="off">
+            <div id="tokenError" style="color:#7a0a14; font-size:13px; margin-bottom:15px; display:none;">Invalid Token</div>
+            
+            <div style="display:flex; gap:10px;">
+                <button onclick="closeManagerTokenModal()" class="btn-confirm" style="background:#eee; color:#333; margin-top:0;">Cancel</button>
+                <button onclick="verifyManagerToken()" class="btn-confirm" style="margin-top:0;">Verify</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Success Modal -->
+    <div id="successModal" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-icon"><i class="fas fa-check-circle"></i></div>
+            <div class="modal-title" id="modalMessage">Payment Successful!</div>
+            <div class="modal-text">Printing Receipt...</div>
+        </div>
+    </div>
+
+    <footer>
+        <div>&copy; 2026 Novelty The Sparrow. All rights reserved.</div>
+    </footer>
+
+    <script>
+        let totalDue = 0;
+        let transactionId = null;
+        let currentCustomer = null;
+        let overrideApproved = false;
+        let isCreditAuthorized = false;
+        let overrideCode = null;
+        let allCreditCustomers = [];
+
+        // 1. Load Sale Data from DB
+        const urlParams = new URLSearchParams(window.location.search);
+        transactionId = urlParams.get('id');
+
+        if (transactionId) {
+            localStorage.setItem('currentPaymentId', transactionId);
+            const cleanPath = window.location.pathname.replace(/\.html$/, '');
+            window.history.replaceState({}, document.title, cleanPath);
+        } else {
+            transactionId = localStorage.getItem('currentPaymentId');
+        }
+
+        if (!transactionId) {
+            alert("No transaction ID found.");
+            window.location.href = 'pos';
+        } else {
+            const token = localStorage.getItem('authToken');
+            fetch(`/transactions/${transactionId}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            })
+                .then(async res => {
+                    if (!res.ok) {
+                        throw new Error(`Server error: ${res.status} ${res.statusText}`);
+                    }
+                    return res.json();
+                })
+                .then(data => {
+                    totalDue = parseFloat(data.total_amount);
+                    
+                    document.getElementById('displayTotal').textContent = formatCurrency(totalDue);
+                    document.getElementById('displayGrandTotal').textContent = formatCurrency(totalDue);
+                    document.getElementById('displaySubtotal').textContent = formatCurrency(data.subtotal);
+                    
+                    // Render Tax Breakdown
+                    const taxContainer = document.getElementById('taxContainer');
+                    if (data.taxBreakdown && data.taxBreakdown.length > 0) {
+                        taxContainer.innerHTML = data.taxBreakdown.map(t => `
+                            <div class="summary-row">
+                                <span>${t.name} (${t.rate}%)</span>
+                                <span>${formatCurrency(t.amount)}</span>
+                            </div>
+                        `).join('');
+                    } else if (parseFloat(data.tax) > 0) {
+                        taxContainer.innerHTML = `<div class="summary-row"><span>VAT</span><span>${formatCurrency(data.tax)}</span></div>`;
+                    } else {
+                        taxContainer.innerHTML = '';
+                    }
+                    
+                    document.getElementById('displayDiscount').textContent = '-' + `${formatCurrency(data.discount || 0)}`;
+                    
+                    // Load customer info if attached
+                    if (data.customer_id) {
+                        loadCustomer(data.customer_id);
+                    } else {
+                        // If no customer attached, load all for search
+                        loadAllCustomers();
+                    }
+                })
+                .catch(err => {
+                    console.error("Transaction load error:", err);
+                    alert("Error loading transaction: " + err.message);
+                    window.location.href = 'pos';
+                });
+        }
+
+        function loadCustomer(id) {
+            const token = localStorage.getItem('authToken');
+            fetch(`/api/customers/${id}`, { headers: { 'Authorization': `Bearer ${token}` } })
+                .then(res => res.json())
+                .then(c => {
+                    currentCustomer = c;
+                    displaySelectedCustomer(c);
+                    validatePayment(); // Re-validate in case credit method is selected
+                });
+        }
+
+        function loadAllCustomers() {
+            const token = localStorage.getItem('authToken');
+            fetch('/api/customers', { headers: { 'Authorization': `Bearer ${token}` } })
+                .then(res => res.json())
+                .then(data => {
+                    allCreditCustomers = data;
+                })
+                .catch(e => console.error("Error loading customers", e));
+        }
+
+        let selectedMethod = 'cash';
+
+        function selectMethod(method) {
+            if (method === 'credit' && !isCreditAuthorized) {
+                openManagerTokenModal();
+                return;
+            }
+            
+            if (method === 'credit' && allCreditCustomers.length === 0) {
+                loadAllCustomers();
+            }
+
+            selectedMethod = method;
+            console.log(`🏪 Payment method selected: ${method.toUpperCase()}`);
+            
+            // UI Updates
+            document.querySelectorAll('.method-btn').forEach(btn => btn.classList.remove('active'));
+            event.currentTarget.classList.add('active');
+
+            document.querySelectorAll('.payment-input-group').forEach(grp => grp.classList.remove('active'));
+            document.getElementById(`${method}-section`).classList.add('active');
+
+            overrideApproved = false; // Reset override when switching methods
+            // Reset validation
+            validatePayment();
+        }
+
+        function calculateChange() {
+            const tendered = parseFloat(document.getElementById('amountTendered').value) || 0;
+            const change = tendered - totalDue;
+            
+            const changeEl = document.getElementById('changeAmount');
+            if (change >= 0) {
+                changeEl.textContent = formatCurrency(change);
+                changeEl.style.color = 'var(--success-color)';
+            } else {
+                changeEl.textContent = `Due: ${formatCurrency(Math.abs(change))}`;
+                changeEl.style.color = '#7a0a14';
+            }
+            validatePayment();
+        }
+
+        function validatePayment() {
+            const btn = document.getElementById('confirmBtn');
+            if (selectedMethod === 'cash') {
+                const tendered = parseFloat(document.getElementById('amountTendered').value) || 0;
+                // Allow payment if tendered is sufficient (floating point tolerance)
+                btn.disabled = tendered < (totalDue - 0.01);
+            } else if (selectedMethod === 'momo') {
+                btn.disabled = false;
+            } else if (selectedMethod === 'card') {
+                // Require transaction reference
+                const ref = document.getElementById('cardRef').value.trim();
+                btn.disabled = ref.length < 4;
+            } else if (selectedMethod === 'credit') {
+                const overrideUI = document.getElementById('creditOverrideUI');
+                
+                if (!currentCustomer) {
+                    btn.disabled = true;
+                    if(overrideUI) overrideUI.style.display = 'none';
+                } else {
+                    const available = parseFloat(currentCustomer.credit_limit) - parseFloat(currentCustomer.current_balance);
+                    const hasCredit = available >= totalDue;
+                    
+                    if (hasCredit || overrideApproved) {
+                        btn.disabled = false;
+                        if(overrideUI) overrideUI.style.display = 'none';
+                    } else {
+                        btn.disabled = true;
+                        if(overrideUI) overrideUI.style.display = 'block';
+                    }
+                }
+            }
+        }
+
+        function searchCreditCustomers() {
+            const query = document.getElementById('creditSearchInput').value.toLowerCase();
+            const list = document.getElementById('creditSearchResults');
+            
+            if (query.length < 1) {
+                list.style.display = 'none';
+                return;
+            }
+            
+            const matches = allCreditCustomers.filter(c => 
+                (c.name.toLowerCase().includes(query) || 
+                (c.phone && c.phone.includes(query))) &&
+                (c.status === 'Active' || !c.status)
+            );
+            
+            list.innerHTML = matches.map(c => `
+                <div class="customer-item" onclick="selectCreditCustomer(${c.id})">
+                    <strong>${c.name}</strong>
+                    <span>${c.phone || ''}</span>
+                </div>
+            `).join('');
+            
+            list.style.display = matches.length ? 'block' : 'none';
+        }
+
+        function selectCreditCustomer(id) {
+            const customer = allCreditCustomers.find(c => c.id === id);
+            if (customer) {
+                currentCustomer = customer;
+                console.log('👤 CUSTOMER SELECTED:', customer.name, '| ID:', customer.id, '| Available Credit: ₵' + (parseFloat(customer.credit_limit) - parseFloat(customer.current_balance)).toFixed(2));
+                displaySelectedCustomer(customer);
+                validatePayment();
+            }
+        }
+
+        function displaySelectedCustomer(c) {
+            document.getElementById('creditSearchInput').style.display = 'none';
+            document.getElementById('creditSearchResults').style.display = 'none';
+            
+            document.getElementById('ccName').textContent = c.name;
+            document.getElementById('ccPhone').textContent = c.phone || 'N/A';
+            
+            const limit = parseFloat(c.credit_limit);
+            const debt = parseFloat(c.current_balance);
+            const available = limit - debt;
+            
+            document.getElementById('ccLimit').textContent = formatCurrency(limit);
+            document.getElementById('ccDebt').textContent = formatCurrency(debt);
+            document.getElementById('ccAvailable').textContent = formatCurrency(available);
+            
+            document.getElementById('creditCustomerDetails').style.display = 'block';
+        }
+
+        function clearCreditCustomer() {
+            currentCustomer = null;
+            document.getElementById('creditCustomerDetails').style.display = 'none';
+            document.getElementById('creditSearchInput').style.display = 'block';
+            document.getElementById('creditSearchInput').value = '';
+            document.getElementById('creditSearchInput').focus();
+            validatePayment();
+        }
+
+        async function processPayment() {
+            const btn = document.getElementById('confirmBtn');
+            btn.disabled = true;
+            btn.textContent = "Processing...";
+
+            if (selectedMethod === 'momo') {
+                // Received in person: the cashier has checked the money arrived
+                const ref = document.getElementById('momoRef').value.trim();
+                await finalizeSale('momo', ref || null, null, 'Mobile Money payment recorded');
+            } else if (selectedMethod === 'credit') {
+                // Store Credit
+                await finalizeSale('credit', null, currentCustomer ? currentCustomer.id : null,
+                    `Charged to Account: ${currentCustomer.name}`);
+            } else {
+                // Cash or Card
+                const trxRef = selectedMethod === 'card' ? document.getElementById('cardRef').value.trim() : null;
+                await finalizeSale(selectedMethod, trxRef, null, `Payment Successful via ${selectedMethod.toUpperCase()}!`);
+            }
+        }
+
+        async function requestOverride() {
+            const code = prompt("MANAGER: Enter Authorization Code to override credit limit:");
+            if (!code) return;
+
+            const token = localStorage.getItem('authToken');
+            try {
+                const res = await fetch('/api/verify-auth-code', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                    body: JSON.stringify({ code })
+                });
+                
+                if (res.ok) {
+                    overrideApproved = true;
+                    overrideCode = code;
+                    alert("Override Approved. You may proceed.");
+                    validatePayment();
+                } else {
+                    alert("Invalid Code. Override denied.");
+                }
+            } catch (e) {
+                console.error(e);
+                alert("Verification failed. Check connection.");
+            }
+        }
+
+        async function finalizeSale(method, reference, customerId = null, successMessage = null) {
+            const btn = document.getElementById('confirmBtn');
+            const retry = message => {
+                alert(message);
+                btn.disabled = false;
+                btn.textContent = "Confirm Payment";
+            };
+            try {
+                const token = localStorage.getItem('authToken');
+                const response = await fetch(`/transactions/${transactionId}/finalize`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ paymentMethod: method, receiptNumber: reference, customerId, overrideCode })
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok || !data.success) return retry(data.message || 'Payment was not recorded');
+
+                localStorage.removeItem('currentPaymentId');
+                const go = () => { window.location.href = `receipt?id=${transactionId}`; };
+                if (!successMessage) return go();
+                document.getElementById('modalMessage').textContent = successMessage;
+                document.getElementById('successModal').style.display = 'flex';
+                setTimeout(go, 2000);
+            } catch (e) {
+                console.error("❌ Failed to finalize transaction", e);
+                retry("Connection error. Press Confirm again; it will not be charged twice.");
+            }
+        }
+
+        function openManagerTokenModal() {
+            document.getElementById('managerTokenModal').classList.add('active');
+            const input = document.getElementById('managerTokenInput');
+            input.value = '';
+            setTimeout(() => input.focus(), 100);
+            document.getElementById('tokenError').style.display = 'none';
+            
+            input.onkeydown = (e) => {
+                if (e.key === 'Enter') verifyManagerToken();
+            };
+        }
+
+        function closeManagerTokenModal() {
+            document.getElementById('managerTokenModal').classList.remove('active');
+        }
+
+        async function verifyManagerToken() {
+            const tokenInput = document.getElementById('managerTokenInput').value.trim();
+            const errorEl = document.getElementById('tokenError');
+            
+            if (!tokenInput) {
+                errorEl.textContent = "Please enter a code";
+                errorEl.style.display = 'block';
+                return;
+            }
+
+            try {
+                const authToken = localStorage.getItem('authToken');
+                const res = await fetch('/api/verify-auth-code', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${authToken}` },
+                    body: JSON.stringify({ code: tokenInput })
+                });
+
+                if (res.ok) {
+                    isCreditAuthorized = true;
+                    overrideApproved = true; // Also approve override if needed
+                    overrideCode = tokenInput;
+                    closeManagerTokenModal();
+                    const creditBtn = document.querySelector('.method-btn[onclick*="credit"]');
+                    if (creditBtn) creditBtn.click();
+                } else {
+                    if (res.status === 401) {
+                        errorEl.textContent = "Invalid Authorization Code";
+                    } else {
+                        errorEl.textContent = "Verification failed";
+                    }
+                    errorEl.style.display = 'block';
+                    document.getElementById('managerTokenInput').value = '';
+                    document.getElementById('managerTokenInput').focus();
+                }
+            } catch (e) {
+                console.error(e);
+                errorEl.textContent = "Verification failed";
+                errorEl.style.display = 'block';
+            }
+        }
+    </script>
+
+<!-- ================== GLOBAL UX FIXES ================== -->
+<style>
+#custom-toast-container { position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.custom-toast { background: #7a0a14; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Jakarta', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
+.custom-toast.show { opacity: 1; transform: translateY(0); }
+.custom-toast.error { background: #b3261e; }
+.custom-toast.success { background: #0d7441; }
+</style>
+<script>
+(function() {
+    // 1. Toast Notification Override
+    const container = document.createElement('div');
+    container.id = 'custom-toast-container';
+    document.body.appendChild(container);
+
+    window.alert = function(message) {
+        const toast = document.createElement('div');
+        toast.className = 'custom-toast';
+        if (typeof message === 'string') {
+            const msg = message.toLowerCase();
+            if (msg.includes('error') || msg.includes('fail')) toast.classList.add('error');
+            else if (msg.includes('success') || msg.includes('saved')) toast.classList.add('success');
+        }
+        toast.textContent = message;
+        container.appendChild(toast);
+        toast.offsetHeight; // trigger reflow
+        toast.classList.add('show');
+        setTimeout(() => {
+            toast.classList.remove('show');
+            setTimeout(() => toast.remove(), 300);
+        }, 4000);
+    };
+
+    // 2. Mobile Table Auto-Labeler
+    function applyTableDataLabels() {
+        document.querySelectorAll('.card-table').forEach(table => {
+            const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
+            if (headers.length === 0) return;
+            table.querySelectorAll('tbody tr').forEach(tr => {
+                tr.querySelectorAll('td').forEach((td, index) => {
+                    if (headers[index] && !td.hasAttribute('data-label')) {
+                        td.setAttribute('data-label', headers[index]);
+                    }
+                });
+            });
+        });
+    }
+    /* Optimized: Global MutationObserver removed to prevent DOM thrashing */
+    
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', applyTableDataLabels);
+    } else {
+        applyTableDataLabels();
+    }
+})();
+</script>
+<!-- ====================================================== -->
+</body>
+</html>
