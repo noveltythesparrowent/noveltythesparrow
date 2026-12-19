@@ -22,16 +22,19 @@ app.get('/login', (req, res) => {
 
 // Login Route
 app.post('/login', loginLimiter, [
-    body('email').isEmail(),
+    // Staff sign in with their email or their username
+    body('email').isString().trim().isLength({ min: 1, max: 255 }),
     body('password').isLength({ min: 6 })
 ], security.validateInput, async (req, res) => {
     const { email, password } = req.body;
 
     try {
-        // Find user by email with branch/store and tenant information (Case Insensitive)
+        // Find user by email, or by username when there is no @ (case-insensitive), with branch/store and tenant
+        const byUsername = !String(email).includes('@');
         const userResult = await pool.query(
-            'SELECT id, name, email, password, role, store_id, store_location, status, tenant_id FROM users WHERE LOWER(email) = LOWER($1) AND deleted_at IS NULL',
-            [email]
+            `SELECT id, name, email, password, role, store_id, store_location, status, tenant_id FROM users
+             WHERE ${byUsername ? 'LOWER(username)' : 'LOWER(email)'} = LOWER($1) AND deleted_at IS NULL`,
+            [String(email).trim()]
         );
 
         if (userResult.rows.length === 0) {

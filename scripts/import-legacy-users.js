@@ -3,7 +3,10 @@
 // Each person keeps the password they use today: the old system's password hash is copied as it is,
 // Novelty accepts it at sign-in and replaces it with its own (passwords.js). The plain "Password"
 // column in the export is never read.
-// Sign-in is by email. Roles: Administrator -> admin, SalesPerson -> cashier; --ceo gives ceo instead.
+// Staff sign in with their old username or their email; both are kept as in the old system.
+// Two accounts in the file share one email: the later one gets a "+username" alias of it
+// (peter@gmail.com -> peter+paulayivi@gmail.com), which Gmail and most mail services deliver to the same inbox.
+// Roles: Administrator -> admin, SalesPerson -> cashier; --ceo gives ceo instead.
 // Inactive accounts stay inactive. Accounts whose email is already in Novelty are left alone.
 //
 // Dry run (default): prints what it would do, saves nothing.
@@ -31,18 +34,25 @@ function plan(dir, ceoEmails) {
     for (const u of readCsv(pick(/^users.*\.csv$/i)).sort((a, b) => Number(a.Id) - Number(b.Id))) {
         const who = `${clean(u.Name)} (${clean(u.UserName)})`;
         if (clean(u.IsDeleted) === '1') { skipped.push(`${who}: deleted in the old system`); continue; }
-        const email = String(u.Email || '').replace(/\s+/g, '').toLowerCase();
-        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { skipped.push(`${who}: no usable email "${u.Email}"`); continue; }
-        if (seen.has(email)) { skipped.push(`${who}: ${email} is already used by an earlier account in the file`); continue; }
+        // The username the old system signed people in with (its normalised form)
+        const username = clean(u.NormalizedUserName || u.UserName).toLowerCase();
+        if (!username) { skipped.push(`${who}: no username`); continue; }
+        if (usernames.has(username)) { skipped.push(`${who}: username ${username} is already used by an earlier account in the file`); continue; }
+        let email = clean(u.Email).toLowerCase();
+        if (!email.includes('@')) { skipped.push(`${who}: no email "${u.Email}"`); continue; }
+        let note = '';
+        if (seen.has(email)) {
+            const [local, domain] = email.split('@');
+            note = `shares ${email} with an earlier account, so gets ${local}+${username}@${domain}`;
+            email = `${local}+${username}@${domain}`;
+        }
         if (!isLegacy(u.PasswordHash)) { skipped.push(`${who}: password hash not in the expected format`); continue; }
-        seen.add(email);
+        seen.add(email); usernames.add(username);
         const oldRole = userRoles.get(clean(u.Id));
         let role = ROLE_MAP[oldRole] || 'cashier';
         if (ceoEmails.includes(email)) role = 'ceo';
-        const username = clean(u.UserName).toLowerCase();
         accounts.push({
-            name: clean(u.Name), email, role, oldRole: oldRole || '(none)',
-            username: username && !usernames.has(username) ? (usernames.add(username), username) : null,
+            name: clean(u.Name), email, role, oldRole: oldRole || '(none)', username, note,
             phone: clean(u.PhoneNumber) || null,
             shop: shops.get(clean(u.ShopId)) || null,
             status: clean(u.IsActive) === '1' ? 'Active' : 'Inactive',
@@ -77,18 +87,19 @@ async function main() {
             const branch = branches.find(b => b.name === a.shop) || branches.find(b => a.shop && b.name.toLowerCase() === a.shop.toLowerCase());
             if (!branch) { skipped.push(`${a.name}: shop "${a.shop}" is not in Novelty (run the product import first)`); continue; }
             if ((await db.query('SELECT 1 FROM users WHERE LOWER(email) = $1 AND deleted_at IS NULL', [a.email])).rows.length) { skipped.push(`${a.name}: ${a.email} already has a Novelty account`); continue; }
-            const username = a.username && !takenUser.has(a.username) ? a.username : null;
-            if (username) takenUser.add(username);
+            if (takenUser.has(a.username)) { skipped.push(`${a.name}: username ${a.username} already has a Novelty account`); continue; }
+            const username = a.username;
+            takenUser.add(username);
             await db.query(
                 'INSERT INTO users (name, email, username, phone, password, role, store_id, store_location, status) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
                 [a.name, a.email, username, a.phone, a.hash, a.role, branch.id, branch.name, a.status]);
-            lines.push(`${a.role.padEnd(8)} ${a.status.padEnd(8)} ${a.email.padEnd(34)} ${a.name}  @ ${branch.name.replace(BRAND, '').replace(/^[\s-]+/, '')}`);
+            lines.push(`${a.role.padEnd(8)} ${a.status.padEnd(9)} ${username.padEnd(14)} ${a.email.padEnd(34)} ${a.name}  @ ${branch.name}${a.note ? '\n             (' + a.note + ')' : ''}`);
         }
         await db.query(commit ? 'COMMIT' : 'ROLLBACK');
-        console.log(`\n${commit ? 'Created' : 'Would create'} ${lines.length} accounts (role, status, sign-in email, name, shop):`);
+        console.log(`\n${commit ? 'Created' : 'Would create'} ${lines.length} accounts (role, status, username, email, name, shop):`);
         lines.forEach(l => console.log('  ' + l));
         if (skipped.length) { console.log(`\nLeft out (${skipped.length}):`); skipped.forEach(s => console.log('  ' + s)); }
-        console.log('\nEach person signs in with their email and the password they use in the old system.');
+        console.log('\nEach person signs in with their old username (or email) and the password they use in the old system.');
         if (!commit) console.log('\nDRY RUN: nothing was saved. Run again with --commit to create the accounts.');
     } catch (e) {
         await db.query('ROLLBACK').catch(() => {});
