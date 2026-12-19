@@ -6,13 +6,15 @@
 // Staff sign in with their old username or their email; both are kept as in the old system.
 // Two accounts in the file share one email: the later one gets a "+username" alias of it
 // (peter@gmail.com -> peter+paulayivi@gmail.com), which Gmail and most mail services deliver to the same inbox.
-// Roles: Administrator -> admin, SalesPerson -> cashier; --ceo gives ceo instead.
+// Roles: SalesPerson -> cashier. Administrator -> admin, or with --admin only the emails listed stay
+// admin (full access, sells from the main shop) and the other Administrators become their shop's manager.
+// --ceo gives ceo instead. --skip leaves out the usernames listed.
 // Inactive accounts stay inactive. Accounts whose email is already in Novelty are left alone.
 //
 // Dry run (default): prints what it would do, saves nothing.
-//   node scripts/import-legacy-users.js --dir legacy-import --ceo oshienneadams@gmail.com
-//   node scripts/import-legacy-users.js --dir legacy-import --ceo oshienneadams@gmail.com --commit
-// --ceo takes one or more emails, comma-separated.
+//   node scripts/import-legacy-users.js --dir legacy-import --admin oshienneadams@gmail.com --skip admins
+//   node scripts/import-legacy-users.js --dir legacy-import --admin oshienneadams@gmail.com --skip admins --commit
+// --admin, --ceo and --skip each take one or more values, comma-separated.
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
 const fs = require('fs');
 const path = require('path');
@@ -25,7 +27,7 @@ const flag = name => process.argv.includes(`--${name}`);
 const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
 const ROLE_MAP = { administrator: 'admin', salesperson: 'cashier' };
 
-function plan(dir, ceoEmails) {
+function plan(dir, ceoEmails, adminEmails = [], skipUsers = []) {
     const pick = re => { const f = fs.readdirSync(dir).find(n => re.test(n)); if (!f) throw new Error(`No file matching ${re} in ${dir}`); return path.join(dir, f); };
     const shops = new Map(readCsv(pick(/^shops?.*\.csv$/i)).map(r => [clean(r.ShopId), clean(r.Description) || `${BRAND} SHOP ${clean(r.ShopId)}`]));
     const roles = new Map(readCsv(pick(/^roles.*\.csv$/i)).map(r => [clean(r.Id), clean(r.Name).toLowerCase()]));
@@ -37,6 +39,7 @@ function plan(dir, ceoEmails) {
         // The username the old system signed people in with (its normalised form)
         const username = clean(u.NormalizedUserName || u.UserName).toLowerCase();
         if (!username) { skipped.push(`${who}: no username`); continue; }
+        if (skipUsers.includes(username)) { skipped.push(`${who}: left out (--skip)`); continue; }
         if (usernames.has(username)) { skipped.push(`${who}: username ${username} is already used by an earlier account in the file`); continue; }
         let email = clean(u.Email).toLowerCase();
         if (!email.includes('@')) { skipped.push(`${who}: no email "${u.Email}"`); continue; }
@@ -50,6 +53,7 @@ function plan(dir, ceoEmails) {
         seen.add(email); usernames.add(username);
         const oldRole = userRoles.get(clean(u.Id));
         let role = ROLE_MAP[oldRole] || 'cashier';
+        if (role === 'admin' && adminEmails.length && !adminEmails.includes(email)) role = 'manager';
         if (ceoEmails.includes(email)) role = 'ceo';
         accounts.push({
             name: clean(u.Name), email, role, oldRole: oldRole || '(none)', username, note,
@@ -64,9 +68,11 @@ function plan(dir, ceoEmails) {
 
 async function main() {
     const dir = path.resolve(arg('dir', 'legacy-import'));
-    const ceoEmails = String(arg('ceo', '')).split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
-    const { accounts, skipped } = plan(dir, ceoEmails);
-    for (const e of ceoEmails) if (!accounts.some(a => a.email === e)) throw new Error(`--ceo ${e} is not an account in the file`);
+    const list = name => String(arg(name, '')).split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
+    const ceoEmails = list('ceo'), adminEmails = list('admin'), skipUsers = list('skip');
+    const { accounts, skipped } = plan(dir, ceoEmails, adminEmails, skipUsers);
+    for (const e of [...ceoEmails, ...adminEmails]) if (!accounts.some(a => a.email === e)) throw new Error(`${e} is not an account in the file`);
+    for (const u of skipUsers) if (!skipped.some(s => s.includes(`(${u})`) || s.toLowerCase().includes(`(${u})`))) console.log(`Note: --skip ${u} matched no username`);
 
     const connStr = String(process.env.DATABASE_URL || '').trim().replace(/^["']|["']$/g, '');
     if (!connStr) throw new Error('No DATABASE_URL in .env');
