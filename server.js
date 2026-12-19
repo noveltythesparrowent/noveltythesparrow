@@ -609,7 +609,7 @@ app.post('/api/update-password', authenticateToken, async (req, res) => {
         const result = await pool.query('SELECT password FROM users WHERE id = $1', [req.user.id]);
         if (result.rows.length === 0) return res.status(404).json({ message: 'User not found' });
 
-        const valid = await bcrypt.compare(currentPassword, result.rows[0].password);
+        const valid = await require('./passwords').verify(currentPassword, result.rows[0].password);
         if (!valid) return res.status(400).json({ message: 'Incorrect current password' });
 
         const salt = await bcrypt.genSalt(10);

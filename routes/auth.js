@@ -1,4 +1,5 @@
 /** Routes: auth. */
+const passwords = require('../passwords');
 module.exports = (app, { JWT_SECRET, MIN_PASSWORD, authenticateToken, bcrypt, body, crypto, jwt, logActivity, loginLimiter, passwordResetLimiter, path, pool, security, tokenBlacklist, validPassword }) => {
 // Sign-in replies carry who you are, without the signature that would make it a usable key
 const forBrowser = token => token.replace(/[^.]+$/, 'cookie');
@@ -83,8 +84,8 @@ app.post('/login', loginLimiter, [
             });
         }
 
-        // Verify password with bcrypt
-        const validPassword = await bcrypt.compare(password, user.password);
+        // Verify password (bcrypt, or the old POS's hash for accounts brought over from it)
+        const validPassword = await passwords.verify(password, user.password);
         if (!validPassword) {
             await logActivity(req, 'LOGIN_FAILED', { email: String(req.body.email || '').slice(0, 100) });
             return res.status(401).json({
@@ -92,6 +93,7 @@ app.post('/login', loginLimiter, [
                 message: 'Invalid credentials'
             });
         }
+        await passwords.upgrade(pool, user.id, password, user.password).catch(e => console.error('Password upgrade failed:', e.message));
 
         // Normalize role to lowercase for internal processing
         const normalizedRole = user.role.toLowerCase();
@@ -213,8 +215,8 @@ app.post('/api/company/login', [
             });
         }
 
-        // Verify password with bcrypt
-        const validPassword = await bcrypt.compare(password, user.password);
+        // Verify password (bcrypt, or the old POS's hash for accounts brought over from it)
+        const validPassword = await passwords.verify(password, user.password);
         if (!validPassword) {
             await logActivity(req, 'LOGIN_FAILED', { email: String(req.body.email || '').slice(0, 100) });
             return res.status(401).json({
@@ -222,6 +224,7 @@ app.post('/api/company/login', [
                 message: 'Invalid credentials'
             });
         }
+        await passwords.upgrade(pool, user.id, password, user.password).catch(e => console.error('Password upgrade failed:', e.message));
 
         // Set company session
         req.session.companyUser = {
