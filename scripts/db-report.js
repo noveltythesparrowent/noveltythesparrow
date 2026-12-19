@@ -19,7 +19,9 @@ expected.add('user_sessions');
 (async () => {
     const connStr = String(process.env.DATABASE_URL || '').trim().replace(/^["']|["']$/g, '');
     if (!connStr) throw new Error('No DATABASE_URL in .env');
-    const ssl = (process.env.NODE_ENV === 'production' || connStr.includes('supabase')) ? { rejectUnauthorized: false } : false;
+    const sslSetting = String(process.env.DB_SSL || '').trim().toLowerCase(); // same rule as server.js
+    const ssl = sslSetting === 'false' ? false
+        : (sslSetting === 'true' || process.env.NODE_ENV === 'production' || connStr.includes('supabase')) ? { rejectUnauthorized: false } : false;
     const db = new Client({ connectionString: connStr.replace(/[?&]sslmode=[^&]*/g, ''), ssl, connectionTimeoutMillis: 15000 });
     await db.connect();
     const one = async (sql, p = []) => (await db.query(sql, p)).rows;
@@ -56,7 +58,8 @@ expected.add('user_sessions');
     }
 
     if (have.has('branches')) {
-        const shops = await one(`SELECT id, name, is_main, ${await col('branches', 'allow_negative_stock') ? 'allow_negative_stock' : 'NULL AS allow_negative_stock'} FROM branches ${await col('branches', 'deleted_at') ? 'WHERE deleted_at IS NULL' : ''} ORDER BY id`);
+        const opt = async c => (await col('branches', c)) ? c : `NULL AS ${c}`;
+        const shops = await one(`SELECT id, name, ${await opt('is_main')}, ${await opt('allow_negative_stock')} FROM branches ${await col('branches', 'deleted_at') ? 'WHERE deleted_at IS NULL' : ''} ORDER BY id`);
         console.log(`\nShops (${shops.length})`);
         for (const s of shops) line(null, `${s.id}. ${s.name}${s.is_main ? '  [main]' : ''}${s.allow_negative_stock ? '  [may sell below zero]' : ''}`);
     }

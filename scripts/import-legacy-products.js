@@ -177,7 +177,9 @@ async function importPlan(plan, tenantId, commit) {
     if (!connStr) throw new Error('DATABASE_URL is not configured in .env');
     const { Pool } = require('pg');
     // Same TLS rule as server.js
-    const ssl = (process.env.NODE_ENV === 'production' || connStr.includes('supabase')) ? { rejectUnauthorized: false } : false;
+    const sslSetting = String(process.env.DB_SSL || '').trim().toLowerCase(); // same rule as server.js
+    const ssl = sslSetting === 'false' ? false
+        : (sslSetting === 'true' || process.env.NODE_ENV === 'production' || connStr.includes('supabase')) ? { rejectUnauthorized: false } : false;
     const adminPool = new Pool({ connectionString: connStr.replace(/[?&]sslmode=[^&]*/g, ''), ssl, max: 1, connectionTimeoutMillis: 15000 });
     const client = await adminPool.connect();
     const summary = {};

@@ -1,4 +1,5 @@
 /** Routes: auth. */
+const passwords = require('../passwords');
 module.exports = (app, { JWT_SECRET, MIN_PASSWORD, authenticateToken, bcrypt, body, crypto, jwt, logActivity, loginLimiter, passwordResetLimiter, path, pool, security, tokenBlacklist, validPassword }) => {
 // Sign-in replies carry who you are, without the signature that would make it a usable key
 const forBrowser = token => token.replace(/[^.]+$/, 'cookie');
@@ -21,16 +22,19 @@ app.get('/login', (req, res) => {
 
 // Login Route
 app.post('/login', loginLimiter, [
-    body('email').isEmail(),
+    // Staff sign in with their email or their username
+    body('email').isString().trim().isLength({ min: 1, max: 255 }),
     body('password').isLength({ min: 6 })
 ], security.validateInput, async (req, res) => {
     const { email, password } = req.body;
 
     try {
-        // Find user by email with branch/store and tenant information (Case Insensitive)
+        // Find user by email, or by username when there is no @ (case-insensitive), with branch/store and tenant
+        const byUsername = !String(email).includes('@');
         const userResult = await pool.query(
-            'SELECT id, name, email, password, role, store_id, store_location, status, tenant_id FROM users WHERE LOWER(email) = LOWER($1) AND deleted_at IS NULL',
-            [email]
+            `SELECT id, name, email, password, role, store_id, store_location, status, tenant_id FROM users
+             WHERE ${byUsername ? 'LOWER(username)' : 'LOWER(email)'} = LOWER($1) AND deleted_at IS NULL`,
+            [String(email).trim()]
         );
 
         if (userResult.rows.length === 0) {
@@ -83,8 +87,8 @@ app.post('/login', loginLimiter, [
             });
         }
 
-        // Verify password with bcrypt
-        const validPassword = await bcrypt.compare(password, user.password);
+        // Verify password (bcrypt, or the old POS's hash for accounts brought over from it)
+        const validPassword = await passwords.verify(password, user.password);
         if (!validPassword) {
             await logActivity(req, 'LOGIN_FAILED', { email: String(req.body.email || '').slice(0, 100) });
             return res.status(401).json({
@@ -92,6 +96,7 @@ app.post('/login', loginLimiter, [
                 message: 'Invalid credentials'
             });
         }
+        await passwords.upgrade(pool, user.id, password, user.password).catch(e => console.error('Password upgrade failed:', e.message));
 
         // Normalize role to lowercase for internal processing
         const normalizedRole = user.role.toLowerCase();
@@ -213,8 +218,8 @@ app.post('/api/company/login', [
             });
         }
 
-        // Verify password with bcrypt
-        const validPassword = await bcrypt.compare(password, user.password);
+        // Verify password (bcrypt, or the old POS's hash for accounts brought over from it)
+        const validPassword = await passwords.verify(password, user.password);
         if (!validPassword) {
             await logActivity(req, 'LOGIN_FAILED', { email: String(req.body.email || '').slice(0, 100) });
             return res.status(401).json({
@@ -222,6 +227,7 @@ app.post('/api/company/login', [
                 message: 'Invalid credentials'
             });
         }
+        await passwords.upgrade(pool, user.id, password, user.password).catch(e => console.error('Password upgrade failed:', e.message));
 
         // Set company session
         req.session.companyUser = {

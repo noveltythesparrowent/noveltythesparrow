@@ -44,14 +44,14 @@
             <!-- Main Auth Card -->
             <div class="auth-card">
                 <h1 class="auth-title">Sign in</h1>
-                <p class="auth-subtitle">Use your staff email and password.</p>
+                <p class="auth-subtitle">Use your staff email or username and your password.</p>
 
                 <!-- Login Form -->
                 <form id="loginForm" onsubmit="return false;">
                     <!-- Email Field -->
                     <div class="form-group">
                         <div class="form-label-row">
-                            <label for="email" class="form-label">Email</label>
+                            <label for="email" class="form-label">Email or username</label>
                         </div>
                         <div class="input-wrapper">
                             <span class="input-icon">
@@ -62,10 +62,12 @@
                             </span>
                             <input 
                                 id="email" 
-                                type="email" 
+                                type="text" 
                                 class="form-input" 
-                                placeholder="name@noveltythesparrow.com" 
-                                autocomplete="username email" 
+                                placeholder="name@noveltythesparrow.com or username" 
+                                autocomplete="username" 
+                                autocapitalize="none" 
+                                spellcheck="false" 
                                 required 
                                 autofocus
                             >
@@ -232,7 +234,7 @@ async function login() {
     hideAlert();
 
     if (!email || !password) {
-        showAlert("Please enter your email and password.", "error");
+        showAlert("Please enter your email or username and your password.", "error");
         if (!email && emailInput) emailInput.focus();
         else if (passwordInput) passwordInput.focus();
         return;
