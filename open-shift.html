@@ -71,12 +71,15 @@
             margin-top: auto;
         }
 
-        /* Mobile Breakpoints */
+        /* Phones: one slim header row, the card close under it with a 16px side margin */
         @media (max-width: 600px) {
-            header { padding: 10px; flex-direction: column; height: auto; justify-content: center; gap: 5px; text-align: center; }
-            .brand { font-size: 14px; white-space: normal; }
-            .brand img { width: 100px !important; height: auto !important; }
-            .user-info { font-size: 12px; }
+            body.pg-shift > header { height: 56px; padding: 0 16px; flex-direction: row; justify-content: space-between; align-items: center; gap: 12px; text-align: left; }
+            .brand { font-size: 14px; flex: none; }
+            .brand img { width: 96px !important; max-width: 96px !important; height: auto !important; display: block; }
+            .user-info { font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            body.pg-shift > .container { width: auto; margin: 20px 16px auto !important; padding: 24px 20px !important; border-radius: 16px; }
+            body.pg-shift h2 { font-size: 24px !important; }
+            body.pg-shift .container > p { margin-bottom: 20px; }
         }
     </style>
     <script src="currency.js"></script>
@@ -101,7 +104,7 @@
         <form onsubmit="openShift(event)">
             <div class="form-group">
                 <label>Opening Cash Amount</label>
-                <input type="number" id="startCash" class="input-field" placeholder="0.00" step="0.01" required>
+                <input type="number" id="startCash" class="input-field" placeholder="0.00" step="0.01" min="0" inputmode="decimal" required>
             </div>
             <div class="form-group">
                 <label>Notes (Optional)</label>
@@ -112,7 +115,7 @@
     </div>
 
     <footer>
-        <div>&copy; 2025 Novelty The Sparrow. All rights reserved.</div>
+        <div>&copy; 2026 Novelty The Sparrow Ent. All rights reserved.</div>
     </footer>
 
     <script>
