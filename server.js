@@ -81,7 +81,10 @@ try {
         connStr.includes('supabase.com') ||
         connStr.includes('sslmode=require')
     );
-    const ssl = (isProduction || isSupabase) ? { rejectUnauthorized: false } : false;
+    // DB_SSL=false for a database without SSL (SmarterASP/site4now); DB_SSL=true forces it on
+    const sslSetting = String(process.env.DB_SSL || '').trim().toLowerCase();
+    const ssl = sslSetting === 'false' ? false
+        : (sslSetting === 'true' || isProduction || isSupabase) ? { rejectUnauthorized: false } : false;
 
     if (process.env.PGHOST || process.env.PGUSER || process.env.PGPASSWORD || process.env.PGDATABASE) {
         const poolConfig = {
@@ -92,7 +95,9 @@ try {
             port: process.env.PGPORT ? parseInt(process.env.PGPORT) : undefined,
             ssl,
             max: Number(process.env.DB_POOL_MAX) || (process.env.VERCEL ? 5 : 25),
-            statement_timeout: 15000,
+            // Enforced by the app, not sent on connect: PgBouncer (SmarterASP/site4now, port 6432) refuses
+            // a connection that asks for statement_timeout ("unsupported startup parameter")
+            query_timeout: 15000,
             idleTimeoutMillis: 30000,
             connectionTimeoutMillis: 10000
         };
@@ -120,7 +125,9 @@ try {
             connectionString: cleanConnStr, 
             ssl,
             max: Number(process.env.DB_POOL_MAX) || (process.env.VERCEL ? 5 : (cleanConnStr.includes(':6543') ? 20 : 12)),
-            statement_timeout: 15000,
+            // Enforced by the app, not sent on connect: PgBouncer (SmarterASP/site4now, port 6432) refuses
+            // a connection that asks for statement_timeout ("unsupported startup parameter")
+            query_timeout: 15000,
             // Serverless instances freeze between requests: drop idle connections early and keep live ones alive,
             // so the first request after a pause is not handed a connection the database already closed
             idleTimeoutMillis: 10000,

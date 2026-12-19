@@ -19,7 +19,9 @@ expected.add('user_sessions');
 (async () => {
     const connStr = String(process.env.DATABASE_URL || '').trim().replace(/^["']|["']$/g, '');
     if (!connStr) throw new Error('No DATABASE_URL in .env');
-    const ssl = (process.env.NODE_ENV === 'production' || connStr.includes('supabase')) ? { rejectUnauthorized: false } : false;
+    const sslSetting = String(process.env.DB_SSL || '').trim().toLowerCase(); // same rule as server.js
+    const ssl = sslSetting === 'false' ? false
+        : (sslSetting === 'true' || process.env.NODE_ENV === 'production' || connStr.includes('supabase')) ? { rejectUnauthorized: false } : false;
     const db = new Client({ connectionString: connStr.replace(/[?&]sslmode=[^&]*/g, ''), ssl, connectionTimeoutMillis: 15000 });
     await db.connect();
     const one = async (sql, p = []) => (await db.query(sql, p)).rows;
