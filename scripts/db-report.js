@@ -56,7 +56,8 @@ expected.add('user_sessions');
     }
 
     if (have.has('branches')) {
-        const shops = await one(`SELECT id, name, is_main, ${await col('branches', 'allow_negative_stock') ? 'allow_negative_stock' : 'NULL AS allow_negative_stock'} FROM branches ${await col('branches', 'deleted_at') ? 'WHERE deleted_at IS NULL' : ''} ORDER BY id`);
+        const opt = async c => (await col('branches', c)) ? c : `NULL AS ${c}`;
+        const shops = await one(`SELECT id, name, ${await opt('is_main')}, ${await opt('allow_negative_stock')} FROM branches ${await col('branches', 'deleted_at') ? 'WHERE deleted_at IS NULL' : ''} ORDER BY id`);
         console.log(`\nShops (${shops.length})`);
         for (const s of shops) line(null, `${s.id}. ${s.name}${s.is_main ? '  [main]' : ''}${s.allow_negative_stock ? '  [may sell below zero]' : ''}`);
     }
