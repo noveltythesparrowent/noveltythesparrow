@@ -33,6 +33,8 @@
         .header-right { display: flex; align-items: center; gap: 14px; min-width: 0; }
         /* Same header button as Close shift and Payment (pages.css styles header .back-btn) */
         .back-btn { color: white; font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; flex: none; }
+        header .logout-btn { width: 40px; padding: 0 !important; justify-content: center; }
+        header .logout-btn svg { width: 20px !important; height: 20px !important; flex: none; }
 
         /* Container */
         .container {
@@ -81,7 +83,7 @@
             .brand img { width: 96px !important; max-width: 96px !important; height: auto !important; display: block; }
             .user-info { font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
             .header-right { gap: 10px; }
-            header .back-btn { min-height: 36px; padding: 0 12px !important; font-size: 13px; }
+            header .logout-btn { width: 36px; min-height: 36px; }
             body.pg-shift > .container { width: auto; margin: 20px 16px auto !important; padding: 24px 20px !important; border-radius: 16px; }
             body.pg-shift h2 { font-size: 24px !important; }
             body.pg-shift .container > p { margin-bottom: 20px; }
@@ -101,7 +103,9 @@
         <div class="brand"><img alt="Novelty" src="logo-mark.png" style="width: 100%; max-width: 160px; height: auto; object-fit: contain;"></div>
         <div class="header-right">
             <div class="user-info" id="userName">Teller</div>
-            <button type="button" class="back-btn" onclick="logoutWithoutShift()"><i class="fas fa-sign-out-alt"></i> Log out</button>
+            <button type="button" class="back-btn logout-btn" onclick="logoutWithoutShift()" aria-label="Log out" title="Log out">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+            </button>
         </div>
     </header>
 
@@ -172,7 +176,9 @@
                 }
                 
                 // Update UI with user info
-                document.getElementById('userName').textContent = user.name || 'Cashier';
+                // First name only, e.g. "JACOB KWAME KINI" -> "Jacob"
+                const first = String(user.name || '').trim().split(/\s+/)[0] || 'Cashier';
+                document.getElementById('userName').textContent = first.charAt(0).toUpperCase() + first.slice(1).toLowerCase();
                 
                 // Check if shift is already open
                 const shiftCheck = await fetch('/api/shifts/active', {
