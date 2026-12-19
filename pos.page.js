@@ -2086,6 +2086,7 @@
                     return true;
                 }
                 if (!navigator.onLine) { window.location.href = '/'; return false; }
+                document.documentElement.classList.remove('till-checking'); // show the warning
                 notify('Could not check your shift. Trying again…', 'warning', 5000);
                 setTimeout(() => location.reload(), 5000);
                 return false;
@@ -2117,6 +2118,7 @@
             updateConnectionBadge();
             // Check session and shift status first
             const isAuthenticated = await checkSessionAndShift();
+            if (isAuthenticated) document.documentElement.classList.remove('till-checking'); // see pos.html
             if (!isAuthenticated) return;
 
             // Load Active Taxes

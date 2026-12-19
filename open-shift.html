@@ -30,6 +30,9 @@
         }
         .brand { font-size: 18px; font-weight: 700; letter-spacing: 1px; font-family: 'Jakarta', sans-serif; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
         .user-info { font-size: 14px; opacity: 0.9; }
+        .header-right { display: flex; align-items: center; gap: 14px; min-width: 0; }
+        /* Same header button as Close shift and Payment (pages.css styles header .back-btn) */
+        .back-btn { color: white; font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; flex: none; }
 
         /* Container */
         .container {
@@ -77,6 +80,8 @@
             .brand { font-size: 14px; flex: none; }
             .brand img { width: 96px !important; max-width: 96px !important; height: auto !important; display: block; }
             .user-info { font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .header-right { gap: 10px; }
+            header .back-btn { min-height: 36px; padding: 0 12px !important; font-size: 13px; }
             body.pg-shift > .container { width: auto; margin: 20px 16px auto !important; padding: 24px 20px !important; border-radius: 16px; }
             body.pg-shift h2 { font-size: 24px !important; }
             body.pg-shift .container > p { margin-bottom: 20px; }
@@ -94,7 +99,10 @@
 
     <header>
         <div class="brand"><img alt="Novelty" src="logo-mark.png" style="width: 100%; max-width: 160px; height: auto; object-fit: contain;"></div>
-        <div class="user-info" id="userName">Teller</div>
+        <div class="header-right">
+            <div class="user-info" id="userName">Teller</div>
+            <button type="button" class="back-btn" onclick="logoutWithoutShift()"><i class="fas fa-sign-out-alt"></i> Log out</button>
+        </div>
     </header>
 
     <div class="container">
@@ -119,6 +127,19 @@
     </footer>
 
     <script>
+        // Leave without opening a shift
+        async function logoutWithoutShift() {
+            if (window.authGuard && typeof window.authGuard.logout === 'function') return window.authGuard.logout();
+            try {
+                const token = localStorage.getItem('authToken');
+                if (token) await fetch('/api/logout', { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } }).catch(() => {});
+            } finally {
+                localStorage.clear();
+                sessionStorage.clear();
+                window.location.replace('/login?logout=true');
+            }
+        }
+
         document.addEventListener('DOMContentLoaded', async () => {
             try {
                 const token = localStorage.getItem('authToken');

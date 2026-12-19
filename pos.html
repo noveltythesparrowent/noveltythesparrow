@@ -21,6 +21,13 @@
             }
         })();
     </script>
+    <script>
+        // Keep the till hidden until the shift check is done, so a cashier with no open shift is taken
+        // to Open shift without the till flashing first. pos.page.js shows it; 10 s is the fallback.
+        document.documentElement.classList.add('till-checking');
+        setTimeout(function () { document.documentElement.classList.remove('till-checking'); }, 10000);
+    </script>
+    <style>html.till-checking body { visibility: hidden; }</style>
     <link rel="stylesheet" href="theme.css">
     <link rel="stylesheet" href="pos.css">
     <link rel="stylesheet" href="fonts.css">
