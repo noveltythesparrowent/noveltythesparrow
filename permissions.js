@@ -23,7 +23,7 @@ allow(STAFF, 'POST /api/customers/quick');
 // Warehouse staff: their own portal and nothing else
 allow(WAREHOUSE,
     'POST /api/warehouse/receive', 'POST /api/warehouse/send', 'POST /api/warehouse/count',
-    'PUT /api/warehouse/items/:id', 'POST /api/warehouse/deliveries/:id/cancel',
+    'POST /api/warehouse/items', 'PUT /api/warehouse/items/:id', 'POST /api/warehouse/deliveries/:id/cancel',
     'POST /api/warehouse/suppliers', 'PUT /api/warehouse/suppliers/:id', 'POST /api/warehouse/supplier-return');
 // Money paid to a supplier is recorded by a manager
 allow(MANAGERS, 'POST /api/warehouse/suppliers/:id/payment');

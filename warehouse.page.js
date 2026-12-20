@@ -66,6 +66,7 @@
             $('fLow').textContent = data.products.filter(lowHere).length.toLocaleString();
             $('fTransit').textContent = data.transfers.filter(t => t.status === 'In Transit').length.toLocaleString();
             $('itemList').innerHTML = data.products.map(p => `<option value="${esc(label(p))}">`).join('');
+            $('categoryList').innerHTML = [...new Set(data.products.map(p => p.category).filter(Boolean))].sort().map(c => `<option value="${esc(c)}">`).join('');
             drawStock(); drawDeliveries(); drawLines('receive'); drawLines('send'); showStock();
         }
 
@@ -87,11 +88,28 @@
                     : p.shop === 0 ? '<span class="tag bad">Shop is out</span>'
                     : needsRestock(p) ? '<span class="tag warn">Shop needs restock</span>'
                     : lowHere(p) ? '<span class="tag warn">Low in warehouse</span>' : '<span class="tag good">Enough</span>';
+                const unpriced = p.needs_price ? ' <span class="tag warn">Needs a price</span>' : '';
                 return `<tr><td><strong>${esc(p.name)}</strong><br><span style="color:#5f6470;font-size:13px">${esc(p.barcode)}${p.category ? ', ' + esc(p.category) : ''}</span></td>
-                    <td class="num">${p.warehouse}</td><td class="num">${p.shop}</td><td class="num">${p.reorder_level ?? 0}</td><td>${tag}</td>
+                    <td class="num">${p.warehouse}</td><td class="num">${p.shop}</td><td class="num">${p.reorder_level ?? 0}</td><td>${tag}${unpriced}</td>
                     <td style="white-space:nowrap;text-align:right"><button class="btn small" data-count="${p.id}">Count</button> <button class="btn small" data-edit="${p.id}">Edit</button></td></tr>`;
             }).join('') || '<tr><td colspan="6">No items match.</td></tr>';
         }
+
+        // Print / export (table-export.js): barcode and category in their own columns, and every shop's stock
+        const statusText = p => p.shop < 0 ? 'Shop sold below zero' : p.shop === 0 ? 'Shop is out' : needsRestock(p) ? 'Shop needs restock' : lowHere(p) ? 'Low in warehouse' : 'Enough';
+        const short = n => (String(n).replace(/^NOVELTY THE SPARROW ENTERPRISE\s*-?\s*/i, '').trim() || String(n)).replace(/\w\S*/g, w => w[0].toUpperCase() + w.slice(1).toLowerCase());
+        const stockExport = {
+            title: 'Warehouse stock',
+            get columns() { return ['Item', 'Barcode', 'Category', 'Warehouse', ...(data.shops || []).map(n => `At ${short(n)}`), 'Reorder at', 'Status', 'Needs a price']; },
+            scopes: [{ id: 'shown', label: 'Items that match the search and filter' }, { id: 'all', label: 'Every item on the list' }],
+            rows: scope => {
+                const q = $('search').value.trim().toLowerCase(), want = $('filter').value;
+                const list = scope === 'all' ? data.products : data.products.filter(p =>
+                    (!q || `${p.name} ${p.barcode} ${p.category || ''}`.toLowerCase().includes(q)) && (want === 'all' || (want === 'restock' ? needsRestock(p) : lowHere(p))));
+                return list.map(p => [p.name, p.barcode, p.category || '', p.warehouse, ...(data.shops || []).map(n => p.at?.[n] ?? 0), p.reorder_level ?? 0, statusText(p), p.needs_price ? 'Yes' : '']);
+            }
+        };
+        $('stockRows').closest('table')._export = stockExport;
 
         function drawDeliveries() {
             const kind = { 'In Transit': 'warn', Received: 'good', Cancelled: '' };
@@ -127,6 +145,8 @@
 
         // What is in stock for the item being picked, before anything moves
         function showStock() {
+            // Typed or scanned something that is not on the list: offer to add it
+            $('rMissing').hidden = !$('rItem').value.trim() || !!findItem($('rItem').value);
             for (const [input, out] of [['rItem', 'rStock'], ['sItem', 'sStock'], ['retItem', 'retStock']]) {
                 const p = findItem($(input).value);
                 const to = input === 'sItem' ? $('sShop').value : data.shop;
@@ -137,7 +157,7 @@
         function addLine(kind, prefix) {
             const p = findItem($(prefix + 'Item').value);
             const qty = Number($(prefix + 'Qty').value);
-            if (!p) return say('Pick an item from the list', true);
+            if (!p) return say(kind === 'receive' ? 'Pick an item from the list, or add it as a new item' : 'Pick an item from the list', true);
             if (!Number.isInteger(qty) || qty < 1) return say('Enter a whole quantity of at least 1', true);
             const line = { id: p.id, qty };
             if (kind === 'receive' && $('rCost')) line.cost = $('rCost').value;
@@ -245,6 +265,41 @@
             const body = { name: $('eName').value, category: $('eCategory').value, selling_unit: $('eUnit').value,
                 packaging_unit: $('ePack').value, conversion_rate: $('ePer').value, reorder_level: $('eReorder').value };
             if (await save('items/' + current.id, 'PUT', body, 'Item details saved')) $('editDialog').close();
+        });
+
+        /* New items */
+        let newFromReceive = false;
+        function newItemForm(typed = '', fromReceive = false) {
+            newFromReceive = fromReceive;
+            $('newForm').reset();
+            // A scanned code goes in the barcode box, anything else is the name
+            if (/^\S+$/.test(typed) && /\d{4,}/.test(typed)) $('nBarcode').value = typed; else $('nName').value = typed;
+            $('nPriceNote').hidden = isManager;
+            // Stock arriving now is entered on the receive form instead
+            $('newForm').querySelectorAll('h3, h3 + .grid2').forEach(el => { el.hidden = fromReceive; });
+            $('newDialog').showModal();
+            $('nName').focus();
+        }
+        $('newItem').addEventListener('click', () => newItemForm($('search').value.trim()));
+        $('rNew').addEventListener('click', () => newItemForm($('rItem').value.trim(), true));
+        // A scanner's Enter in the barcode box moves on instead of saving half an item
+        $('nBarcode').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('nCategory').focus(); } });
+        $('newForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            if (saving) return;
+            const body = { name: $('nName').value, barcode: $('nBarcode').value, category: $('nCategory').value, selling_unit: $('nUnit').value,
+                packaging_unit: $('nPack').value, conversion_rate: $('nPer').value, reorder_level: $('nReorder').value };
+            if (isManager) { body.price = $('nPrice').value; body.cost = $('nCost').value; }
+            if (!newFromReceive) Object.assign(body, { qty: $('nQty').value, supplier_id: $('nSupplier').value, batch: $('nBatch').value, expiry: $('nExpiry').value });
+            saving = true;
+            try {
+                const out = await api('items', 'POST', body);
+                $('newDialog').close();
+                say(`${body.name.trim()} is on the list (barcode ${out.barcode}).${out.needs_price ? ' A manager needs to set its price before it is sold.' : ''}`);
+                await load();
+                const made = data.products.find(p => p.id === out.id);
+                if (newFromReceive && made) { $('rItem').value = label(made); showStock(); $('rQty').focus(); }
+            } catch (err) { say(err.message, true); } finally { saving = false; }
         });
 
         /* Suppliers */
