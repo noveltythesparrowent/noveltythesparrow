@@ -1,5 +1,7 @@
 /** Routes: inventory. */
 const branchPrices = require('../branch-prices');
+
+const { ownShopFor, productInShop, copyInShop } = require('../shop-products');
 module.exports = (app, { PAGE_ROLES, authenticateToken, company, guardPageRoute, hideCosts, inTransaction, logActivity, pool, resolveBranchStockFromLevels, upload, xlsx }) => {
 app.get('/warehouse', guardPageRoute(PAGE_ROLES.WAREHOUSE, 'warehouse.html'));
 
@@ -427,10 +429,12 @@ app.post('/api/products', authenticateToken, async (req, res) => {
         const stockValue = parseInt(stock) || 0;
         const stockLevels = JSON.stringify({ [userBranch]: stockValue });
 
-        // Check if a soft-deleted product with the same barcode+name already exists
+        const ownShop = ownShopFor(req.user, userBranch);
+        // Check if a soft-deleted product with the same barcode+name already exists (in this shop)
         const deletedRes = await pool.query(
-            `SELECT id FROM products WHERE barcode = $1 AND name = $2 AND tenant_id = $3 AND deleted_at IS NOT NULL LIMIT 1`,
-            [barcode, name, req.user.tenant_id]
+            `SELECT id FROM products WHERE barcode = $1 AND name = $2 AND tenant_id = $3 AND deleted_at IS NOT NULL
+               AND COALESCE(shop, '') = COALESCE($4, '') LIMIT 1`,
+            [barcode, name, req.user.tenant_id, ownShop]
         );
 
         if (deletedRes.rows.length > 0) {
@@ -455,9 +459,9 @@ app.post('/api/products', authenticateToken, async (req, res) => {
 
         // Fresh INSERT — no deleted record found for this barcode
         await pool.query(
-            `INSERT INTO products (barcode, name, category, price, stock, stock_levels, cost_price, selling_unit, packaging_unit, conversion_rate, reorder_level, track_batch, track_expiry, tenant_id) 
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
-            [barcode, name, category, price, stockValue, stockLevels, cost_price || 0, selling_unit || 'Unit', packaging_unit || 'Box', conversion_rate || 1, reorder_level || 10, track_batch, track_expiry, req.user.tenant_id]
+            `INSERT INTO products (barcode, name, category, price, stock, stock_levels, cost_price, selling_unit, packaging_unit, conversion_rate, reorder_level, track_batch, track_expiry, tenant_id, shop) 
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+            [barcode, name, category, price, stockValue, stockLevels, cost_price || 0, selling_unit || 'Unit', packaging_unit || 'Box', conversion_rate || 1, reorder_level || 10, track_batch, track_expiry, req.user.tenant_id, ownShop]
         );
 
         // Insert Batch if provided and stock > 0
@@ -713,7 +717,9 @@ app.post('/api/products/bulk', authenticateToken, upload.single('file'), async (
                 const barcodeProvided = findColumn(['barcode', 'sku', 'productcode']).toString().trim();
 
                 if (barcodeProvided) {
-                    const barcodeRes = await pool.query('SELECT * FROM products WHERE barcode = $1 AND tenant_id = $2', [barcodeProvided, req.user.tenant_id]);
+                    const barcodeRes = await pool.query(
+                        `SELECT * FROM products WHERE barcode = $1 AND tenant_id = $2 AND deleted_at IS NULL AND (shop IS NULL OR LOWER(shop) = LOWER($3))
+                         ORDER BY (LOWER(COALESCE(shop, '')) = LOWER($3)) DESC, id LIMIT 1`, [barcodeProvided, req.user.tenant_id, userBranch]);
                     if (barcodeRes.rows.length > 0) {
                         existingProduct = barcodeRes.rows[0];
                         barcode = barcodeProvided;
@@ -723,8 +729,9 @@ app.post('/api/products/bulk', authenticateToken, upload.single('file'), async (
                 // If not found by barcode, try finding by Name + Category (Case-Insensitive)
                 if (!existingProduct) {
                     const nameCatRes = await pool.query(
-                        'SELECT * FROM products WHERE LOWER(name) = LOWER($1) AND LOWER(category) = LOWER($2) AND tenant_id = $3',
-                        [name, category, req.user.tenant_id]
+                        `SELECT * FROM products WHERE LOWER(name) = LOWER($1) AND LOWER(category) = LOWER($2) AND tenant_id = $3 AND deleted_at IS NULL
+                           AND (shop IS NULL OR LOWER(shop) = LOWER($4)) ORDER BY (LOWER(COALESCE(shop, '')) = LOWER($4)) DESC, id LIMIT 1`,
+                        [name, category, req.user.tenant_id, userBranch]
                     );
                     if (nameCatRes.rows.length > 0) {
                         existingProduct = nameCatRes.rows[0];
@@ -780,9 +787,9 @@ app.post('/api/products/bulk', authenticateToken, upload.single('file'), async (
 
                     // Insert brand new product
                     await pool.query(
-                        `INSERT INTO products (barcode, name, category, price, cost_price, stock, stock_levels, selling_unit, packaging_unit, conversion_rate, reorder_level, track_batch, track_expiry, tenant_id)
-                         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, true, true, $12)`,
-                        [barcode, name, category, price, cost, stock, stockLevels, sellingUnit, packagingUnit, conversionRate, reorderLevel, req.user.tenant_id]
+                        `INSERT INTO products (barcode, name, category, price, cost_price, stock, stock_levels, selling_unit, packaging_unit, conversion_rate, reorder_level, track_batch, track_expiry, tenant_id, shop)
+                         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, true, true, $12, $13)`,
+                        [barcode, name, category, price, cost, stock, stockLevels, sellingUnit, packagingUnit, conversionRate, reorderLevel, req.user.tenant_id, ownShopFor(req.user, userBranch)]
                     );
                 }
 
@@ -824,7 +831,8 @@ app.post('/api/products/bulk', authenticateToken, upload.single('file'), async (
                 for (const item of stockTakeItems) {
                     // the count to compare with is this shop's own figure, not the total across shops
                     const sysRes = await pool.query(
-                        'SELECT COALESCE((stock_levels->>$2)::int, 0) AS branch_stock FROM products WHERE barcode = $1',
+                        `SELECT COALESCE((stock_levels->>$2)::int, 0) AS branch_stock FROM products WHERE barcode = $1 AND deleted_at IS NULL
+                           AND (shop IS NULL OR LOWER(shop) = LOWER($2)) ORDER BY (LOWER(COALESCE(shop, '')) = LOWER($2)) DESC, id LIMIT 1`,
                         [item.barcode, userBranch]
                     );
                     const systemCount = (sysRes.rows[0] && sysRes.rows[0].branch_stock) || 0;
@@ -1238,7 +1246,7 @@ app.post('/api/transfers', authenticateToken, async (req, res) => {
         for (const item of items) {
             // Get current product stock data using product_id instead of barcode
             const checkRes = await client.query(`
-                SELECT stock, stock_levels, barcode, id FROM products WHERE id = $1 AND tenant_id = $2 FOR UPDATE
+                SELECT stock, stock_levels, barcode, id, shop FROM products WHERE id = $1 AND tenant_id = $2 FOR UPDATE
             `, [item.product_id, req.user.tenant_id]);
 
             if (checkRes.rows.length === 0) {
@@ -1246,7 +1254,9 @@ app.post('/api/transfers', authenticateToken, async (req, res) => {
             }
 
             const product = checkRes.rows[0];
-
+            if (product.shop && String(product.shop).toLowerCase() !== String(mappedFrom).toLowerCase()) {
+                throw new Error(`${item.barcode || product.barcode} at ${product.shop} cannot be sent from ${mappedFrom}: pick ${mappedFrom}'s own product`);
+            }
             // Determine location stock - check multiple possible keys
             let stockLevels = product.stock_levels || {};
             if (typeof stockLevels === 'string') {
@@ -1334,8 +1344,9 @@ app.post('/api/transfers/:id/receive', authenticateToken, async (req, res) => {
         const items = typeof transfer.items === 'string' ? JSON.parse(transfer.items) : transfer.items;
 
         // Add Stock to Destination Location and restore to Global Total Stock
-        for (const item of items) {
-
+        for (const sent of items) {
+            // Stock lands on the receiving shop's own copy of the product (made if it has none yet)
+            const item = { ...sent, product_id: await copyInShop(client, sent.product_id, transfer.to_location, req.user.tenant_id || 1) };
             // Get current stock before update
             const currentStockRes = await client.query('SELECT stock, stock_levels FROM products WHERE id = $1 AND tenant_id = $2 FOR UPDATE', [item.product_id, req.user.tenant_id]);
             const currentStock = currentStockRes.rows[0];
@@ -1416,10 +1427,9 @@ app.post('/api/stock-take', authenticateToken, async (req, res) => {
         await client.query('BEGIN');
         for (const adj of adjustments) {
             // Get current stock info to calculate variance
-            const resProd = await client.query('SELECT stock, stock_levels FROM products WHERE barcode = $1 AND tenant_id = $2', [adj.barcode, req.user.tenant_id]);
-            if (resProd.rows.length === 0) continue;
-
-            const product = resProd.rows[0];
+            // One product only: the one counted (by id), or this shop's product with that barcode
+            const { product } = await productInShop(client, { id: parseInt(adj.id) || null, barcode: adj.barcode, shop: userBranch, tenantId: req.user.tenant_id || 1, lock: true });
+            if (!product) continue;
             const stockLevels = product.stock_levels || {};
             const currentBranchStock = parseInt(stockLevels[userBranch] || 0);
             const newBranchStock = parseInt(adj.physicalQty);
@@ -1434,14 +1444,14 @@ app.post('/api/stock-take', authenticateToken, async (req, res) => {
                             ARRAY[$2::text], 
                             to_jsonb($3::int)
                         )
-                    WHERE barcode = $4
-                `, [variance, userBranch, newBranchStock, adj.barcode]);
+                    WHERE id = $4
+                `, [variance, userBranch, newBranchStock, product.id]);
 
                 // Log audit
                 await client.query(`
                     INSERT INTO inventory_audit_log (action_type, product_barcode, quantity_before, quantity_after, reference_id, reference_type, user_id, branch_id, notes)
                     VALUES ('Stock Take', $1, $2, $3, NULL, 'Stock Take', $4, $5, 'Quick Update')
-                `, [adj.barcode, currentBranchStock, newBranchStock, req.user.id, req.user.store_id || 1]);
+                `, [product.barcode, currentBranchStock, newBranchStock, req.user.id, req.user.store_id || 1]);
             }
         }
         await client.query('COMMIT');
@@ -1641,7 +1651,7 @@ app.post('/api/batches', authenticateToken, async (req, res) => {
 
 // 10. Create stock adjustment
 app.post('/api/stock-adjustments', authenticateToken, async (req, res) => {
-    const { product_barcode, adjustment_type, quantity_adjusted, reason, branch_id } = req.body;
+    const { product_barcode, product_id, adjustment_type, quantity_adjusted, reason, branch_id } = req.body;
     const change = Number(quantity_adjusted);
     if (!Number.isInteger(change) || !change) return res.status(400).json({ message: 'Enter a whole quantity' });
 
@@ -1649,15 +1659,19 @@ app.post('/api/stock-adjustments', authenticateToken, async (req, res) => {
         const result = await inTransaction(async client => {
             const branch = (await client.query('SELECT name FROM branches WHERE id = $1', [branch_id])).rows[0];
             const branchName = branch ? branch.name : 'Main Warehouse';
+            // One product only: never every product that shares the barcode
+            const found = await productInShop(client, { id: parseInt(product_id) || null, barcode: product_barcode, shop: branchName, tenantId: req.user.tenant_id || 1, lock: true });
+            if (!found.product) throw Object.assign(new Error(found.reason || 'Unknown product'), { status: found.reason ? 409 : 404 });
+            const target = found.product;
             if (change < 0) {
-                const held = (await client.query('SELECT COALESCE((stock_levels->>$2::text)::int, 0) AS held FROM products WHERE barcode = $1 FOR UPDATE', [product_barcode, branchName])).rows[0];
-                if (held && held.held + change < 0) throw Object.assign(new Error(`Only ${Math.max(held.held, 0)} at ${branchName}, so ${-change} cannot be taken off`), { status: 409 });
+                const held = Number((target.stock_levels || {})[branchName] || 0);
+                if (held + change < 0) throw Object.assign(new Error(`Only ${Math.max(held, 0)} at ${branchName}, so ${-change} cannot be taken off`), { status: 409 });
             }
             const saved = await client.query(`
                 INSERT INTO stock_adjustments (product_barcode, adjustment_type, quantity_adjusted, reason, approver_id, branch_id, approved_at)
                 VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP)
                 RETURNING id
-            `, [product_barcode, adjustment_type, change, reason, req.user.id, branch_id]);
+            `, [target.barcode, adjustment_type, change, reason, req.user.id, branch_id]);
             const updated = await client.query(`
                 UPDATE products
                 SET stock = COALESCE(stock, 0) + $1::int,
@@ -1666,15 +1680,15 @@ app.post('/api/stock-adjustments', authenticateToken, async (req, res) => {
                         ARRAY[$3::text],
                         to_jsonb(COALESCE((stock_levels->>$3::text)::int, 0) + $1::int)
                     )
-                WHERE barcode = $2
+                WHERE id = $2
                 RETURNING stock
-            `, [change, product_barcode, branchName]);
+            `, [change, target.id, branchName]);
             if (!updated.rowCount) throw new Error('Unknown product');
             const after = Number(updated.rows[0].stock);
             await client.query(`
                 INSERT INTO inventory_audit_log (action_type, product_barcode, quantity_before, quantity_after, reference_id, reference_type, user_id, branch_id, notes)
                 VALUES ('Stock Adjustment', $1, $2, $3, $4, 'Adjustment', $5, $6, $7)
-            `, [product_barcode, after - change, after, saved.rows[0].id, req.user.id, branch_id, reason]);
+            `, [target.barcode, after - change, after, saved.rows[0].id, req.user.id, branch_id, reason]);
             return saved;
         });
 

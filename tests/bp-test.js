@@ -89,6 +89,35 @@ const LEGON = 'NOVELTY THE SPARROW ENTERPRISE -LEGON', DZ = 'NOVELTY THE SPARROW
   r = await req(dzm, 'PUT', '/api/products/' + m.id, { barcode: m.barcode, name: m.name, category: m.category, price: 22, cost_price: 7, selling_unit: 'Unit', packaging_unit: 'Box', conversion_rate: 1, reorder_level: 10, stock_levels: m.stock_levels });
   ok('Dzorwulu manager changes the Dzorwulu product\'s price only', r.s === 200 && Number((await prow(2)).price) === 22 && Number((await prow(1)).price) === 15, r.s);
 
+  // ---- stock screens change one product, the right shop's
+  const lgm = await (async () => { await db.query("INSERT INTO users (name,email,password,role,store_id,store_location,status) VALUES ('lgm','lgm@a.com',$1,'manager',$2,$3,'Active')", [hash, await shop(LEGON), LEGON]); return login('lgm@a.com'); })();
+  // shared barcode 9002 across shops: an adjustment at Legon by barcode changes only... it is ambiguous (CAN and TRAY): refused
+  r = await req(lgm, 'POST', '/api/stock-adjustments', { product_barcode: '9002', adjustment_type: 'Damage', quantity_adjusted: -1, reason: 't', branch_id: await shop(LEGON) });
+  ok('adjustment on a shared barcode asks which product', r.s === 409 && /pick/.test(r.j.message || ''), JSON.stringify(r));
+  const canLg = await prow(4), canDzB = await prow(5);
+  r = await req(lgm, 'POST', '/api/stock-adjustments', { product_id: canLg.id, product_barcode: '9002', adjustment_type: 'Damage', quantity_adjusted: -1, reason: 't', branch_id: await shop(LEGON) });
+  ok('adjustment by product changes that product only', r.s === 200 && (await prow(4)).stock === canLg.stock - 1 && (await prow(5)).stock === canDzB.stock && (await prow(6)).stock === 3, JSON.stringify(r));
+  r = await req(lgm, 'POST', '/api/stock-adjustments', { product_barcode: '9001', adjustment_type: 'Found', quantity_adjusted: 2, reason: 't', branch_id: await shop(LEGON) });
+  ok('adjustment by barcode changes this shop\'s copy only', r.s === 200 && (await prow(1)).stock === 11 && (await prow(2)).stock === 8 && (await prow(3)).stock === 5, JSON.stringify(r));
+  r = await req(lgm, 'POST', '/api/stock-adjustments', { product_barcode: '', adjustment_type: 'Found', quantity_adjusted: 1, reason: 't', branch_id: await shop(LEGON) });
+  ok('no barcode: refused, nothing changes', r.s === 409 && (await prow(10)).stock === 1, JSON.stringify(r));
+  // stock take by id
+  r = await req(lgm, 'POST', '/api/stock-take', { adjustments: [{ id: mushLg.id, barcode: '9001', physicalQty: 20 }, { id: sugar.id, barcode: '', physicalQty: 7 }] });
+  ok('stock take sets the counted product only', r.s === 200 && (await prow(1)).stock === 20 && (await prow(2)).stock === 8 && (await prow(10)).stock === 7, JSON.stringify(r));
+  // transfer Legon -> Dzorwulu lands on Dzorwulu's own copy; sugar (Legon only) gets a Dzorwulu copy
+  r = await req(lgm, 'POST', '/api/transfers', { from: LEGON, to: DZ, items: [{ product_id: mushLg.id, barcode: '9001', qty: 5 }, { product_id: sugar.id, barcode: '', qty: 2 }] });
+  ok('transfer from Legon takes Legon stock', r.s === 200 && (await prow(1)).stock === 15 && (await prow(10)).stock === 5, JSON.stringify(r));
+  r = await req(lgm, 'POST', '/api/transfers', { from: LEGON, to: DZ, items: [{ product_id: mushDz.id, barcode: '9001', qty: 1 }] });
+  ok('a shop cannot send another shop\'s product', r.s >= 400 && /cannot be sent/.test(r.j.message || ''), JSON.stringify(r));
+  const tr = (await db.query("SELECT id FROM stock_transfers ORDER BY id DESC LIMIT 1")).rows[0];
+  r = await req(dzm, 'POST', `/api/transfers/${tr.id}/receive`, {});
+  const sugarDz = (await db.query("SELECT * FROM products WHERE name = 'LOOSE SUGAR' AND shop = $1", [DZ])).rows[0];
+  ok('received stock lands on Dzorwulu\'s own copies', r.s === 200 && (await prow(2)).stock === 13 && (await prow(1)).stock === 15 && sugarDz && sugarDz.stock === 2 && Number(sugarDz.price) === 5, JSON.stringify(r) + ' ' + JSON.stringify(sugarDz && sugarDz.stock));
+  ok('Dzorwulu till now has the sugar', (await till(dz)).some(x => sugarDz && x.id === sugarDz.id));
+  // the warehouse works with the main shop's products
+  const wh = (await req(admin, 'GET', '/api/warehouse/overview')).j;
+  ok('warehouse lists only the main shop\'s and shared products', Array.isArray(wh.products) && !wh.products.some(x => x.id === mushLg.id), wh.products && wh.products.length);
+
   await db.end();
   console.log('failures ' + fails);
   process.exit(fails ? 1 : 0);

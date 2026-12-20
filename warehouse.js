@@ -5,6 +5,7 @@
  * shop's sales reduce shop stock.
  */
 const WAREHOUSE = 'Main Warehouse';
+const { copyInShop } = require('./shop-products');
 
 class StockError extends Error {
     constructor(message, status = 400) { super(message); this.status = status; }
@@ -68,8 +69,9 @@ async function overview(db, user) {
     const products = (await db.query(
         `SELECT id, barcode, name, category, selling_unit, packaging_unit, conversion_rate, reorder_level, stock_levels,
             COALESCE((stock_levels->>$2)::int, 0) AS warehouse, COALESCE((stock_levels->>$3)::int, 0) AS shop
-         FROM products WHERE COALESCE(tenant_id, 1) = $1 AND deleted_at IS NULL ORDER BY name`,
-        [user.tenant_id || 1, WAREHOUSE, shop])).rows;
+         FROM products WHERE COALESCE(tenant_id, 1) = $1 AND deleted_at IS NULL
+           AND (shop IS NULL OR LOWER(shop) = LOWER($3)) ORDER BY name`,
+        [user.tenant_id || 1, WAREHOUSE, shop])).rows; // the warehouse stocks the main shop's products
     const transfers = (await db.query(
         `SELECT id, transfer_date, status, items, from_location, to_location, notes FROM stock_transfers
          WHERE from_location = $1 AND COALESCE(tenant_id, 1) = $2 ORDER BY id DESC LIMIT 50`,
@@ -230,7 +232,9 @@ async function settle(db, user, id, outcome) {
     const place = outcome === 'Received' ? transfer.to_location : WAREHOUSE;
     const items = typeof transfer.items === 'string' ? JSON.parse(transfer.items) : transfer.items;
     for (const item of items) {
-        const product = await lockProduct(db, user, item.product_id);
+        // Received: onto the receiving shop's own copy of the product (made if it has none yet)
+        const id = outcome === 'Received' ? await copyInShop(db, item.product_id, place, user.tenant_id || 1) : item.product_id;
+        const product = await lockProduct(db, user, id);
         await move(db, user, product, place, item.qty, outcome === 'Received' ? 'Received at shop' : 'Delivery cancelled', transfer.id, 'Transfer');
     }
     await db.query('UPDATE stock_transfers SET status = $1, confirmed_by = $2, confirmed_at = NOW() WHERE id = $3', [outcome, user.id, transfer.id]);

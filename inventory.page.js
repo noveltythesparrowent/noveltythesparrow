@@ -443,6 +443,13 @@
             renderStockTable();
         }
 
+        // Which shop a product belongs to: "Dzorwulu" for "NOVELTY THE SPARROW ENTERPRISE -DZORWULU"; shared products say so
+        function shopLabel(shop) {
+            if (!shop) return '<span style="color:#5f6470;">All shops</span>';
+            const short = String(shop).replace(/^NOVELTY THE SPARROW ENTERPRISE\s*-?\s*/i, '').trim() || shop;
+            return short.charAt(0).toUpperCase() + short.slice(1).toLowerCase();
+        }
+
         function renderStockTable() {
             const tbody = document.getElementById('inventoryTable');
             tbody.innerHTML = '';
@@ -450,7 +457,7 @@
             const pageData = filteredStock;
 
             if (!pageData || pageData.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:30px; color:#5f6470;">No products found matching criteria.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:30px; color:#5f6470;">No products found matching criteria.</td></tr>';
                 updatePagination('stock', 0, 1, stockRows);
                 updateLowStockKPI();
                 return;
@@ -477,6 +484,7 @@
                         <td data-label="Barcode">${p.barcode}</td>
                         <td data-label="Product Name" style="font-weight:600;">${p.name}</td>
                         <td data-label="Category">${p.category || 'General'}</td>
+                        <td data-label="Shop">${shopLabel(p.shop)}</td>
                         <td data-label="Price">${formatCurrency(p.price)}</td>
                         <td data-label="Quantity" data-stock="${branchStock}">
                             <span class="stock-badge ${stockClass}">${branchStock}</span>
@@ -2142,7 +2150,7 @@
                 <tr>
                     <td>${p.name} <br><small>${p.barcode}</small></td>
                     <td>${p.stock}</td>
-                    <td><input aria-label="Counted quantity" type="number" class="phys-qty" data-barcode="${p.barcode}" data-system="${p.stock}" value="${p.stock}" style="width:80px; padding:5px;" onchange="calcVariance(this)"></td>
+                    <td><input aria-label="Counted quantity" type="number" class="phys-qty" data-id="${p.id}" data-barcode="${p.barcode}" data-system="${p.stock}" value="${p.stock}" style="width:80px; padding:5px;" onchange="calcVariance(this)"></td>
                     <td class="variance">0</td>
                 </tr>
             `).join('');
@@ -2164,11 +2172,12 @@
             const adjustments = [];
             document.querySelectorAll('.phys-qty').forEach(input => {
                 const barcode = input.dataset.barcode;
+                const id = input.dataset.id;
                 const physicalQty = parseInt(input.value);
                 const systemQty = parseInt(input.dataset.system);
                 
                 if (physicalQty !== systemQty) {
-                    adjustments.push({ barcode, physicalQty });
+                    adjustments.push({ id, barcode, physicalQty }); // id: the one product counted
                 }
             });
 
@@ -2432,6 +2441,7 @@
                     <td data-label="System Stock">${sysCount}</td>
                     <td data-label="Physical Count">
                         <input aria-label="Counted quantity" type="number" class="stock-count-input" 
+                            data-id="${p.id}"
                             data-barcode="${p.barcode}" 
                             data-system="${sysCount}" 
                             value="${sysCount}" 
@@ -2512,7 +2522,7 @@
                         const system = parseInt(input.dataset.system);
                         const physical = parseInt(input.value);
                         if (!isNaN(physical) && system !== physical) {
-                            adjustments.push({ barcode: input.dataset.barcode, physicalQty: physical });
+                            adjustments.push({ id: input.dataset.id, barcode: input.dataset.barcode, physicalQty: physical });
                         }
                     });
                     

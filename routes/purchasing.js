@@ -211,8 +211,12 @@ app.post('/api/purchase-orders/:id/receive', authenticateToken, async (req, res)
         const branchId = req.user.store_id || 1;
         for (const item of itemsRes.rows) {
             // Fetch product details for conversion
-            const prodRes = await client.query('SELECT name, conversion_rate FROM products WHERE barcode = $1', [item.product_barcode]);
-            const product = prodRes.rows[0] || { name: 'ITEM', conversion_rate: 1 };
+            // One product: the main shop's (the warehouse stocks the main shop's products), never every copy of the barcode
+            const mainShop = (await client.query('SELECT name FROM branches WHERE deleted_at IS NULL ORDER BY is_main DESC NULLS LAST, id LIMIT 1')).rows[0]?.name || '';
+            const prodRes = await client.query(
+                `SELECT id, name, conversion_rate FROM products WHERE barcode = $1 AND deleted_at IS NULL AND (shop IS NULL OR LOWER(shop) = LOWER($2))
+                 ORDER BY (LOWER(COALESCE(shop, '')) = LOWER($2)) DESC, id LIMIT 1`, [item.product_barcode, mainShop]);
+            const product = prodRes.rows[0] || { id: 0, name: 'ITEM', conversion_rate: 1 };
 
             // Determine quantity to receive (use user input if available, else PO quantity)
             let qtyToReceive = item.quantity;
@@ -241,8 +245,8 @@ app.post('/api/purchase-orders/:id/receive', authenticateToken, async (req, res)
                         ARRAY[$3::text], 
                         to_jsonb(COALESCE((stock_levels->>$3)::int, 0) + $1)
                     )
-                WHERE barcode = $2
-            `, [totalUnits, item.product_barcode, branchName]);
+                WHERE id = $2
+            `, [totalUnits, product.id, branchName]);
 
             // Auto-generate if missing
             const itemCode = product.name.substring(0, 3).toUpperCase().replace(/\s/g, '');
@@ -282,8 +286,8 @@ app.post('/api/purchase-orders/:id/receive', authenticateToken, async (req, res)
             // Log to inventory_audit_log
             await client.query(`
                 INSERT INTO inventory_audit_log (action_type, product_barcode, quantity_before, quantity_after, reference_id, reference_type, user_id, branch_id)
-                SELECT 'Stock In', $1::varchar, stock - $2, stock, $3, 'Purchase Order', $4, $5 FROM products WHERE barcode = $1
-            `, [item.product_barcode, totalUnits, id, req.user.id, branchId]);
+                SELECT 'Stock In', $1::varchar, stock - $2, stock, $3, 'Purchase Order', $4, $5 FROM products WHERE id = $6
+            `, [item.product_barcode, totalUnits, id, req.user.id, branchId, product.id]);
         }
 
         // Update PO status
