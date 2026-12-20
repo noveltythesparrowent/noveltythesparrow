@@ -1693,16 +1693,37 @@
 
         let lastTransactionId = null;
         let creditOverrideCode = null;
+        // After a sale: the receipt prints straight away and the till is ready for the next customer.
+        // The receipt loads in a hidden frame, so the till is not reloaded after every sale.
         function handlePostPayment(id, isReturn = false) {
             lastTransactionId = id;
-
-            const modal = document.getElementById('receiptPromptModal');
-            const title = modal.querySelector('h3');
-
-            title.textContent = isReturn ? "Return Successful!" : "Sale Successful!";
             notify(isReturn ? "Return Processed Successfully!" : "Transaction Completed Successfully!", "success");
-            document.getElementById('receiptPromptModal').classList.add('active');
+            clearCart();
+            printReceipt(id);
+            refreshProducts(); // stock figures after the sale
+            setPayButtons(true);
+            document.getElementById('barcodeInput')?.focus();
         }
+
+        function printReceipt(id) {
+            document.getElementById('receiptPrintFrame')?.remove();
+            const frame = document.createElement('iframe');
+            frame.id = 'receiptPrintFrame';
+            frame.title = 'Receipt';
+            frame.setAttribute('aria-hidden', 'true');
+            // Off screen but full size: some browsers print a zero-size frame blank
+            frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:420px;height:900px;border:0;';
+            frame.src = `receipt?id=${encodeURIComponent(id)}&print=1&embed=1`;
+            document.body.appendChild(frame);
+            // The receipt says when it has printed; the frame goes in any case after a minute
+            setTimeout(() => frame.remove(), 60000);
+        }
+        window.addEventListener('message', e => {
+            if (e.origin === location.origin && e.data === 'receipt-printed') {
+                document.getElementById('receiptPrintFrame')?.remove();
+                document.getElementById('barcodeInput')?.focus();
+            }
+        });
 
         /* CREDIT SALE LOGIC */
         let allCreditCustomers = [];
@@ -2189,7 +2210,7 @@
 
             document.getElementById('btnPrintReceipt').onclick = () => {
                 if (lastTransactionId) {
-                    window.location.href = `receipt?id=${lastTransactionId}`;
+                    window.location.href = `receipt?id=${lastTransactionId}&print=1`;
                 }
             };
         });

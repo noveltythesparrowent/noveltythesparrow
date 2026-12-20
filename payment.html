@@ -638,7 +638,7 @@
                 if (!response.ok || !data.success) return retry(data.message || 'Payment was not recorded');
 
                 localStorage.removeItem('currentPaymentId');
-                const go = () => { window.location.href = `receipt?id=${transactionId}`; };
+                const go = () => { window.location.href = `receipt?id=${transactionId}&print=1`; };
                 if (!successMessage) return go();
                 document.getElementById('modalMessage').textContent = successMessage;
                 document.getElementById('successModal').style.display = 'flex';
