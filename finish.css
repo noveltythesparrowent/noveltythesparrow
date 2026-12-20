@@ -80,6 +80,7 @@ body:has(> .sidebar) { margin: 0; }
 .ws-quick-link:hover { background: #f8f9fa; border-color: #7a0a14; color: #7a0a14; }
 .ws-quick-link.primary { background: #7a0a14; border-color: #7a0a14; color: #ffffff; }
 .ws-quick-link.primary:hover { background: #5e0003; border-color: #5e0003; color: #ffffff; }
+.ws-ico { flex: none; }
 
 .main-content {
     max-width: none !important;
@@ -331,13 +332,19 @@ body > footer a, .main-content ~ footer a { color: #7a0a14 !important; text-deco
 }
 @media print { .ws-topbar, .sidebar, .mobile-menu-btn { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { .main-content .menu-card { transition: none; } }
-@media (max-width: 480px) { .ws-topbar, .ws-topbar-right { flex-wrap: wrap !important; } .ws-date { display: none; } }
-
-/* Phones: the shared top bar stays inside the screen and wraps */
+/* Phones: the shared top bar is one slim row inside the screen. The shop name shortens with "…",
+   the buttons show their icon only (their name stays for screen readers and as a tooltip) and
+   Online/Offline is its coloured dot. */
 @media (max-width: 600px) {
-  html body .ws-topbar { margin-left: 0 !important; margin-right: 0 !important; max-width: 100%; box-sizing: border-box; flex-wrap: wrap !important; }
-  html body .ws-topbar-right { flex: 1 1 100%; width: 100%; max-width: 100%; margin: 0; flex-wrap: wrap !important; justify-content: flex-start; min-width: 0; }
-  html body .ws-topbar-right > * { max-width: 100%; }
+  html body .ws-topbar { margin-left: 0 !important; margin-right: 0 !important; max-width: 100%; box-sizing: border-box; flex-wrap: nowrap !important; gap: 8px; min-height: 52px; }
+  html body .ws-topbar-left { flex: 1 1 auto; min-width: 0; }
+  html body .ws-suite-pill { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  html body .ws-suite-role { display: none; } /* phones: just the shop or company, e.g. "Dzorwulu" */
+  html body .ws-topbar-right { flex: none; width: auto; margin: 0; flex-wrap: nowrap !important; gap: 6px; }
+  html body .ws-topbar .ws-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  html body .ws-quick-link { width: 36px; min-height: 36px; padding: 0; justify-content: center; }
+  html body .ws-online-badge { padding: 0; width: 22px; height: 36px; justify-content: center; background: none; }
+  html body .ws-online-badge::before { width: 9px; height: 9px; }
 }
 
 /* Hold the top bar's place until it is drawn, so the page does not jump */

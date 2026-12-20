@@ -76,33 +76,46 @@
         if (!host || host.querySelector('.ws-topbar')) return;
         const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const isCompany = role === 'company' || role === 'business_client';
+        // "NOVELTY THE SPARROW ENTERPRISE -DZORWULU" -> "Dzorwulu": the business name is already on every page
+        const shortShop = name => {
+            const s = String(name || '').replace(/^NOVELTY THE SPARROW ENTERPRISE\s*-?\s*/i, '').trim() || String(name || '');
+            return s.replace(/\w\S*/g, w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+        };
+        // Small built-in icons, so the buttons still show when the icon font does not load
+        const icon = d => `<svg class="ws-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+        const ICON_TILL = icon('<rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V5h10v6M10 8h4M7 15h2M11 15h2M15 15h2"/>');
+        const ICON_DAY = icon('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 15l2 2 4-4"/>');
+        const ICON_REPORTS = icon('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>');
+        const ICON_USER = icon('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>');
+        const link = (href, cls, ico, label, title) =>
+            `<a href="${href}" class="ws-quick-link${cls ? ' ' + cls : ''}" title="${esc(title || label)}" aria-label="${esc(title || label)}">${ico}<span class="ws-label">${esc(label)}</span></a>`;
         const suiteName = role === 'ceo' ? 'Executive Suite'
             : role === 'admin' ? 'Enterprise Admin'
             : isCompany ? `Business Portal${payload.company_name ? ' · ' + payload.company_name : ''}`
             : role === 'warehouse' ? 'Warehouse Operations'
-            : `Store Management${payload.store_location ? ' · ' + payload.store_location : ''}`;
+            : `Store Management${payload.store_location ? ' · ' + shortShop(payload.store_location) : ''}`;
         const dateLabel = new Date().toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
         let quickActions = '';
         if (['admin', 'manager', 'store_manager'].includes(role)) {
-            quickActions = `<a href="/pos" class="ws-quick-link primary"><i class="fas fa-cash-register"></i> Open POS till</a>`
-                + `<a href="/day-report" class="ws-quick-link">End of day</a>`;
+            quickActions = link('/pos', 'primary', ICON_TILL, 'Open POS till') + link('/day-report', '', ICON_DAY, 'End of day');
         } else if (role === 'ceo') {
-            quickActions = `<a href="/analytics" class="ws-quick-link">Reports</a>`
-                + `<a href="/day-report" class="ws-quick-link primary">End of day</a>`;
+            quickActions = link('/analytics', '', ICON_REPORTS, 'Reports') + link('/day-report', 'primary', ICON_DAY, 'End of day');
         }
 
         const profileHref = isCompany ? '/company-portal#company-profile' : '/profile';
         const bar = document.createElement('div');
         bar.className = 'ws-topbar';
         bar.innerHTML = `<div class="ws-topbar-left">
-                <span class="ws-suite-pill">${esc(suiteName)}</span>
+                <span class="ws-suite-pill" title="${esc(suiteName)}">${suiteName.includes(' · ')
+                    ? `<span class="ws-suite-role">${esc(suiteName.split(' · ')[0])} · </span><span class="ws-suite-place">${esc(suiteName.split(' · ').slice(1).join(' · '))}</span>`
+                    : esc(suiteName)}</span>
                 <span class="ws-date">${esc(dateLabel)}</span>
             </div>
             <div class="ws-topbar-right">
-                <span class="ws-online-badge" id="wsOnlineBadge">${navigator.onLine ? 'Online' : 'Offline'}</span>
+                <span class="ws-online-badge" id="wsOnlineBadge" role="status" title="${navigator.onLine ? 'Online' : 'Offline'}"><span class="ws-label">${navigator.onLine ? 'Online' : 'Offline'}</span></span>
                 ${quickActions}
-                <a href="${profileHref}" class="ws-quick-link" title="Account profile"><i class="fas fa-user-circle"></i> ${esc(payload.name || payload.company_name || payload.email || 'Account')}</a>
+                ${link(profileHref, 'ws-account', ICON_USER, payload.name || payload.company_name || payload.email || 'Account', 'Account profile')}
             </div>`;
         if (host.classList.contains('sv')) {
             bar.style.margin = '-24px -32px 20px';
@@ -114,7 +127,9 @@
         const syncOnline = () => {
             const b = document.getElementById('wsOnlineBadge');
             if (!b) return;
-            b.textContent = navigator.onLine ? 'Online' : 'Offline';
+            const state = navigator.onLine ? 'Online' : 'Offline';
+            b.innerHTML = `<span class="ws-label">${state}</span>`;
+            b.title = state;
             b.classList.toggle('offline', !navigator.onLine);
         };
         window.addEventListener('online', syncOnline);
