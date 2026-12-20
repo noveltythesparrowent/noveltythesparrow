@@ -275,6 +275,14 @@
             // A scanned code goes in the barcode box, anything else is the name
             if (/^\S+$/.test(typed) && /\d{4,}/.test(typed)) $('nBarcode').value = typed; else $('nName').value = typed;
             $('nPriceNote').hidden = isManager;
+            // Warehouse staff record what arrived; the manager sets the details and price
+            for (const id of ['nCategory', 'nUnit', 'nPack', 'nPer', 'nReorder', 'nPrice', 'nCost']) {
+                $(id).closest('.field').hidden = !isManager;
+                $(id).required = isManager && (id === 'nPer' || id === 'nReorder');
+            }
+            $('newDialog').querySelector('.sub').textContent = isManager
+                ? 'For goods that are not on the warehouse list yet. Every shop can then stock it.'
+                : 'Record the item and how many arrived. A manager sets its price and details.';
             // Stock arriving now is entered on the receive form instead
             $('newForm').querySelectorAll('h3, h3 + .grid2').forEach(el => { el.hidden = fromReceive; });
             $('newDialog').showModal();
@@ -295,7 +303,8 @@
             try {
                 const out = await api('items', 'POST', body);
                 $('newDialog').close();
-                say(`${body.name.trim()} is on the list (barcode ${out.barcode}).${out.needs_price ? ' A manager needs to set its price before it is sold.' : ''}`);
+                const got = Number(body.qty) > 0 ? `Received ${body.qty} into the warehouse. ` : '';
+                say(`${got}${body.name.trim()} is on the list (barcode ${out.barcode}).${out.needs_price ? ' A manager needs to set its price before it is sold.' : ''}`);
                 await load();
                 const made = data.products.find(p => p.id === out.id);
                 if (newFromReceive && made) { $('rItem').value = label(made); showStock(); $('rQty').focus(); }
