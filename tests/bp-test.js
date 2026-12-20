@@ -118,6 +118,17 @@ const LEGON = 'NOVELTY THE SPARROW ENTERPRISE -LEGON', DZ = 'NOVELTY THE SPARROW
   const wh = (await req(admin, 'GET', '/api/warehouse/overview')).j;
   ok('warehouse lists only the main shop\'s and shared products', Array.isArray(wh.products) && !wh.products.some(x => x.id === mushLg.id), wh.products && wh.products.length);
 
+  // ---- tills fetch only what changed; admins can pick a shop
+  const head = await fetch(B + '/api/products/full?limit=1&forTill=1', { headers: { Authorization: 'Bearer ' + dz } });
+  const since = head.headers.get('x-server-time');
+  ok('the till is told the time its list is true as of', !!since && !Number.isNaN(Date.parse(since)), since);
+  await new Promise(x => setTimeout(x, 50));
+  r = await sell(dz, await prow(2), 1, 22);
+  const delta = (await req(dz, 'GET', '/api/products/full?limit=all&forTill=1&changedSince=' + encodeURIComponent(since))).j;
+  ok('changes since then: just the product sold', Array.isArray(delta) && delta.length >= 1 && delta.length <= 3 && delta.some(x => x.id === mushDz.id && x.stock === 12), JSON.stringify(Array.isArray(delta) ? delta.map(x => [x.id, x.stock]) : delta));
+  const lgOnly = (await req(admin, 'GET', '/api/products/full?limit=all&shop=' + encodeURIComponent(LEGON))).j;
+  ok('admin inventory filtered to one shop', Array.isArray(lgOnly) && lgOnly.some(x => x.id === mushLg.id) && !lgOnly.some(x => x.id === mushDz.id));
+
   await db.end();
   console.log('failures ' + fails);
   process.exit(fails ? 1 : 0);

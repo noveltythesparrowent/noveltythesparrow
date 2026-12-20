@@ -594,6 +594,14 @@ async function initDb() {
             UPDATE branches SET is_main = TRUE WHERE id = 1 AND NOT EXISTS (SELECT 1 FROM branches WHERE is_main = TRUE);
             -- Shops that sell an item at their own price (see branch-prices.js)
             ALTER TABLE products      ADD COLUMN IF NOT EXISTS branch_prices JSONB DEFAULT '{}'::jsonb;
+            -- When a product last changed (price, stock, anything): tills fetch only what changed since their last look
+            ALTER TABLE products      ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+            CREATE INDEX IF NOT EXISTS idx_products_updated_at ON products (tenant_id, updated_at);
+            CREATE OR REPLACE FUNCTION products_touch_updated_at() RETURNS trigger AS $t$
+            BEGIN NEW.updated_at := NOW(); RETURN NEW; END $t$ LANGUAGE plpgsql;
+            DROP TRIGGER IF EXISTS products_touch_updated_at ON products;
+            CREATE TRIGGER products_touch_updated_at BEFORE INSERT OR UPDATE ON products
+                FOR EACH ROW EXECUTE FUNCTION products_touch_updated_at();
             -- Shops allowed to sell below zero. Starts as the main shop, which was the rule before this setting.
             ALTER TABLE branches      ADD COLUMN IF NOT EXISTS allow_negative_stock BOOLEAN;
             UPDATE branches SET allow_negative_stock = (is_main = TRUE) WHERE allow_negative_stock IS NULL;

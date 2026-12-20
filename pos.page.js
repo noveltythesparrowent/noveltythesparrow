@@ -1578,13 +1578,16 @@
             if (typeof notify === 'function') notify(`${title}: ${message}`, "success");
         }
 
-        function checkProductUpdates() {
-            products.forEach(p => {
+        function lowStockCheck(list) {
+            let shown = 0;
+            (list || []).forEach(p => {
+                if (shown >= 3) return;
                 const threshold = p.reorder_level || 10;
                 if (p.stock > 0 && p.stock <= threshold) {
                     const alreadyNotified = notifications.some(n => n.title === 'Stock Alert' && n.message.includes(p.name));
                     if (!alreadyNotified) {
                         addNotification('Stock Alert', `Low stock for ${p.name}: ${p.stock} units remaining.`);
+                        shown++;
                     }
                 }
             });
@@ -1698,9 +1701,9 @@
         function handlePostPayment(id, isReturn = false) {
             lastTransactionId = id;
             notify(isReturn ? "Return Processed Successfully!" : "Transaction Completed Successfully!", "success");
+            applySoldLocally(cart.map(i => ({ id: i.id, qty: i.qty })), isReturn ? 1 : -1);
             clearCart();
             printReceipt(id);
-            refreshProducts(); // stock figures after the sale
             setPayButtons(true);
             document.getElementById('barcodeInput')?.focus();
         }
@@ -1909,6 +1912,56 @@
            ====================== */
 
         // Refresh products from the server
+        // The till downloads the whole product list once. After that it asks only for what changed
+        // (a few products, not 13 MB), once a minute and when the window comes back, and never while
+        // someone is scanning or typing.
+        let productsSyncedAt = null;
+        let lastKeyAt = 0;
+        document.addEventListener('keydown', () => { lastKeyAt = Date.now(); }, true);
+        let syncBusy = false, lastSyncTry = 0;
+        async function syncProductChanges() {
+            if (!productsSyncedAt || syncBusy || !navigator.onLine) return;
+            if (Date.now() - lastKeyAt < 4000 || saleBusy) { setTimeout(syncProductChanges, 5000); return; } // someone is working
+            if (Date.now() - lastSyncTry < 20000) return;
+            syncBusy = true; lastSyncTry = Date.now();
+            try {
+                const token = localStorage.getItem('authToken');
+                const res = await fetch(`/api/products/full?limit=all&forTill=1&changedSince=${encodeURIComponent(productsSyncedAt)}`, { headers: { 'Authorization': `Bearer ${token}` } });
+                if (!res.ok) return;
+                const changed = await res.json();
+                productsSyncedAt = res.headers.get('X-Server-Time') || productsSyncedAt;
+                if (!Array.isArray(changed) || !changed.length) return;
+                const byId = new Map(products.map((p, i) => [p.id, i]));
+                const touched = [];
+                for (const row of changed) {
+                    const i = byId.get(row.id);
+                    if (row.deleted_at) { if (i !== undefined) products[i] = null; continue; }
+                    const item = { ...row, price: parseFloat(row.price), stock: parseInt(row.stock) || 0 };
+                    if (i === undefined) products.push(item); else products[i] = item;
+                    touched.push(item);
+                    lastProductSnapshot.set(item.id, { price: item.price, stock: item.stock });
+                }
+                products = products.filter(Boolean);
+                window.products = products;
+                renderCart();
+                lowStockCheck(touched);
+                // Saved copy for selling offline, written once things are quiet
+                setTimeout(() => window.OfflineQueue?.cacheProducts(products), 3000);
+            } catch (e) {
+                console.warn('Product changes not fetched:', e.message);
+            } finally {
+                syncBusy = false;
+            }
+        }
+
+        // After a sale: take the sold quantities off at once, here, without downloading anything
+        function applySoldLocally(lines, direction = -1) {
+            for (const line of lines) {
+                const p = products.find(x => x.id === line.id);
+                if (p) p.stock = (parseInt(p.stock) || 0) + direction * (Number(line.qty) || 0);
+            }
+        }
+
         async function refreshProducts() {
             console.log("Refreshing products...");
             const scanResult = document.getElementById('scanResult');
@@ -1934,8 +1987,8 @@
                 });
 
                 if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-
                 const data = await response.json();
+                productsSyncedAt = response.headers.get('X-Server-Time') || productsSyncedAt;
                 const isFirstLoad = lastProductSnapshot.size === 0;
 
                 // Ensure numeric values are actually numbers (Postgres returns decimals as strings)
@@ -1964,7 +2017,7 @@
                 });
                 window.OfflineQueue?.cacheProducts(products); // kept for selling without a network
                 renderCart(); // show fresh stock figures
-                console.log(`Successfully loaded ${products.length} products:`, products);
+                console.log(`Loaded ${products.length} products`);
 
                 // Show success message
                 scanResult.innerHTML = `✅ Loaded ${products.length} products`;
@@ -2121,7 +2174,7 @@
                 console.log('Initial product load complete');
                 renderNotifications();
                 // Start background checking every 60 seconds
-                notifCheckInterval = setInterval(checkProductUpdates, 60000);
+                notifCheckInterval = setInterval(syncProductChanges, 60000);
             }).catch(err => {
                 console.error('Error during initial product load:', err);
             });
@@ -2186,7 +2239,7 @@
 
             // Auto-refresh data when window regains focus (e.g. switching back from CEO Portal)
             window.addEventListener('focus', () => {
-                refreshProducts();
+                syncProductChanges(); // only what changed, and not while someone is scanning
             });
             updateParkedCount();
 

@@ -304,7 +304,21 @@ app.get('/api/products/full', authenticateToken, hideCosts, async (req, res) => 
         if ((isRestricted || req.query.forTill === '1') && userBranch) {
             queryParams.push(userBranch);
             whereClause += ` AND (shop IS NULL OR LOWER(shop) = LOWER($${queryParams.length}))`;
+        } else if (req.query.shop && !isRestricted) {
+            // Admin inventory: one shop's products (and the shared ones)
+            queryParams.push(String(req.query.shop));
+            whereClause += ` AND (shop IS NULL OR LOWER(shop) = LOWER($${queryParams.length}))`;
         }
+        // changedSince: only products changed after that moment, deleted ones included (with deleted_at), so a
+        // till can keep its list current without downloading every product again
+        const changedSince = req.query.changedSince && !Number.isNaN(Date.parse(req.query.changedSince)) ? new Date(req.query.changedSince) : null;
+        if (changedSince) {
+            whereClause = whereClause.replace(' AND deleted_at IS NULL', '');
+            queryParams.push(changedSince.toISOString());
+            whereClause += ` AND updated_at > $${queryParams.length}`;
+        }
+        // The moment this list is true as of (the database's clock), for the next changedSince
+        res.setHeader('X-Server-Time', (await pool.query('SELECT NOW() AS t')).rows[0].t.toISOString());
 
         let limitClause = '';
         if (limit !== null) {

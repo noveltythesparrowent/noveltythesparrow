@@ -332,7 +332,8 @@
                 const searchVal = document.getElementById('searchInput')?.value?.trim() || '';
                 const isLowStock = document.getElementById('lowStockFilter')?.checked ? '&lowStock=true' : '';
                 const isOutOfStock = document.getElementById('outOfStockFilter')?.checked ? '&outOfStock=true' : '';
-                const qs = `?page=${stockPage}&limit=${stockRows}&search=${encodeURIComponent(searchVal)}${isLowStock}${isOutOfStock}`;
+                const shopVal = document.getElementById('shopFilter')?.value || '';
+                const qs = `?page=${stockPage}&limit=${stockRows}&search=${encodeURIComponent(searchVal)}${isLowStock}${isOutOfStock}${shopVal ? '&shop=' + encodeURIComponent(shopVal) : ''}`;
                 const res = await fetch('/api/products/full' + qs, {
                     headers: { 'Authorization': `Bearer ${token}` },
                     signal: inventoryAbortController.signal
@@ -663,6 +664,25 @@
 
         // Debounce timer for Search
         let searchTimeout;
+
+        // Admins and CEOs see every shop's products: let them pick one shop
+        async function loadShopFilter() {
+            const select = document.getElementById('shopFilter');
+            const role = String((currentUser && currentUser.role) || '').toLowerCase();
+            if (!select || !['admin', 'ceo'].includes(role)) return;
+            try {
+                const res = await fetch('/api/branches', { headers: { 'Authorization': `Bearer ${localStorage.getItem('authToken')}` } });
+                const branches = res.ok ? await res.json() : [];
+                for (const b of branches) {
+                    const option = document.createElement('option');
+                    option.value = b.name;
+                    option.textContent = String(b.name).replace(/^NOVELTY THE SPARROW ENTERPRISE\s*-?\s*/i, '').trim() || b.name;
+                    select.appendChild(option);
+                }
+                select.style.display = '';
+            } catch (e) { /* the filter stays hidden */ }
+        }
+        document.addEventListener('DOMContentLoaded', () => setTimeout(loadShopFilter, 0));
 
         function filterInventory() {
             // Frontend filter overridden by Server-Side Query Request
