@@ -15,7 +15,7 @@
     if (typeof window === 'undefined') return;
 
     const DB_NAME = 'footprint_pos_offline_db';
-    const DB_VERSION = 1;
+    const DB_VERSION = 2; // 2: products saved by id, so products that share a barcode are all kept
     const TX_STORE = 'offline_transactions';
     const CATALOG_STORE = 'cached_catalog';
 
@@ -38,8 +38,12 @@
                     txStore.createIndex('createdAt', 'createdAt', { unique: false });
                     txStore.createIndex('status', 'status', { unique: false });
                 }
+                // Version 1 kept one product per barcode (a later one overwrote an earlier one): rebuild it.
+                // Only the product list is rebuilt; saved sales are untouched.
+                if (db.objectStoreNames.contains(CATALOG_STORE) && e.oldVersion < 2) db.deleteObjectStore(CATALOG_STORE);
                 if (!db.objectStoreNames.contains(CATALOG_STORE)) {
-                    const catStore = db.createObjectStore(CATALOG_STORE, { keyPath: 'barcode' });
+                    const catStore = db.createObjectStore(CATALOG_STORE, { keyPath: 'id' });
+                    catStore.createIndex('barcode', 'barcode', { unique: false });
                     catStore.createIndex('name', 'name', { unique: false });
                 }
             };
@@ -225,8 +229,10 @@
             const db = await openDb();
             const tx = db.transaction(CATALOG_STORE, 'readwrite');
             const store = tx.objectStore(CATALOG_STORE);
+            // Replace the whole list, so a product deleted since the last load is not sold offline
+            store.clear();
             for (const p of products) {
-                if (p.barcode) store.put(p);
+                if (p.id !== undefined && p.id !== null) store.put(p);
             }
         } catch (e) {
             console.warn('Could not cache products in IndexedDB:', e);
@@ -243,7 +249,7 @@
             return new Promise((resolve) => {
                 const tx = db.transaction(CATALOG_STORE, 'readonly');
                 const store = tx.objectStore(CATALOG_STORE);
-                const req = store.get(barcode);
+                const req = store.index('barcode').get(barcode); // the first product on that barcode
                 req.onsuccess = () => resolve(req.result || null);
                 req.onerror = () => resolve(null);
             });
