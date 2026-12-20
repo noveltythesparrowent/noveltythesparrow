@@ -1958,7 +1958,7 @@
 
             try {
                 const token = localStorage.getItem('authToken');
-                const response = await fetch(window.location.origin + '/api/products/full?limit=all', {
+                const response = await fetch(window.location.origin + '/api/products/full?limit=all&forTill=1', {
                     headers: {
                         'Authorization': `Bearer ${token}`
                     }

@@ -36,6 +36,11 @@ app.get('/products', authenticateToken, async (req, res) => {
             queryParams.push(`%${search}%`);
             whereClause += ` AND (name ILIKE $2 OR barcode ILIKE $2 OR category ILIKE $2)`;
         }
+        // Products brought over from the old POS belong to one shop: shop staff see only theirs (and shared ones)
+        if (isRestricted && userBranch) {
+            queryParams.push(userBranch);
+            whereClause += ` AND (shop IS NULL OR LOWER(shop) = LOWER($${queryParams.length}))`;
+        }
 
         let limitClause = '';
         if (limit !== null) {
@@ -129,6 +134,11 @@ app.get('/api/products', authenticateToken, hideCosts, async (req, res) => {
             queryParams.push(`%${search}%`);
             whereClause += ` AND (name ILIKE $2 OR barcode ILIKE $2 OR category ILIKE $2)`;
         }
+        // Products brought over from the old POS belong to one shop: shop staff see only theirs (and shared ones)
+        if (isRestricted && userBranch) {
+            queryParams.push(userBranch);
+            whereClause += ` AND (shop IS NULL OR LOWER(shop) = LOWER($${queryParams.length}))`;
+        }
 
         let limitClause = '';
         if (limit !== null) {
@@ -206,9 +216,11 @@ app.get('/api/products/barcode/:barcode', authenticateToken, hideCosts, async (r
                     p.stock::text
                 ) as stock_for_branch
             FROM products p
-            WHERE (p.barcode = $1 OR p.group_barcode = $1) AND p.tenant_id = $3
+            WHERE p.barcode = $1 AND p.tenant_id = $3 AND p.deleted_at IS NULL
+              AND ($4::boolean OR p.shop IS NULL OR LOWER(p.shop) = LOWER($2))
+            ORDER BY (LOWER(COALESCE(p.shop, '')) = LOWER($2)) DESC, p.id
             LIMIT 1
-        `, [barcode, req.user.store_location || 'Main Warehouse', req.user.tenant_id]);
+        `, [barcode, req.user.store_location || 'Main Warehouse', req.user.tenant_id, !branchPrices.appliesTo(req.user)]);
 
         if (result.rows.length === 0) {
             return res.status(404).json({ message: 'Product not found' });
@@ -284,6 +296,12 @@ app.get('/api/products/full', authenticateToken, hideCosts, async (req, res) => 
         if (search) {
             queryParams.push(`%${search}%`);
             whereClause += ` AND (name ILIKE $2 OR barcode ILIKE $2 OR category ILIKE $2)`;
+        }
+        // Products brought over from the old POS belong to one shop: shop staff, the company portal and every
+        // till (forTill=1, admins' too: they sell from the main shop) see only that shop's products and shared ones
+        if ((isRestricted || req.query.forTill === '1') && userBranch) {
+            queryParams.push(userBranch);
+            whereClause += ` AND (shop IS NULL OR LOWER(shop) = LOWER($${queryParams.length}))`;
         }
 
         let limitClause = '';

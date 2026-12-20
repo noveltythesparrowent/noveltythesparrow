@@ -1,18 +1,12 @@
-// Imports products from the old POS export (Products.csv, Categories.csv, Shops.csv).
-//
-// The old system kept a separate copy of every product for each shop. Here each product
-// (same barcode + same name) becomes ONE row, with:
-//   stock_levels  { "<branch name>": qty }       one entry per shop that had it (negatives kept)
-//   price / cost  the price most shops charged
-//   branch_prices { "<branch name>": { price, cost_price } }  only for shops that charged differently
-// Products that share a barcode but have different names (small/large, flavours) stay separate,
-// and the till asks which one when that barcode is scanned.
-// Deleted rows (IsDeleted = 1) are left out. Products without a barcode get one: NTS + old ProductId.
+// Imports products from the old POS export (Products.csv, Categories.csv, Shops.csv) exactly as they are:
+// one Novelty product per row, belonging to that row's shop, with that row's barcode (blank stays blank),
+// price, cost, stock (negatives kept) and reorder level. Deleted rows come in deleted (hidden).
+// Each shop's staff and till see only that shop's products. Only Dzorwulu may sell below zero.
+// Run scripts/clear-products.js first if products are already in Novelty.
 //
 // Dry run (default): does everything inside a transaction, prints the counts, then rolls back.
-//   node scripts/import-legacy-products.js --dir "/path/to/csvs"
-// Write it for real:
-//   node scripts/import-legacy-products.js --dir "/path/to/csvs" --commit
+//   node scripts/import-legacy-products.js --dir legacy-import
+//   node scripts/import-legacy-products.js --dir legacy-import --commit
 // Options: --tenant 1 (default 1)   --products/--categories/--shops <file> to name files one by one
 //          --out <folder> for the review reports (default: the --dir folder)   --reports-only (no database)
 //          --allow-negative DZORWULU  shops (comma-separated words in the name) allowed to sell below zero,
@@ -80,88 +74,38 @@ function buildPlan(files) {
         name: clean(r.Description) || SHOP_NAME_FALLBACK[clean(r.ShopId)] || `${BRAND} SHOP ${clean(r.ShopId)}`,
         address: clean(r.Address), phone: clean(r.PhoneNumber)
     }]));
-
     const all = readCsv(files.products);
-    const live = all.filter(r => clean(r.IsDeleted) !== '1');
-    const groups = new Map();
-    for (const r of live) {
-        if (!shops.has(clean(r.ShopId))) throw new Error(`Product ${r.ProductId} uses ShopId ${r.ShopId}, which is not in the shops file`);
-        const key = `${clean(r.Code)}\u0000${clean(r.Name).toUpperCase()}`;
-        if (!groups.has(key)) groups.set(key, []);
-        groups.get(key).push(r);
-    }
-
-    const products = [], dupRows = [], generated = [], corrupt = [];
-    // -2147483648 is the smallest whole number the old system could store: a broken counter, not a stock count.
-    // It is imported as 0 and listed in review-corrupt-stock.csv. Every other negative is kept as it is.
-    const CORRUPT_QTY = -2147483648;
-    for (const r of live) if (num(r.Quantity) === CORRUPT_QTY) { corrupt.push([clean(r.Code), clean(r.Name), shops.get(clean(r.ShopId)).name, r.Quantity]); r.Quantity = '0'; }
-    for (const rows of groups.values()) {
-        rows.sort((a, b) => num(a.ProductId) - num(b.ProductId));
-        const first = rows[0];
-        let barcode = clean(first.Code);
-        if (!barcode) { barcode = `NTS${String(num(first.ProductId)).padStart(6, '0')}`; generated.push([barcode, clean(first.Name)]); }
-
-        const byShop = new Map();
-        for (const r of rows) {
-            const s = clean(r.ShopId);
-            if (!byShop.has(s)) byShop.set(s, []);
-            byShop.get(s).push(r);
-        }
-        // Per shop: stock adds up duplicate rows; the price is the one on the newest row.
-        const shopVals = [...byShop.entries()].map(([s, rs]) => {
-            const newest = rs.reduce((a, b) => (b.DateCreated > a.DateCreated ? b : a));
-            if (rs.length > 1) dupRows.push([barcode, clean(first.Name), shops.get(s).name, rs.length, rs.map(r => r.ProductId).join(' '), rs.map(r => r.Quantity).join(' + ')]);
-            return { shop: shops.get(s).name, qty: rs.reduce((t, r) => t + num(r.Quantity), 0), price: money(num(newest.Price)), cost: money(num(newest.CostPrice)), DateCreated: newest.DateCreated };
-        });
-        const price = mostCommon(shopVals, v => v.price);
-        const cost = mostCommon(shopVals, v => v.cost);
-        const stockLevels = {}, branchPrices = {};
-        for (const v of shopVals) {
-            stockLevels[v.shop] = v.qty;
-            if (v.price !== price || v.cost !== cost) branchPrices[v.shop] = { price: v.price, cost_price: v.cost };
-        }
-        products.push({
-            barcode,
-            name: clean(first.Name),
-            category: categories.get(mostCommon(rows, r => clean(r.CategoryId))) || 'UNKNOWN',
-            price, cost_price: cost,
-            reorder_level: Math.max(0, Math.round(num(mostCommon(rows, r => clean(r.ReorderLevel))))),
-            stock: Object.values(stockLevels).reduce((a, b) => a + b, 0),
-            stock_levels: stockLevels,
-            branch_prices: branchPrices,
-            not_for_selling: rows.some(r => clean(r.IsDiscontinued) === '1'),
-            created_at: rows.map(r => r.DateCreated).sort()[0].slice(0, 23) || null,
-            shopVals
-        });
-    }
-    return { categories, shops, all, live, products, dupRows, generated, corrupt };
+    // Exactly as the old system had it: one product per row, belonging to that row's shop, with that row's
+    // barcode (blank stays blank), name, price, cost, stock and reorder level. Deleted rows come in deleted.
+    const products = all.map(r => {
+        const shop = shops.get(clean(r.ShopId));
+        if (!shop) throw new Error(`Product ${r.ProductId} uses ShopId ${r.ShopId}, which is not in the shops file`);
+        const qty = Math.trunc(num(r.Quantity));
+        return {
+            legacy_id: Math.trunc(num(r.ProductId)),
+            barcode: String(r.Code || '').trim(),
+            name: clean(r.Name),
+            category: categories.get(clean(r.CategoryId)) || 'UNKNOWN',
+            price: money(num(r.Price)), cost_price: money(num(r.CostPrice)),
+            reorder_level: Math.max(0, Math.round(num(r.ReorderLevel))),
+            stock: qty, stock_levels: { [shop.name]: qty }, shop: shop.name,
+            not_for_selling: clean(r.IsDiscontinued) === '1',
+            deleted: clean(r.IsDeleted) === '1',
+            created_at: clean(r.DateCreated).slice(0, 23) || null
+        };
+    });
+    return { categories, shops, all, products, live: products.filter(p => !p.deleted) };
 }
 
 function writeReports(plan, outDir) {
     fs.mkdirSync(outDir, { recursive: true });
-    const byBarcode = new Map();
-    for (const p of plan.products) {
-        if (!byBarcode.has(p.barcode)) byBarcode.set(p.barcode, []);
-        byBarcode.get(p.barcode).push(p);
-    }
-    const shared = [...byBarcode.entries()].filter(([, ps]) => ps.length > 1)
-        .flatMap(([bc, ps]) => ps.map(p => [bc, ps.length, p.name, p.category, p.price]));
-    const below = [], zero = [], differing = [];
-    for (const p of plan.products) for (const v of p.shopVals) {
-        if (v.price === 0) zero.push([p.barcode, p.name, v.shop, v.cost, v.price]);
-        else if (v.price < v.cost) below.push([p.barcode, p.name, v.shop, v.cost, v.price, money(v.price - v.cost)]);
-    }
-    for (const p of plan.products) for (const [shop, bp] of Object.entries(p.branch_prices)) differing.push([p.barcode, p.name, p.price, p.cost_price, shop, bp.price, bp.cost_price]);
-
+    const live = plan.live;
     const files = {
-        'review-shared-barcodes.csv': [['Barcode', 'Products on this barcode', 'Product name', 'Category', 'Price'], shared],
-        'review-merged-duplicates.csv': [['Barcode', 'Product name', 'Shop', 'Rows merged', 'Old ProductIds', 'Quantities added'], plan.dupRows],
-        'review-below-cost.csv': [['Barcode', 'Product name', 'Shop', 'Cost price', 'Selling price', 'Loss per unit'], below],
-        'review-zero-price.csv': [['Barcode', 'Product name', 'Shop', 'Cost price', 'Selling price'], zero],
-        'review-branch-prices.csv': [['Barcode', 'Product name', 'Base price', 'Base cost', 'Shop', 'Shop price', 'Shop cost'], differing],
-        'review-new-barcodes.csv': [['New barcode', 'Product name'], plan.generated],
-        'review-corrupt-stock.csv': [['Barcode', 'Product name', 'Shop', 'Old quantity (imported as 0)'], plan.corrupt]
+        'review-no-barcode.csv': [['Old ProductId', 'Shop', 'Product name', 'Price'], live.filter(p => !p.barcode).map(p => [p.legacy_id, p.shop, p.name, p.price])],
+        'review-below-cost.csv': [['Old ProductId', 'Barcode', 'Product name', 'Shop', 'Cost price', 'Selling price', 'Loss per unit'],
+            live.filter(p => p.price > 0 && p.price < p.cost_price).map(p => [p.legacy_id, p.barcode, p.name, p.shop, p.cost_price, p.price, money(p.price - p.cost_price)])],
+        'review-zero-price.csv': [['Old ProductId', 'Barcode', 'Product name', 'Shop', 'Cost price'], live.filter(p => p.price === 0).map(p => [p.legacy_id, p.barcode, p.name, p.shop, p.cost_price])],
+        'review-negative-stock.csv': [['Old ProductId', 'Barcode', 'Product name', 'Shop', 'Stock'], live.filter(p => p.stock < 0).map(p => [p.legacy_id, p.barcode, p.name, p.shop, p.stock])]
     };
     for (const [f, [h, rows]] of Object.entries(files)) writeCsv(path.join(outDir, f), h, rows);
     return Object.fromEntries(Object.entries(files).map(([f, [, rows]]) => [f, rows.length]));
@@ -240,15 +184,27 @@ async function importPlan(plan, tenantId, commit) {
         }
         summary.categoriesCreated = catNew;
 
-        // Products already in the database (same barcode + name) are left untouched.
-        const have = new Set((await client.query(
-            `SELECT barcode, UPPER(REGEXP_REPLACE(TRIM(name), '\\s+', ' ', 'g')) AS n FROM products WHERE COALESCE(tenant_id, 1) = $1 AND deleted_at IS NULL`, [tenantId]
-        )).rows.map(r => `${r.barcode}\u0000${r.n}`));
-        const todo = plan.products.filter(p => !have.has(`${p.barcode}\u0000${p.name.toUpperCase()}`));
+        // Shop-owned products: the columns and the duplicate rule the app's start-up sets (routes/schema.js)
+        await client.query('ALTER TABLE products ADD COLUMN IF NOT EXISTS shop VARCHAR(100)');
+        await client.query('ALTER TABLE products ADD COLUMN IF NOT EXISTS legacy_id INT');
+        await client.query('ALTER TABLE products ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ');
+        await client.query('DROP INDEX IF EXISTS products_barcode_active_idx');
+        await client.query(`CREATE UNIQUE INDEX products_barcode_active_idx
+            ON products(tenant_id, (COALESCE(shop, '')), barcode, name, (COALESCE(legacy_id, 0)))
+            WHERE deleted_at IS NULL AND barcode IS NOT NULL AND barcode != ''`);
+
+        // Products made by an earlier import that merged the shops' copies: clear them first
+        const merged = Number((await client.query(
+            'SELECT COUNT(*) n FROM products WHERE COALESCE(tenant_id, 1) = $1 AND deleted_at IS NULL AND legacy_id IS NULL', [tenantId])).rows[0].n);
+        if (merged > 0) throw new Error(`${merged} products are already in Novelty that did not come from this import. Run scripts/clear-products.js --commit first.`);
+        // Rows already imported (same old ProductId) are left alone, so running it twice adds nothing
+        const have = new Set((await client.query('SELECT legacy_id FROM products WHERE legacy_id IS NOT NULL AND COALESCE(tenant_id, 1) = $1', [tenantId])).rows.map(r => r.legacy_id));
+        const todo = plan.products.filter(p => !have.has(p.legacy_id));
         summary.alreadyInDatabase = plan.products.length - todo.length;
 
         const pCols = await columnsOf(client, 'products');
-        const allCols = ['tenant_id', 'barcode', 'name', 'category', 'price', 'cost_price', 'reorder_level', 'stock', 'stock_levels', 'branch_prices', 'not_for_selling', 'track_batch', 'track_expiry', 'created_at'];
+        const allCols = ['tenant_id', 'barcode', 'name', 'category', 'price', 'cost_price', 'reorder_level', 'stock', 'stock_levels', 'branch_prices',
+            'shop', 'legacy_id', 'not_for_selling', 'track_batch', 'track_expiry', 'created_at', 'deleted_at'];
         const keep = allCols.map(c => pCols.has(c));
         const cols = allCols.filter((_, i) => keep[i]);
         const BATCH = 500;
@@ -256,14 +212,19 @@ async function importPlan(plan, tenantId, commit) {
             const chunk = todo.slice(i, i + BATCH);
             const params = [];
             const tuples = chunk.map(p => {
+                const shop = rename.get(p.shop) || p.shop;
                 const v = [tenantId, p.barcode, p.name, p.category, p.price, p.cost_price, p.reorder_level, p.stock,
-                    JSON.stringify(mapKeys(p.stock_levels)), JSON.stringify(mapKeys(p.branch_prices)), p.not_for_selling, false, false, p.created_at].filter((_, j) => keep[j]);
+                    JSON.stringify({ [shop]: p.stock }), '{}', shop, p.legacy_id, p.not_for_selling, false, false, p.created_at,
+                    p.deleted ? new Date().toISOString() : null].filter((_, j) => keep[j]);
                 const start = params.length;
                 params.push(...v);
                 return `(${v.map((_, j) => `$${start + j + 1}`).join(', ')})`;
             });
             await client.query(`INSERT INTO products (${cols.join(', ')}) VALUES ${tuples.join(', ')}`, params);
         }
+        summary.productsByShop = {};
+        for (const p of todo) if (!p.deleted) { const k = rename.get(p.shop) || p.shop; summary.productsByShop[k] = (summary.productsByShop[k] || 0) + 1; }
+        summary.deletedRowsImportedHidden = todo.filter(p => p.deleted).length;
         summary.productsInserted = todo.length;
         await client.query(commit ? 'COMMIT' : 'ROLLBACK');
         summary.committed = commit;
@@ -291,12 +252,10 @@ async function main() {
     const plan = buildPlan(files);
     const reports = writeReports(plan, path.resolve(arg('out', dir)));
 
-    const multiShop = plan.products.filter(p => Object.keys(p.branch_prices).length).length;
-    console.log(`Old rows: ${plan.all.length} (deleted, left out: ${plan.all.length - plan.live.length})`);
-    console.log(`Products after merging shop copies: ${plan.products.length}`);
-    console.log(`  with a shop-specific price: ${multiShop}`);
-    console.log(`  with negative stock in a shop: ${plan.products.filter(p => Object.values(p.stock_levels).some(q => q < 0)).length}`);
-    console.log(`  given a new barcode (had none): ${plan.generated.length}`);
+    console.log(`Old rows: ${plan.all.length}, each becomes one product in its own shop`);
+    console.log(`  active: ${plan.live.length}   deleted (come in hidden): ${plan.all.length - plan.live.length}`);
+    console.log(`  active with no barcode (left blank): ${plan.live.filter(p => !p.barcode).length}`);
+    console.log(`  active with negative stock: ${plan.live.filter(p => p.stock < 0).length}`);
     console.log(`Shops: ${[...plan.shops.values()].map(s => s.name).join(' | ')}`);
     console.log('Review files written:', reports);
     if (flag('reports-only')) return;

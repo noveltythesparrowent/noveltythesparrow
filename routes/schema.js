@@ -222,12 +222,19 @@ async function initDb() {
             DECLARE
                 dup_count INTEGER;
             BEGIN
-                -- Count duplicates
+                -- The shop a product belongs to (products brought over from the old POS), and its id there
+                ALTER TABLE products ADD COLUMN IF NOT EXISTS shop VARCHAR(100);
+                ALTER TABLE products ADD COLUMN IF NOT EXISTS legacy_id INT;
+                ALTER TABLE products ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ DEFAULT NULL;
+                ALTER TABLE products ADD COLUMN IF NOT EXISTS tenant_id INT DEFAULT 1;
+                -- Count duplicates: the same barcode and name may exist once per shop, and any number of times
+                -- among old-POS rows (each has its own legacy_id)
                 SELECT COUNT(*) INTO dup_count
                 FROM (
-                    SELECT barcode, name 
-                    FROM products 
-                    GROUP BY barcode, name 
+                    SELECT 1
+                    FROM products
+                    WHERE deleted_at IS NULL AND barcode IS NOT NULL AND barcode != ''
+                    GROUP BY tenant_id, COALESCE(shop, ''), barcode, name, COALESCE(legacy_id, 0)
                     HAVING COUNT(*) > 1
                 ) dups;
                 
@@ -247,7 +254,8 @@ async function initDb() {
                     -- Drop old index (may have wrong definition) and recreate with barcode+name
                     DROP INDEX IF EXISTS products_barcode_active_idx;
                     CREATE UNIQUE INDEX IF NOT EXISTS products_barcode_active_idx
-                        ON products(tenant_id, barcode, name) WHERE deleted_at IS NULL AND barcode IS NOT NULL AND barcode != '';
+                        ON products(tenant_id, (COALESCE(shop, '')), barcode, name, (COALESCE(legacy_id, 0)))
+                        WHERE deleted_at IS NULL AND barcode IS NOT NULL AND barcode != '';
                 ELSE
                     -- Skip if duplicates exist - keep existing structure
                     RAISE NOTICE 'Skipping unique index creation - % duplicate (barcode,name) pairs found', dup_count;
