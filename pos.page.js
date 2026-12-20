@@ -25,45 +25,45 @@
            HARDWARE SCANNER SETUP
            ====================== */
 
-        // Detect hardware barcode scanner input
+        // Products whose barcode is this code: exact (spaces and letter case ignored), or the same digits
+        // with leading zeros added or dropped (scanners read UPC-A and EAN-13 of one item differently)
+        function matchBarcode(code) {
+            const c = String(code || '').trim().toLowerCase();
+            if (c.length < 3 || !products || !products.length) return [];
+            const exact = products.filter(p => p.barcode && String(p.barcode).trim().toLowerCase() === c);
+            if (exact.length || !/^\d+$/.test(c)) return exact;
+            const digits = c.replace(/^0+/, '');
+            return digits.length < 6 ? [] : products.filter(p => p.barcode && /^\d+$/.test(String(p.barcode).trim()) && String(p.barcode).trim().replace(/^0+/, '') === digits);
+        }
+
+        // Hardware scanners type the code and press Enter. The Enter handler reads the whole field, so a
+        // slow moment on the till can no longer cut a code short. Scans made while the cursor is somewhere
+        // else (a button, the cart) are caught too, so the till does not have to be clicked first.
         function setupHardwareScanner() {
             const barcodeInput = document.getElementById('barcodeInput');
-            let barcodeBuffer = '';
-            let lastKeyTime = Date.now();
-
-            // Hardware scanners typically send characters quickly
             barcodeInput.addEventListener('keydown', function (e) {
-                const currentTime = Date.now();
-
-                // Reset buffer if too much time has passed (not a scanner input)
-                if (currentTime - lastKeyTime > 50) {
-                    barcodeBuffer = '';
-                }
-
-                lastKeyTime = currentTime;
-
-                if (e.key === 'Enter') {
-                    const sugBox = document.getElementById('searchSuggestions');
-                    const sugCount = sugBox ? sugBox.querySelectorAll('.suggestion-item').length : 0;
-                    if (sugBox && sugBox.style.display !== 'none' && sugCount > 0) {
-                        return;
-                    }
-
-                    e.preventDefault();
-
-                    if (barcodeBuffer.length > 3) {
-                        processScan(barcodeBuffer);
-                        barcodeBuffer = '';
-                        barcodeInput.value = '';
-                    } else {
-                        processScan(barcodeInput.value.trim());
-                        barcodeInput.value = '';
-                    }
-                } else if (e.key.length === 1) {
-                    // Add character to buffer
-                    barcodeBuffer += e.key;
-                }
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                const value = barcodeInput.value.trim();
+                barcodeInput.value = '';
+                if (value) processScan(value);
             });
+
+            let burst = '', lastKey = 0;
+            const typing = el => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+            const modalOpen = () => !!document.querySelector('.token-modal.active, .modal.active, .modal-overlay.active, #paymentModal.active, #scannerModal.active, #productSelectionModal[style*="flex"], #productSelectionModal[style*="block"]');
+            document.addEventListener('keydown', function (e) {
+                if (typing(document.activeElement) || modalOpen() || e.ctrlKey || e.metaKey || e.altKey) { burst = ''; return; }
+                const now = Date.now();
+                if (now - lastKey > 80) burst = '';
+                lastKey = now;
+                if (e.key === 'Enter') {
+                    if (burst.length >= 3) { e.preventDefault(); const code = burst; burst = ''; processScan(code); }
+                    burst = '';
+                } else if (e.key.length === 1) {
+                    burst += e.key;
+                }
+            }, true);
         }
 
         /* ======================
@@ -484,11 +484,10 @@
             );
             if (exactBc) return exactBc;
             if (clean.length < 2) return null;
-            const matches = products.filter((p) => {
-                const name = (p.name || '').toLowerCase();
-                const barcode = (p.barcode || '').toLowerCase();
-                return name.includes(clean) || barcode.includes(clean);
-            });
+            // A code that matches no barcode exactly is not "the first barcode containing it": only a typed
+            // name picks the first product it is part of. An unknown code then says "not found".
+            if (/^[\d-]+$/.test(clean)) return null;
+            const matches = products.filter((p) => (p.name || '').toLowerCase().includes(clean));
             return matches[0] || null;
         }
 
@@ -504,39 +503,11 @@
             const scanResult = document.getElementById('scanResult');
             scanResult.innerHTML = `🔍 Scanning: <strong>${cleanVal}</strong>`;
 
-            // First check if this is a receipt barcode (starts with RCP or is numeric)
-            if (cleanVal.startsWith('RCP') || /^\d+$/.test(cleanVal)) {
-                console.log('Detected receipt barcode, checking for return...');
-
-                // Normalize receipt number (add RCP prefix if not present)
-                const normalizedReceipt = cleanVal.startsWith('RCP') ? cleanVal : 'RCP' + cleanVal;
-
-                try {
-                    const token = localStorage.getItem('authToken');
-                    const response = await fetch(`/transactions/receipt/${normalizedReceipt}`, {
-                        headers: { 'Authorization': `Bearer ${token}` }
-                    });
-
-                    if (response.ok) {
-                        const transaction = await response.json();
-                        console.log('Found transaction:', transaction);
-                        await loadReturnTransaction(transaction);
-                        scanResult.innerHTML = `📋 Loaded receipt: <strong>${normalizedReceipt}</strong>`;
-                        return;
-                    }
-                } catch (err) {
-                    console.log('Not a valid receipt barcode, checking products...');
-                }
-            }
-
             // Ensure products are loaded
             if (!products || !products.length) {
-                console.log('No products loaded, refreshing...');
                 try {
                     await refreshProducts();
-                    if (!products.length) {
-                        throw new Error('No products available after refresh');
-                    }
+                    if (!products.length) throw new Error('No products available after refresh');
                 } catch (err) {
                     const errorMsg = 'Failed to load products. Please try again.';
                     console.error(errorMsg, err);
@@ -546,64 +517,31 @@
                 }
             }
 
-            // Find all products matching the barcode (support multiple products per barcode)
-            let matchedProducts = [];
+            // A product with this barcode (several share some: the cashier picks one)
+            let matchedProducts = matchBarcode(cleanVal);
 
-            // 1. Exact match on barcode (case sensitive)
-            matchedProducts = products.filter(p => p.barcode === cleanVal);
-
-            // 2. Exact match on group_barcode (for shared barcodes)
-            if (matchedProducts.length === 0) {
-                matchedProducts = products.filter(p => p.group_barcode === cleanVal);
+            // No product has it: it may be a receipt being scanned for a return
+            if (matchedProducts.length === 0 && (cleanVal.toUpperCase().startsWith('RCP') || /^\d+$/.test(cleanVal))) {
+                const normalizedReceipt = cleanVal.toUpperCase().startsWith('RCP') ? cleanVal.toUpperCase() : 'RCP' + cleanVal;
+                try {
+                    const token = localStorage.getItem('authToken');
+                    const response = await fetch(`/transactions/receipt/${encodeURIComponent(normalizedReceipt)}`, {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    if (response.ok) {
+                        const transaction = await response.json();
+                        await loadReturnTransaction(transaction);
+                        scanResult.innerHTML = `📋 Loaded receipt: <strong>${normalizedReceipt}</strong>`;
+                        return;
+                    }
+                } catch (err) {
+                    // offline or not a receipt: carry on
+                }
             }
 
-            // 3. Case-insensitive match on barcode
+            // Last resort: the exact product name
             if (matchedProducts.length === 0) {
-                matchedProducts = products.filter(p =>
-                    p.barcode && p.barcode.toString().toLowerCase() === cleanVal.toLowerCase()
-                );
-            }
-
-            // 4. Case-insensitive match on group_barcode
-            if (matchedProducts.length === 0) {
-                matchedProducts = products.filter(p =>
-                    p.group_barcode && p.group_barcode.toString().toLowerCase() === cleanVal.toLowerCase()
-                );
-            }
-
-            // 5. Try with trimmed barcodes
-            if (matchedProducts.length === 0) {
-                matchedProducts = products.filter(p =>
-                    p.barcode && p.barcode.toString().trim() === cleanVal
-                );
-            }
-
-            // 6. Try with trimmed group_barcodes
-            if (matchedProducts.length === 0) {
-                matchedProducts = products.filter(p =>
-                    p.group_barcode && p.group_barcode.toString().trim() === cleanVal
-                );
-            }
-
-            // 7. Try partial match on barcode
-            if (matchedProducts.length === 0) {
-                matchedProducts = products.filter(p =>
-                    p.barcode && (p.barcode.toString().includes(cleanVal) || cleanVal.includes(p.barcode))
-                );
-            }
-
-            // 8. Try partial match on group_barcode
-            if (matchedProducts.length === 0) {
-                matchedProducts = products.filter(p =>
-                    p.group_barcode && (p.group_barcode.toString().includes(cleanVal) || cleanVal.includes(p.group_barcode))
-                );
-            }
-
-            // 9. Try name match as last resort
-            if (matchedProducts.length === 0) {
-                matchedProducts = products.filter(p =>
-                    p.name && p.name.toLowerCase() === cleanVal.toLowerCase()
-                );
+                matchedProducts = products.filter(p => p.name && p.name.toLowerCase() === cleanVal.toLowerCase());
             }
 
             if (matchedProducts.length === 0) {
@@ -635,9 +573,16 @@
             const box = document.getElementById('searchSuggestions');
             let activeIndex = -1;
 
+            let filterTimer = null;
             input.addEventListener('input', function () {
-                const query = this.value.trim().toLowerCase();
+                clearTimeout(filterTimer);
                 activeIndex = -1;
+                const field = this;
+                // Wait for a pause: a scanner types a whole code in a few milliseconds
+                filterTimer = setTimeout(() => showMatches(field), 150);
+            });
+            function showMatches(field) {
+                const query = field.value.trim().toLowerCase();
 
                 if (query.length < 2) {
                     box.style.display = 'none';
@@ -672,7 +617,7 @@
                 } else {
                     box.style.display = 'none';
                 }
-            });
+            }
 
             input.addEventListener('keydown', function (e) {
                 const items = box.querySelectorAll('.suggestion-item');
@@ -689,12 +634,15 @@
                     activeIndex = Math.max(activeIndex - 1, -1);
                     updateActiveItem(items);
                 } else if (e.key === 'Enter') {
+                    clearTimeout(filterTimer);
+                    // A scanned or fully typed barcode: the scanner path adds it (or asks which, if shared)
+                    if (activeIndex < 0 && matchBarcode(input.value).length) {
+                        box.style.display = 'none';
+                        return;
+                    }
                     if (listOpen) {
                         e.preventDefault();
                         e.stopImmediatePropagation();
-                        // A scanned or fully typed barcode is that item, not the first one containing it
-                        const exact = activeIndex < 0 && products.find(p => String(p.barcode) === input.value.trim());
-                        if (exact) return selectSuggestionById(exact.id);
                         const idx = activeIndex >= 0 ? activeIndex : 0;
                         const row = items[idx];
                         const id = row && (row.dataset.id || row.getAttribute('data-id'));
@@ -1630,13 +1578,16 @@
             if (typeof notify === 'function') notify(`${title}: ${message}`, "success");
         }
 
-        function checkProductUpdates() {
-            products.forEach(p => {
+        function lowStockCheck(list) {
+            let shown = 0;
+            (list || []).forEach(p => {
+                if (shown >= 3) return;
                 const threshold = p.reorder_level || 10;
                 if (p.stock > 0 && p.stock <= threshold) {
                     const alreadyNotified = notifications.some(n => n.title === 'Stock Alert' && n.message.includes(p.name));
                     if (!alreadyNotified) {
                         addNotification('Stock Alert', `Low stock for ${p.name}: ${p.stock} units remaining.`);
+                        shown++;
                     }
                 }
             });
@@ -1745,16 +1696,37 @@
 
         let lastTransactionId = null;
         let creditOverrideCode = null;
+        // After a sale: the receipt prints straight away and the till is ready for the next customer.
+        // The receipt loads in a hidden frame, so the till is not reloaded after every sale.
         function handlePostPayment(id, isReturn = false) {
             lastTransactionId = id;
-
-            const modal = document.getElementById('receiptPromptModal');
-            const title = modal.querySelector('h3');
-
-            title.textContent = isReturn ? "Return Successful!" : "Sale Successful!";
             notify(isReturn ? "Return Processed Successfully!" : "Transaction Completed Successfully!", "success");
-            document.getElementById('receiptPromptModal').classList.add('active');
+            applySoldLocally(cart.map(i => ({ id: i.id, qty: i.qty })), isReturn ? 1 : -1);
+            clearCart();
+            printReceipt(id);
+            setPayButtons(true);
+            document.getElementById('barcodeInput')?.focus();
         }
+
+        function printReceipt(id) {
+            document.getElementById('receiptPrintFrame')?.remove();
+            const frame = document.createElement('iframe');
+            frame.id = 'receiptPrintFrame';
+            frame.title = 'Receipt';
+            frame.setAttribute('aria-hidden', 'true');
+            // Off screen but full size: some browsers print a zero-size frame blank
+            frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:420px;height:900px;border:0;';
+            frame.src = `receipt?id=${encodeURIComponent(id)}&print=1&embed=1`;
+            document.body.appendChild(frame);
+            // The receipt says when it has printed; the frame goes in any case after a minute
+            setTimeout(() => frame.remove(), 60000);
+        }
+        window.addEventListener('message', e => {
+            if (e.origin === location.origin && e.data === 'receipt-printed') {
+                document.getElementById('receiptPrintFrame')?.remove();
+                document.getElementById('barcodeInput')?.focus();
+            }
+        });
 
         /* CREDIT SALE LOGIC */
         let allCreditCustomers = [];
@@ -1940,6 +1912,56 @@
            ====================== */
 
         // Refresh products from the server
+        // The till downloads the whole product list once. After that it asks only for what changed
+        // (a few products, not 13 MB), once a minute and when the window comes back, and never while
+        // someone is scanning or typing.
+        let productsSyncedAt = null;
+        let lastKeyAt = 0;
+        document.addEventListener('keydown', () => { lastKeyAt = Date.now(); }, true);
+        let syncBusy = false, lastSyncTry = 0;
+        async function syncProductChanges() {
+            if (!productsSyncedAt || syncBusy || !navigator.onLine) return;
+            if (Date.now() - lastKeyAt < 4000 || saleBusy) { setTimeout(syncProductChanges, 5000); return; } // someone is working
+            if (Date.now() - lastSyncTry < 20000) return;
+            syncBusy = true; lastSyncTry = Date.now();
+            try {
+                const token = localStorage.getItem('authToken');
+                const res = await fetch(`/api/products/full?limit=all&forTill=1&changedSince=${encodeURIComponent(productsSyncedAt)}`, { headers: { 'Authorization': `Bearer ${token}` } });
+                if (!res.ok) return;
+                const changed = await res.json();
+                productsSyncedAt = res.headers.get('X-Server-Time') || productsSyncedAt;
+                if (!Array.isArray(changed) || !changed.length) return;
+                const byId = new Map(products.map((p, i) => [p.id, i]));
+                const touched = [];
+                for (const row of changed) {
+                    const i = byId.get(row.id);
+                    if (row.deleted_at) { if (i !== undefined) products[i] = null; continue; }
+                    const item = { ...row, price: parseFloat(row.price), stock: parseInt(row.stock) || 0 };
+                    if (i === undefined) products.push(item); else products[i] = item;
+                    touched.push(item);
+                    lastProductSnapshot.set(item.id, { price: item.price, stock: item.stock });
+                }
+                products = products.filter(Boolean);
+                window.products = products;
+                renderCart();
+                lowStockCheck(touched);
+                // Saved copy for selling offline, written once things are quiet
+                setTimeout(() => window.OfflineQueue?.cacheProducts(products), 3000);
+            } catch (e) {
+                console.warn('Product changes not fetched:', e.message);
+            } finally {
+                syncBusy = false;
+            }
+        }
+
+        // After a sale: take the sold quantities off at once, here, without downloading anything
+        function applySoldLocally(lines, direction = -1) {
+            for (const line of lines) {
+                const p = products.find(x => x.id === line.id);
+                if (p) p.stock = (parseInt(p.stock) || 0) + direction * (Number(line.qty) || 0);
+            }
+        }
+
         async function refreshProducts() {
             console.log("Refreshing products...");
             const scanResult = document.getElementById('scanResult');
@@ -1958,15 +1980,15 @@
 
             try {
                 const token = localStorage.getItem('authToken');
-                const response = await fetch(window.location.origin + '/api/products/full?limit=all', {
+                const response = await fetch(window.location.origin + '/api/products/full?limit=all&forTill=1', {
                     headers: {
                         'Authorization': `Bearer ${token}`
                     }
                 });
 
                 if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-
                 const data = await response.json();
+                productsSyncedAt = response.headers.get('X-Server-Time') || productsSyncedAt;
                 const isFirstLoad = lastProductSnapshot.size === 0;
 
                 // Ensure numeric values are actually numbers (Postgres returns decimals as strings)
@@ -1995,7 +2017,7 @@
                 });
                 window.OfflineQueue?.cacheProducts(products); // kept for selling without a network
                 renderCart(); // show fresh stock figures
-                console.log(`Successfully loaded ${products.length} products:`, products);
+                console.log(`Loaded ${products.length} products`);
 
                 // Show success message
                 scanResult.innerHTML = `✅ Loaded ${products.length} products`;
@@ -2086,6 +2108,7 @@
                     return true;
                 }
                 if (!navigator.onLine) { window.location.href = '/'; return false; }
+                document.documentElement.classList.remove('till-checking'); // show the warning
                 notify('Could not check your shift. Trying again…', 'warning', 5000);
                 setTimeout(() => location.reload(), 5000);
                 return false;
@@ -2117,6 +2140,7 @@
             updateConnectionBadge();
             // Check session and shift status first
             const isAuthenticated = await checkSessionAndShift();
+            if (isAuthenticated) document.documentElement.classList.remove('till-checking'); // see pos.html
             if (!isAuthenticated) return;
 
             // Load Active Taxes
@@ -2150,7 +2174,7 @@
                 console.log('Initial product load complete');
                 renderNotifications();
                 // Start background checking every 60 seconds
-                notifCheckInterval = setInterval(checkProductUpdates, 60000);
+                notifCheckInterval = setInterval(syncProductChanges, 60000);
             }).catch(err => {
                 console.error('Error during initial product load:', err);
             });
@@ -2215,7 +2239,7 @@
 
             // Auto-refresh data when window regains focus (e.g. switching back from CEO Portal)
             window.addEventListener('focus', () => {
-                refreshProducts();
+                syncProductChanges(); // only what changed, and not while someone is scanning
             });
             updateParkedCount();
 
@@ -2239,7 +2263,7 @@
 
             document.getElementById('btnPrintReceipt').onclick = () => {
                 if (lastTransactionId) {
-                    window.location.href = `receipt?id=${lastTransactionId}`;
+                    window.location.href = `receipt?id=${lastTransactionId}&print=1`;
                 }
             };
         });

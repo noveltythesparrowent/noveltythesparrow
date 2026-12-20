@@ -95,18 +95,23 @@ function saleTime(value) {
 /** Price a cart from the database. Prices include tax. */
 async function quote(db, user, items, promoCode) {
     if (!Array.isArray(items) || !items.length) throw new SaleError('The cart is empty');
+    const sellingShop = await branchFor(db, user);
     // Shop staff sell at their shop's own price where it has one (the till shows the same price)
-    const shopNames = branchPrices.appliesTo(user) ? [user.store_location, (await branchFor(db, user)).name] : [];
+    const shopNames = branchPrices.appliesTo(user) ? [user.store_location, sellingShop.name] : [];
     const lines = [];
     for (const item of items) {
         const qty = wholeQty(item.qty);
         const byId = item.id !== undefined && item.id !== null && item.id !== '';
         const found = await db.query(
-            `SELECT id, barcode, name, category, price, cost_price, selling_unit, branch_prices FROM products
+            `SELECT id, barcode, name, category, price, cost_price, selling_unit, branch_prices, shop FROM products
              WHERE ${byId ? 'id' : 'barcode'} = $1 AND deleted_at IS NULL ORDER BY id LIMIT 1`,
             [byId ? item.id : item.barcode]);
         const product = found.rows[0];
         if (!product) throw new SaleError(`Product not found: ${item.name || item.barcode || item.id}`);
+        // A product brought over from the old POS belongs to one shop and is sold only there
+        if (product.shop && String(product.shop).toLowerCase() !== String(sellingShop.name).toLowerCase()) {
+            throw new SaleError(`${product.name} belongs to ${product.shop}, not ${sellingShop.name}`);
+        }
         if (shopNames.length) branchPrices.apply(product, shopNames);
         const gross = num(product.price) * qty;
         const discount = await lineDiscount(db, user, item.promoCode, gross);

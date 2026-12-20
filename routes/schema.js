@@ -222,12 +222,19 @@ async function initDb() {
             DECLARE
                 dup_count INTEGER;
             BEGIN
-                -- Count duplicates
+                -- The shop a product belongs to (products brought over from the old POS), and its id there
+                ALTER TABLE products ADD COLUMN IF NOT EXISTS shop VARCHAR(100);
+                ALTER TABLE products ADD COLUMN IF NOT EXISTS legacy_id INT;
+                ALTER TABLE products ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ DEFAULT NULL;
+                ALTER TABLE products ADD COLUMN IF NOT EXISTS tenant_id INT DEFAULT 1;
+                -- Count duplicates: the same barcode and name may exist once per shop, and any number of times
+                -- among old-POS rows (each has its own legacy_id)
                 SELECT COUNT(*) INTO dup_count
                 FROM (
-                    SELECT barcode, name 
-                    FROM products 
-                    GROUP BY barcode, name 
+                    SELECT 1
+                    FROM products
+                    WHERE deleted_at IS NULL AND barcode IS NOT NULL AND barcode != ''
+                    GROUP BY tenant_id, COALESCE(shop, ''), barcode, name, COALESCE(legacy_id, 0)
                     HAVING COUNT(*) > 1
                 ) dups;
                 
@@ -247,7 +254,8 @@ async function initDb() {
                     -- Drop old index (may have wrong definition) and recreate with barcode+name
                     DROP INDEX IF EXISTS products_barcode_active_idx;
                     CREATE UNIQUE INDEX IF NOT EXISTS products_barcode_active_idx
-                        ON products(tenant_id, barcode, name) WHERE deleted_at IS NULL AND barcode IS NOT NULL AND barcode != '';
+                        ON products(tenant_id, (COALESCE(shop, '')), barcode, name, (COALESCE(legacy_id, 0)))
+                        WHERE deleted_at IS NULL AND barcode IS NOT NULL AND barcode != '';
                 ELSE
                     -- Skip if duplicates exist - keep existing structure
                     RAISE NOTICE 'Skipping unique index creation - % duplicate (barcode,name) pairs found', dup_count;
@@ -586,6 +594,14 @@ async function initDb() {
             UPDATE branches SET is_main = TRUE WHERE id = 1 AND NOT EXISTS (SELECT 1 FROM branches WHERE is_main = TRUE);
             -- Shops that sell an item at their own price (see branch-prices.js)
             ALTER TABLE products      ADD COLUMN IF NOT EXISTS branch_prices JSONB DEFAULT '{}'::jsonb;
+            -- When a product last changed (price, stock, anything): tills fetch only what changed since their last look
+            ALTER TABLE products      ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+            CREATE INDEX IF NOT EXISTS idx_products_updated_at ON products (tenant_id, updated_at);
+            CREATE OR REPLACE FUNCTION products_touch_updated_at() RETURNS trigger AS $t$
+            BEGIN NEW.updated_at := NOW(); RETURN NEW; END $t$ LANGUAGE plpgsql;
+            DROP TRIGGER IF EXISTS products_touch_updated_at ON products;
+            CREATE TRIGGER products_touch_updated_at BEFORE INSERT OR UPDATE ON products
+                FOR EACH ROW EXECUTE FUNCTION products_touch_updated_at();
             -- Shops allowed to sell below zero. Starts as the main shop, which was the rule before this setting.
             ALTER TABLE branches      ADD COLUMN IF NOT EXISTS allow_negative_stock BOOLEAN;
             UPDATE branches SET allow_negative_stock = (is_main = TRUE) WHERE allow_negative_stock IS NULL;
@@ -889,6 +905,22 @@ async function initDb() {
                 // Graceful skip if table not created yet
             }
         }
+
+        // Every table carries the business number the app filters on. Tenant isolation adds it too, but only
+        // when the database lets the app create its pos_tenant role, which shared hosting (SmarterASP) does not.
+        await pool.query(`
+            DO $$
+            DECLARE t RECORD;
+            BEGIN
+                FOR t IN SELECT c.relname FROM pg_class c
+                         WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+                           AND c.relname NOT IN ('tenants', 'schema_state', 'user_sessions')
+                           AND NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped)
+                LOOP
+                    EXECUTE format('ALTER TABLE public.%I ADD COLUMN tenant_id INT DEFAULT 1', t.relname);
+                END LOOP;
+            END $$;
+        `);
 
         console.log('Database schema checked/updated');
         if (complete) await remember('tables');

@@ -1,6 +1,7 @@
 // Creates a sign-in account in the database in .env (DATABASE_URL).
 //   node scripts/new-account.js --name "Ama Mensah" --email ama@example.com --role ceo
 //   node scripts/new-account.js --name "Kofi" --email kofi@example.com --role cashier --shop LEGON
+// --username: also lets them sign in with that name (any capitals), e.g. --username kofi
 // --role: ceo, admin, manager, cashier, teller or warehouse.
 // --shop: a word from the shop's name (LEGON, LAKESIDE...). Leave it out for the main shop.
 // The password is typed in Terminal (not shown on screen) and stored only as a bcrypt hash.
@@ -39,6 +40,8 @@ function askHidden(question) {
     const email = String(arg('email') || '').trim().toLowerCase();
     const role = String(arg('role') || '').trim().toLowerCase();
     const shopWord = String(arg('shop') || '').trim().toLowerCase();
+    const username = String(arg('username') || '').trim().toLowerCase() || null;
+    if (username && (username.includes('@') || /\s/.test(username))) throw new Error('A username cannot contain @ or spaces');
     if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !ROLES.includes(role)) {
         throw new Error(`Give --name, a valid --email and --role (${ROLES.join(', ')})`);
     }
@@ -55,6 +58,7 @@ function askHidden(question) {
         const shop = shopWord ? shops.find(s => s.name.toLowerCase().includes(shopWord)) : shops[0];
         if (!shop) throw new Error(`No shop matches "${shopWord}". Shops: ${shops.map(s => s.name).join(' | ')}`);
         if ((await db.query('SELECT 1 FROM users WHERE LOWER(email) = $1 AND deleted_at IS NULL', [email])).rows.length) throw new Error(`An account for ${email} already exists`);
+        if (username && (await db.query('SELECT 1 FROM users WHERE LOWER(username) = $1 AND deleted_at IS NULL', [username])).rows.length) throw new Error(`The username ${username} is already taken`);
 
         const password = await askHidden(`Password for ${email} (at least ${MIN_PASSWORD} characters, not shown): `);
         if (!validPassword(password)) throw new Error(`The password must be at least ${MIN_PASSWORD} characters`);
@@ -62,9 +66,9 @@ function askHidden(question) {
 
         const hash = await bcrypt.hash(password, 10);
         await db.query(
-            "INSERT INTO users (name, email, password, role, store_id, store_location, status) VALUES ($1, $2, $3, $4, $5, $6, 'Active')",
-            [name, email, hash, role, shop.id, shop.name]);
-        console.log(`Created ${role} account ${email} at ${shop.name}. Sign in with that email and password.`);
+            "INSERT INTO users (name, email, username, password, role, store_id, store_location, status) VALUES ($1, $2, $3, $4, $5, $6, $7, 'Active')",
+            [name, email, username, hash, role, shop.id, shop.name]);
+        console.log(`Created ${role} account ${email}${username ? ` (username ${username})` : ''} at ${shop.name}. Sign in with that ${username ? 'username or email' : 'email'} and password.`);
     } finally {
         await db.end();
     }

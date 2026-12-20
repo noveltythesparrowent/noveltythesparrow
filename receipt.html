@@ -494,11 +494,27 @@
                     `;
                 }
 
+                autoPrint();
             } catch(e) {
                 console.error(e);
                 alert("Error loading receipt");
             }
         });
+
+        // print=1: print as soon as the receipt is drawn. Inside the till (embed=1) the till is told when it is
+        // done; opened on its own, the page goes back to the till after printing.
+        function autoPrint() {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('print') !== '1') return;
+            const embedded = params.get('embed') === '1' && window.parent !== window;
+            const done = () => {
+                if (embedded) window.parent.postMessage('receipt-printed', window.location.origin);
+                else window.location.href = 'pos';
+            };
+            window.addEventListener('afterprint', done, { once: true });
+            const ready = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+            ready.then(() => setTimeout(() => window.print(), 150));
+        }
     </script>
 
 <!-- ================== GLOBAL UX FIXES ================== -->
