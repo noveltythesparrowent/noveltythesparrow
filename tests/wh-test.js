@@ -33,5 +33,16 @@ const login=async e=>(await req(null,'POST','/login',{email:e,password:'secret12
  const before=(await get()).shop;
  await req(c,'POST','/api/shifts/open',{startCash:0});
  r=await req(c,'POST','/api/transactions',{items:[{id:p.id,qty:2}],total:20,paymentMethod:'cash',status:'completed'}); x=await get(); ok('a till sale lowers shop stock only',r.s===200&&x.shop===before-2&&x.warehouse===(await get()).warehouse,JSON.stringify(r.j)+' '+x.shop);
+ // New items on the warehouse list
+ r=await req(w,'POST','/api/warehouse/items',{name:'Gift Bag Large',barcode:'7770001',category:'Gifts',qty:12,batch:'GB1',price:99,cost:40}); v=await view(); let ni=v.products.find(z=>z.barcode==='7770001');
+ ok('warehouse adds a new item with opening stock',r.s===200&&ni&&ni.warehouse===12,JSON.stringify(r.j));
+ ok('warehouse cannot set its price',ni&&ni.needs_price===true&&r.j.needs_price===true,JSON.stringify(ni));
+ r=await req(w,'POST','/api/warehouse/items',{name:'Another',barcode:'7770001'}); ok('a barcode already on the list is refused',r.s===409,r.s+' '+JSON.stringify(r.j));
+ r=await req(w,'POST','/api/warehouse/items',{name:'No Code Item'}); ok('blank barcode gets one made',r.s===200&&/^NTS\d{7}$/.test(r.j.barcode),JSON.stringify(r.j));
+ r=await req(w,'POST','/api/warehouse/items',{name:''}); ok('name is required',r.s===400,r.s);
+ r=await req(a,'POST','/api/warehouse/items',{name:'Priced Item',barcode:'7770002',price:12.5,cost:8}); v=await view(); ni=v.products.find(z=>z.barcode==='7770002');
+ ok('a manager can price a new item',r.s===200&&ni&&ni.needs_price===false,JSON.stringify(r.j));
+ r=await req(c,'POST','/api/warehouse/items',{name:'Sneaky',barcode:'7770003'}); ok('cashier cannot add warehouse items',[401,403].includes(r.s),r.s);
+ r=await req(w,'GET','/api/warehouse/history'); ok('opening stock is in the history',r.j.some(h=>h.product==='Gift Bag Large'&&h.action_type==='Goods received'),JSON.stringify(r.j.slice(0,2)));
  console.log('failures',fails);
 })();

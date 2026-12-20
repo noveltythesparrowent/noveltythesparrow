@@ -67,7 +67,7 @@ async function overview(db, user) {
     const shops = await shopNames(db);
     const shop = shops[0];
     const products = (await db.query(
-        `SELECT id, barcode, name, category, selling_unit, packaging_unit, conversion_rate, reorder_level, stock_levels,
+        `SELECT id, barcode, name, category, (COALESCE(price, 0) <= 0) AS needs_price, selling_unit, packaging_unit, conversion_rate, reorder_level, stock_levels,
             COALESCE((stock_levels->>$2)::int, 0) AS warehouse, COALESCE((stock_levels->>$3)::int, 0) AS shop
          FROM products WHERE COALESCE(tenant_id, 1) = $1 AND deleted_at IS NULL
            AND (shop IS NULL OR LOWER(shop) = LOWER($3)) ORDER BY name`,
@@ -255,6 +255,47 @@ async function count(db, user, body) {
     return { change };
 }
 
+/**
+ * A new item on the warehouse list. Made by the warehouse it is shared (every shop can stock it), like the
+ * products an admin adds. Only a manager sets its price and cost; the warehouse can add an opening quantity,
+ * which is recorded as goods received.
+ */
+async function addItem(db, user, body) {
+    const name = text(body.name, 255).replace(/[<>]/g, '');
+    if (!name) throw new StockError('The item needs a name');
+    let barcode = text(body.barcode, 50);
+    const tenant = tenantOf(user);
+    if (barcode) {
+        const taken = (await db.query(
+            `SELECT name FROM products WHERE barcode = $1 AND COALESCE(tenant_id, 1) = $2 AND deleted_at IS NULL
+               AND (shop IS NULL OR LOWER(shop) = LOWER($3)) LIMIT 1`, [barcode, tenant, await shopName(db)])).rows[0];
+        if (taken) throw new StockError(`Barcode ${barcode} is already on the list as ${taken.name}. Use Receive goods to add stock to it.`, 409);
+    }
+    const reorder = whole(body.reorder_level ?? 10, 0);
+    const perPack = Number(body.conversion_rate || 1);
+    if (!(perPack > 0 && perPack <= 100000)) throw new StockError('Units per pack must be more than 0');
+    const money = SEES_MONEY.includes(user.role);
+    const sell = money ? price(body.price) : null;
+    const cost = money ? price(body.cost) : null;
+    const row = (await db.query(
+        `INSERT INTO products (barcode, name, category, price, cost_price, stock, stock_levels, selling_unit, packaging_unit,
+            conversion_rate, reorder_level, track_batch, track_expiry, tenant_id, shop)
+         VALUES ($1, $2, $3, $4, $5, 0, $6, $7, $8, $9, $10, TRUE, TRUE, $11, NULL) RETURNING id`,
+        [barcode || `TMP-${Date.now()}`, name, text(body.category, 100) || null, sell ?? 0, cost ?? 0, JSON.stringify({ [WAREHOUSE]: 0 }),
+            text(body.selling_unit, 50) || 'Unit', text(body.packaging_unit, 50) || 'Box', perPack, reorder, tenant])).rows[0];
+    // No barcode yet: give it one the labels and scanner can use
+    if (!barcode) {
+        barcode = `NTS${String(row.id).padStart(7, '0')}`;
+        await db.query('UPDATE products SET barcode = $1 WHERE id = $2', [barcode, row.id]);
+    }
+    const qty = body.qty === undefined || body.qty === null || body.qty === '' ? 0 : whole(body.qty, 0);
+    if (qty > 0) {
+        await receive(db, user, { supplier_id: body.supplier_id, invoice: body.invoice,
+            items: [{ id: row.id, qty, batch: body.batch, expiry: body.expiry, cost: money ? body.cost : undefined }] });
+    }
+    return { id: row.id, barcode, needs_price: !(sell > 0) };
+}
+
 /** Descriptive details only. Prices and costs stay with the manager. */
 async function updateItem(db, user, id, body) {
     const name = text(body.name, 255);
@@ -299,6 +340,7 @@ function register(app, { pool, authenticateToken, inTransaction, logActivity }) 
     app.post('/api/warehouse/receive', authenticateToken, write('WAREHOUSE_RECEIVE', (db, req) => receive(db, req.user, req.body)));
     app.post('/api/warehouse/send', authenticateToken, write('WAREHOUSE_SEND', (db, req) => send(db, req.user, req.body)));
     app.post('/api/warehouse/count', authenticateToken, write('WAREHOUSE_COUNT', (db, req) => count(db, req.user, req.body)));
+    app.post('/api/warehouse/items', authenticateToken, write('WAREHOUSE_ITEM_CREATE', (db, req) => addItem(db, req.user, req.body)));
     app.put('/api/warehouse/items/:id', authenticateToken, write('WAREHOUSE_ITEM_UPDATE', (db, req) => updateItem(db, req.user, req.params.id, req.body)));
     app.post('/api/warehouse/deliveries/:id/receive', authenticateToken, write('WAREHOUSE_DELIVERY_RECEIVED', (db, req) => settle(db, req.user, req.params.id, 'Received')));
     app.post('/api/warehouse/deliveries/:id/cancel', authenticateToken, write('WAREHOUSE_DELIVERY_CANCELLED', (db, req) => settle(db, req.user, req.params.id, 'Cancelled')));

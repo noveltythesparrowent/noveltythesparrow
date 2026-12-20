@@ -111,6 +111,15 @@ function dataTable(box, columns, rows, { name = 'report', empty = 'Nothing for t
         <div class="scroll"><table data-sorted="own"><thead><tr>${columns.map(c => `<th class="${numeric(c) ? 'num' : ''}"><button type="button" data-sort="${c.key}">${esc(c.label)}</button></th>`).join('')}${actions ? '<th></th>' : ''}</tr></thead><tbody></tbody></table></div>
         <div class="pager"><span></span><select aria-label="Rows per page"><option>25</option><option>50</option><option>100</option></select><button type="button" class="btn small" data-page="-1">Previous</button><button type="button" class="btn small" data-page="1">Next</button></div>`;
     const search = box.querySelector('input[type=search]');
+    // Print or export (table-export.js): every matching row, not just this page; numbers stay numbers in Excel
+    box.querySelector('table')._export = {
+        columns: columns.map(c => c.label),
+        scopes: [{ id: 'all', label: 'Every row that matches the search' }, { id: 'page', label: 'This page only' }],
+        rows: (scope, forSheet) => {
+            const list = scope === 'page' ? visible().slice((page - 1) * per, page * per) : visible();
+            return list.map(r => columns.map(c => forSheet && numeric(c) && r[c.key] !== null && r[c.key] !== '' && !Number.isNaN(Number(r[c.key])) ? Number(r[c.key]) : show(r[c.key], c.type)));
+        }
+    };
 
     const visible = () => {
         const q = search.value.trim().toLowerCase();

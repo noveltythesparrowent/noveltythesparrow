@@ -3366,3 +3366,42 @@
                 showNotification('Failed to export returns report', 'error');
             }
         }
+
+        // Print / export (table-export.js): the stock list can go out as this page or every matching product
+        (() => {
+            const table = document.querySelector('#inventoryTable')?.closest('table');
+            if (!table) return;
+            const plain = v => String(v ?? '').replace(/<[^>]*>/g, '');
+            const line = (p, forSheet) => {
+                const qty = inventoryDisplayStock(p);
+                return [p.barcode, p.name, p.category || 'General', plain(shopLabel(p.shop)),
+                    forSheet ? Number(p.price) || 0 : formatCurrency(p.price), qty,
+                    p.batch_number || '', p.expiry_date ? new Date(p.expiry_date).toLocaleDateString() : ''];
+            };
+            table._export = {
+                title: 'Stock',
+                columns: ['Barcode', 'Product Name', 'Category', 'Shop', 'Price', 'Quantity', 'Batch Number', 'Expiry Date'],
+                scopes: [{ id: 'all', label: 'Every product that matches the search and filters' }, { id: 'page', label: 'This page only' }],
+                rows: async (scope, forSheet) => {
+                    if (scope === 'page') return filteredStock.map(p => line(p, forSheet));
+                    const token = localStorage.getItem('authToken');
+                    const search = document.getElementById('searchInput')?.value?.trim() || '';
+                    const shop = document.getElementById('shopFilter')?.value || '';
+                    const qs = `?limit=all&search=${encodeURIComponent(search)}`
+                        + (document.getElementById('lowStockFilter')?.checked ? '&lowStock=true' : '')
+                        + (document.getElementById('outOfStockFilter')?.checked ? '&outOfStock=true' : '')
+                        + (shop ? '&shop=' + encodeURIComponent(shop) : '');
+                    const [res, batchRes] = await Promise.all([
+                        fetch('/api/products/full' + qs, { headers: { Authorization: `Bearer ${token}` } }),
+                        fetch('/api/batches', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null)
+                    ]);
+                    if (!res.ok) throw new Error('Could not get the product list. Try again.');
+                    const list = await res.json();
+                    const latest = {};
+                    if (batchRes?.ok) for (const b of await batchRes.json()) {
+                        if (!latest[b.product_barcode] || new Date(b.created_at) > new Date(latest[b.product_barcode].created_at)) latest[b.product_barcode] = b;
+                    }
+                    return list.map(p => line(latest[p.barcode] ? { ...p, batch_number: latest[p.barcode].batch_number, expiry_date: latest[p.barcode].expiry_date } : p, forSheet));
+                }
+            };
+        })();

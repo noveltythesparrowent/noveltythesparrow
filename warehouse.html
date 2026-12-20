@@ -43,6 +43,11 @@
         dialog { border: 0; border-radius: 16px; padding: 24px; width: min(440px, 92vw); }
         dialog::backdrop { background: rgba(20,22,27,.5); }
         dialog .field { margin-bottom: 12px; }
+        dialog.wide { width: min(600px, 92vw); }
+        .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+        .grid2 .full { grid-column: 1 / -1; }
+        @media (max-width: 520px) { .grid2 { grid-template-columns: 1fr; } }
+        dialog h3 { font-size: 14px; margin: 6px 0 10px; color: #5f6470; }
         .actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
         #msg { position: fixed; right: 20px; bottom: 20px; max-width: 360px; padding: 12px 16px; border-radius: 10px; background: #14161b; color: #fff; z-index: 2000; }
         #msg.bad { background: #9b1c1c; }
@@ -95,6 +100,7 @@
                     <div style="flex:1;min-width:200px"><label for="search">Find an item</label><input id="search" type="search" placeholder="Name, barcode or category"></div>
                     <div><label for="filter">Show</label><select id="filter"><option value="all">All items</option><option value="restock">Shop needs restock</option><option value="low">Low in warehouse</option></select></div>
                     <button class="btn" id="fillRestock">Send what the shop needs</button>
+                    <button class="btn main" id="newItem" type="button">Add new item</button>
                 </div>
                 <div class="scroll"><table><thead><tr><th>Item</th><th class="num">Warehouse</th><th class="num">Shop</th><th class="num">Reorder at</th><th>Status</th><th></th></tr></thead><tbody id="stockRows"><tr><td colspan="9">Loading…</td></tr></tbody></table></div>
             </div>
@@ -117,6 +123,7 @@
                     <button type="button" class="btn" id="rAdd">Add item</button>
                 </div>
                 <p class="sub" id="rStock" aria-live="polite"></p>
+                <p class="sub" id="rMissing" hidden>Not on the list? <button type="button" class="btn small" id="rNew">Add it as a new item</button></p>
                 <div class="scroll"><table><thead><tr><th>Item</th><th class="num">Quantity</th><th>Batch</th><th>Expiry</th><th class="num">In warehouse now</th><th class="num">After receiving</th><th></th></tr></thead><tbody id="receiveRows"></tbody></table></div>
                 <div class="bar" style="margin-top:14px;justify-content:space-between">
                     <p class="sub" id="rTotal" style="margin:0"></p>
@@ -207,6 +214,33 @@
             <div class="actions"><button type="button" class="btn" data-close>Close</button><button class="btn main">Save details</button></div>
         </form>
     </dialog>
+    <dialog id="newDialog" class="wide">
+        <form id="newForm">
+            <h2>Add a new item</h2>
+            <p class="sub">For goods that are not on the warehouse list yet. Every shop can then stock it.</p>
+            <div class="grid2">
+                <div class="field full"><label for="nName">Name</label><input id="nName" required maxlength="255"></div>
+                <div class="field"><label for="nBarcode">Barcode (scan, or leave blank)</label><input id="nBarcode" maxlength="50" autocomplete="off"></div>
+                <div class="field"><label for="nCategory">Category</label><input id="nCategory" list="categoryList" maxlength="100"></div>
+                <div class="field"><label for="nUnit">Selling unit</label><input id="nUnit" placeholder="Unit, bottle, piece"></div>
+                <div class="field"><label for="nPack">Pack name</label><input id="nPack" placeholder="Box, carton, crate"></div>
+                <div class="field"><label for="nPer">Units per pack</label><input id="nPer" type="number" min="0.01" step="0.01" value="1" required></div>
+                <div class="field"><label for="nReorder">Reorder when at or below</label><input id="nReorder" type="number" min="0" step="1" value="10" required></div>
+                <div class="field" data-money><label for="nPrice">Selling price</label><input id="nPrice" type="number" min="0" step="0.01"></div>
+                <div class="field" data-money><label for="nCost">Unit cost</label><input id="nCost" type="number" min="0" step="0.01"></div>
+            </div>
+            <h3>Stock arriving now (optional)</h3>
+            <div class="grid2">
+                <div class="field"><label for="nQty">Quantity</label><input id="nQty" type="number" min="0" step="1"></div>
+                <div class="field"><label for="nSupplier">Supplier</label><select id="nSupplier" class="supplierPick"></select></div>
+                <div class="field"><label for="nBatch">Batch</label><input id="nBatch"></div>
+                <div class="field"><label for="nExpiry">Expiry</label><input id="nExpiry" type="date"></div>
+            </div>
+            <p class="sub" id="nPriceNote">The manager sets the selling price before it is sold.</p>
+            <div class="actions"><button type="button" class="btn" data-close>Close</button><button class="btn main">Add to the list</button></div>
+        </form>
+    </dialog>
+    <datalist id="categoryList"></datalist>
     <dialog id="supplierDialog">
         <form id="supplierForm">
             <h2>Supplier details</h2>

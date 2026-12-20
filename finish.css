@@ -332,11 +332,11 @@ body > footer a, .main-content ~ footer a { color: #7a0a14 !important; text-deco
 }
 @media print { .ws-topbar, .sidebar, .mobile-menu-btn { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { .main-content .menu-card { transition: none; } }
-/* Phones: the shared top bar is one slim row inside the screen. The shop name shortens with "…",
+/* Phones and tablets: the shared top bar is one slim row inside the screen. The shop name shortens with "…",
    the buttons show their icon only (their name stays for screen readers and as a tooltip) and
    Online/Offline is its coloured dot. */
-@media (max-width: 600px) {
-  html body .ws-topbar { margin-left: 0 !important; margin-right: 0 !important; max-width: 100%; box-sizing: border-box; flex-wrap: nowrap !important; gap: 8px; min-height: 52px; }
+@media (max-width: 992px) {
+  html body .ws-topbar { box-sizing: border-box; flex-wrap: nowrap !important; gap: 8px; min-height: 52px; }
   html body .ws-topbar-left { flex: 1 1 auto; min-width: 0; }
   html body .ws-suite-pill { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   html body .ws-suite-role { display: none; } /* phones: just the shop or company, e.g. "Dzorwulu" */
@@ -350,4 +350,22 @@ body > footer a, .main-content ~ footer a { color: #7a0a14 !important; text-deco
 /* Hold the top bar's place until it is drawn, so the page does not jump */
 div.main-content:not(:has(> .ws-topbar))::before, main.main-content:not(:has(> .ws-topbar))::before {
     content: ''; display: block; height: 53px; margin: -24px -32px 22px; background: #fff; border-bottom: 1px solid #e2e4e9;
+}
+
+/* Print / export button in the top bar (a button, styled like the links beside it) */
+button.ws-quick-link { font: inherit; cursor: pointer; }
+button.ws-quick-link:disabled { opacity: .6; cursor: progress; }
+.ws-quick-link[hidden] { display: none !important; }
+
+/* The menu button lives at the start of the top bar (moved there by shell.js); phones and tablets only */
+html body .ws-topbar .ws-burger { display: none !important; }
+@media (max-width: 992px) {
+  html body .ws-topbar:has(.ws-burger) { padding-left: 16px; }
+  /* Full width at the very top: edge to edge over the page's 16px padding, no sideways scroll */
+  html body .main-content > .ws-topbar { margin: 0 -16px 16px !important; }
+  html body .main-content:has(> .ws-topbar) { padding-top: 0 !important; }
+  html body .ws-topbar .ws-burger { display: inline-flex !important; position: static !important; align-items: center; justify-content: center; flex: none;
+    width: 36px; height: 36px; min-height: 36px; padding: 0 !important; margin: 0 !important; border-radius: 10px; border: 1px solid #d9dce2 !important;
+    background: #fff !important; color: #14161b !important; box-shadow: none !important; cursor: pointer; }
+  html body .ws-topbar .ws-burger .ws-ico { width: 18px; height: 18px; }
 }

@@ -86,6 +86,7 @@
         const ICON_TILL = icon('<rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V5h10v6M10 8h4M7 15h2M11 15h2M15 15h2"/>');
         const ICON_DAY = icon('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 15l2 2 4-4"/>');
         const ICON_REPORTS = icon('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>');
+        const ICON_PRINT = icon('<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/>');
         const ICON_USER = icon('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>');
         const link = (href, cls, ico, label, title) =>
             `<a href="${href}" class="ws-quick-link${cls ? ' ' + cls : ''}" title="${esc(title || label)}" aria-label="${esc(title || label)}">${ico}<span class="ws-label">${esc(label)}</span></a>`;
@@ -115,6 +116,7 @@
             <div class="ws-topbar-right">
                 <span class="ws-online-badge" id="wsOnlineBadge" role="status" title="${navigator.onLine ? 'Online' : 'Offline'}"><span class="ws-label">${navigator.onLine ? 'Online' : 'Offline'}</span></span>
                 ${quickActions}
+                <button type="button" class="ws-quick-link ws-export" hidden title="Print or export tables" aria-label="Print or export tables" aria-haspopup="dialog">${ICON_PRINT}<span class="ws-label">Print / export</span></button>
                 ${link(profileHref, 'ws-account', ICON_USER, payload.name || payload.company_name || payload.email || 'Account', 'Account profile')}
             </div>`;
         if (host.classList.contains('sv')) {
@@ -123,6 +125,17 @@
         const menuBtn = host.querySelector(':scope > .menu-btn');
         if (menuBtn) menuBtn.after(bar);
         else host.prepend(bar);
+        // Phones: the menu button sits at the start of the bar, on the same row as everything else
+        const ICON_MENU = icon('<path d="M4 6h16M4 12h16M4 18h16"/>');
+        const takeBurger = () => {
+            const burger = host.querySelector(':scope > .menu-btn') || document.querySelector('body > .mobile-menu-btn');
+            if (!burger || burger.closest('.ws-topbar')) return;
+            burger.classList.add('ws-burger');
+            burger.innerHTML = ICON_MENU;
+            if (!burger.getAttribute('aria-label')) burger.setAttribute('aria-label', 'Open menu');
+            bar.querySelector('.ws-topbar-left').prepend(burger);
+        };
+        takeBurger();
 
         const syncOnline = () => {
             const b = document.getElementById('wsOnlineBadge');
@@ -134,6 +147,22 @@
         };
         window.addEventListener('online', syncOnline);
         window.addEventListener('offline', syncOnline);
+
+        // Print / export: shown while the page has a table; its code loads on the first click
+        const exportBtn = bar.querySelector('.ws-export');
+        const hasTable = () => { exportBtn.hidden = !host.querySelector('table thead'); };
+        hasTable();
+        let pending;
+        new MutationObserver(() => { takeBurger(); clearTimeout(pending); pending = setTimeout(hasTable, 300); }).observe(host, { childList: true, subtree: true });
+        exportBtn.addEventListener('click', () => {
+            if (window.tableExport) return window.tableExport.open();
+            exportBtn.disabled = true;
+            const s = document.createElement('script');
+            s.src = '/table-export.js';
+            s.onload = () => { exportBtn.disabled = false; window.tableExport.open(); };
+            s.onerror = () => { exportBtn.disabled = false; alert('Could not open printing. Check the connection and try again.'); };
+            document.head.appendChild(s);
+        });
     }
 
     /* Sorting for ordinary tables. Tables drawn by ui.js sort their own data. */
