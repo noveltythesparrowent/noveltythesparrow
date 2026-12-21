@@ -1,6 +1,6 @@
-@import url(sidebar-theme.css);
-@import url(pages.css);
-@import url(portals.css);
+@import url(sidebar-theme.css?v=82);
+@import url(pages.css?v=82);
+@import url(portals.css?v=82);
 /* Shared brand layer for pages that keep their own layout */
 :root { --p-sidebar-bg: #182888 !important; --p-sidebar-surface: #0f1a5c; --p-sidebar-active: #182888; --p-sidebar-border: #384898; --p-sidebar-text: #FFFFFF; --p-sidebar-text-muted: #E2E8F8; --p-sidebar-text-subdued: #CBD5EE; --p-color-primary: #182888; --p-color-primary-hover: #0f1a5c; --p-font-family: 'Jakarta', system-ui, sans-serif; }
 body, button, input, select, textarea, * { font-family: 'Jakarta', system-ui, -apple-system, 'Segoe UI', sans-serif; }
