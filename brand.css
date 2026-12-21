@@ -2,7 +2,7 @@
 @import url(pages.css);
 @import url(portals.css);
 /* Shared brand layer for pages that keep their own layout */
-:root { --p-sidebar-bg: #4a0002 !important; --p-sidebar-surface: #0f1a5c; --p-sidebar-active: #182888; --p-sidebar-border: #6d1a21; --p-sidebar-text: #fbeeee; --p-sidebar-text-muted: #f0d6d9; --p-sidebar-text-subdued: #e2c0c4; --p-color-primary: #182888; --p-color-primary-hover: #0f1a5c; --p-font-family: 'Jakarta', system-ui, sans-serif; }
+:root { --p-sidebar-bg: #182888 !important; --p-sidebar-surface: #0f1a5c; --p-sidebar-active: #182888; --p-sidebar-border: #6d1a21; --p-sidebar-text: #fbeeee; --p-sidebar-text-muted: #f0d6d9; --p-sidebar-text-subdued: #e2c0c4; --p-color-primary: #182888; --p-color-primary-hover: #0f1a5c; --p-font-family: 'Jakarta', system-ui, sans-serif; }
 body, button, input, select, textarea, * { font-family: 'Jakarta', system-ui, -apple-system, 'Segoe UI', sans-serif; }
 body > header, .showcase-brand, .mobile-brand-header, .header-brand, .sidebar .brand { background: linear-gradient(180deg, #182888, #0f1a5c) !important; }
 body > header { color: #fff !important; }

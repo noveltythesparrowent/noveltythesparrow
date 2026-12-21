@@ -11,7 +11,7 @@
 .pg-ceo .kpi-title { text-transform: none !important; letter-spacing: 0 !important; font-size: 13px !important; font-weight: 700; color: #5f6470 !important; }
 .pg-ceo .kpi-value { font-size: 30px !important; font-weight: 800 !important; letter-spacing: -.03em; }
 .pg-ceo .kpi-icon { color: #182888 !important; opacity: .25 !important; }
-.pg-ceo .goal-card { background: radial-gradient(120% 90% at 30% 20%, #8c0d18, #0f1a5c 60%, #3d0002) !important; border-radius: 16px !important; }
+.pg-ceo .goal-card { background: radial-gradient(120% 90% at 30% 20%, #384898, #0f1a5c 60%, #0a1240) !important; border-radius: 16px !important; }
 .pg-ceo .ai-panel { border: 1px solid #e2e4e9 !important; border-radius: 16px !important; box-shadow: none !important; }
 .pg-ceo .ai-insight { border: 0 !important; border-radius: 0 !important; border-top: 1px solid #eceef1 !important; padding: 12px 0 !important; margin: 0 !important; background: none !important; box-shadow: none !important; }
 .pg-ceo footer { position: static !important; background: none !important; border: 0 !important; color: #5f6470 !important; }
