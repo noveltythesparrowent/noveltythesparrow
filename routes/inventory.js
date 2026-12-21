@@ -1508,12 +1508,17 @@ app.post('/api/stock-take', authenticateToken, async (req, res) => {
 });
 
 // Negative Stock Analysis
+// Negative stock list, kept 30 seconds per user group (it reads every product)
+const negativeCache = new Map();
 app.get('/api/inventory/negative-analysis', authenticateToken, async (req, res) => {
     try {
         const isAdmin = req.user.role === 'admin' || req.user.role === 'ceo';
         const isCompany = req.user.type === 'company';
 
         let userBranch = req.user.store_location || 'Main Warehouse';
+        const cacheKey = `${req.user.tenant_id || 1}|${isAdmin}|${isCompany}|${userBranch}`;
+        const hit = negativeCache.get(cacheKey);
+        if (hit && Date.now() - hit.at < 30000) return res.json(hit.value);
         const branchRes = await pool.query('SELECT name FROM branches WHERE name = $1 OR location = $1', [userBranch]);
         const branchStockKey = branchRes.rows[0]?.name || userBranch;
 
@@ -1555,7 +1560,9 @@ app.get('/api/inventory/negative-analysis', authenticateToken, async (req, res) 
             total_debt_value: items.reduce((sum, item) => sum + item.debt_value, 0)
         };
 
-        res.json({ items, summary });
+        const value = { items, summary };
+        negativeCache.set(cacheKey, { at: Date.now(), value });
+        res.json(value);
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Server error' });

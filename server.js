@@ -766,58 +766,44 @@ app.get('/api/dashboard', authenticateToken, async (req, res) => {
 // --- ANALYTICS & YTD ---
 app.get('/api/analytics/ytd/all', authenticateToken, async (req, res) => {
     try {
-        let query = `
-            SELECT items, created_at 
-            FROM transactions 
-            WHERE status = 'completed' AND created_at >= date_trunc('year', CURRENT_DATE)
-        `;
-        let params = [];
-
+        const params = [];
+        let store = '';
         if (req.user.role !== 'admin' && req.user.role !== 'ceo' && req.user.store_location) {
-            query += ` AND store_location = $1`;
             params.push(req.user.store_location);
+            store = ' AND t.store_location = $1';
         }
+        // A number from a stored text value; anything that is not a number counts as 0
+        const num = x => `(CASE WHEN (${x}) ~ '^\\s*-?[0-9]+(\\.[0-9]+)?\\s*$' THEN (${x})::numeric ELSE 0 END)`;
+        // One row per sold line this year, worked out in the database (returns count as negative)
+        const LINES = `
+            WITH lines AS (
+                SELECT t.created_at,
+                    (CASE WHEN COALESCE(t.is_return, FALSE) THEN -1 ELSE 1 END) * trunc(${num("i->>'qty'")}) AS qty,
+                    ${num("i->>'price'")} AS price,
+                    i->>'barcode' AS barcode,
+                    i->>'name' AS name
+                FROM transactions t
+                CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(t.items) = 'array' THEN t.items ELSE '[]'::jsonb END) AS i
+                WHERE t.status = 'completed' AND t.created_at >= date_trunc('year', CURRENT_DATE)${store}
+            )`;
+        const [totals, months, products] = await Promise.all([
+            pool.query(`${LINES} SELECT COALESCE(SUM(qty), 0) AS units, COALESCE(SUM(qty * price), 0) AS revenue FROM lines`, params),
+            pool.query(`${LINES} SELECT EXTRACT(MONTH FROM created_at)::int AS m, SUM(qty) AS qty FROM lines GROUP BY m`, params),
+            pool.query(`${LINES} SELECT barcode, MAX(name) AS name, SUM(qty) AS qty, SUM(qty * price) AS revenue FROM lines GROUP BY barcode ORDER BY revenue DESC`, params)
+        ]);
 
-        const result = await pool.query(query, params);
-
-        let totalUnits = 0;
-        let totalRevenue = 0;
+        const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
         const monthlySales = {};
-        const productBreakdown = {};
+        MONTHS.forEach(m => monthlySales[m] = 0);
+        months.rows.forEach(r => { monthlySales[MONTHS[r.m - 1]] = Number(r.qty); });
 
-        // Initialize all months for a complete chart
-        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        months.forEach(m => monthlySales[m] = 0);
-
-        result.rows.forEach(row => {
-            const items = typeof row.items === 'string' ? JSON.parse(row.items) : row.items;
-            const date = new Date(row.created_at);
-            const month = date.toLocaleString('default', { month: 'short' });
-            const isReturn = row.is_return || false;
-
-            items.forEach(item => {
-                const qty = isReturn ? -parseInt(item.qty) : parseInt(item.qty);
-                const price = parseFloat(item.price);
-                totalUnits += qty;
-                totalRevenue += qty * price;
-                if (monthlySales[month] !== undefined) monthlySales[month] += qty;
-
-                // Breakdown logic
-                if (!productBreakdown[item.barcode]) {
-                    productBreakdown[item.barcode] = {
-                        name: item.name,
-                        barcode: item.barcode,
-                        qty: 0,
-                        revenue: 0
-                    };
-                }
-                productBreakdown[item.barcode].qty += qty;
-                productBreakdown[item.barcode].revenue += qty * price;
-            });
+        const breakdown = products.rows.map(r => ({ name: r.name, barcode: r.barcode, qty: Number(r.qty), revenue: Number(r.revenue) }));
+        res.json({
+            totalUnits: Number(totals.rows[0].units),
+            totalRevenue: Number(totals.rows[0].revenue),
+            monthlySales,
+            breakdown
         });
-
-        const breakdown = Object.values(productBreakdown).sort((a, b) => b.revenue - a.revenue);
-        res.json({ totalUnits, totalRevenue, monthlySales, breakdown });
     } catch (err) { console.error(err); res.status(500).json({ message: 'Server error' }); }
 });
 
