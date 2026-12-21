@@ -8,10 +8,6 @@
     <link rel="icon" type="image/png" href="logo.png">
     <!-- Add JsBarcode library -->
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsrsasign/11.1.0/jsrsasign-all-min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/qz-tray@2.2.5/qz-tray.js"></script>
-    <script src="qz-keys.js"></script>
-    <script src="receipt-print.js"></script>
     <style>
         body {
             font-family: 'Courier New', Courier, monospace;
@@ -367,7 +363,7 @@
 
     <div class="actions">
         <button class="btn btn-back" onclick="window.location.href='pos'">Back to POS</button>
-        <button class="btn btn-print" onclick="printReceipt()">Print Receipt</button>
+        <button class="btn btn-print" onclick="window.print()">Print Receipt</button>
     </div>
 
     <script>
@@ -550,7 +546,7 @@
             };
             window.addEventListener('afterprint', done, { once: true });
             const ready = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
-            ready.then(() => setTimeout(printReceipt, 150));
+            ready.then(() => setTimeout(() => window.print(), 150));
         }
     </script>
 

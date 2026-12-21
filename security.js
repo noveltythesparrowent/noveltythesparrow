@@ -41,11 +41,7 @@ exports.securityHeaders = helmet({
                 'https://cdnjs.cloudflare.com',
                 'https://cdn.sheetjs.com',
                 'https://static.cloudflareinsights.com',
-                'https://cloudflareinsights.com',
-                'ws://localhost:*',
-                'wss://localhost:*',
-                'ws://localhost.qz.io:*',
-                'wss://localhost.qz.io:*'
+                'https://cloudflareinsights.com'
             ],
             fontSrc: [
                 "'self'", 
