@@ -100,7 +100,7 @@ function dots(rows, label, value, type = 'number') {
  * pages and CSV. columns: { key, label, type, filter, html(row) }.
  */
 function dataTable(box, columns, rows, { name = 'report', empty = 'Nothing for this selection.', actions } = {}) {
-    let sortKey = null, direction = 1, page = 1, per = 25;
+    let sortKey = null, direction = 1, page = 1, per = 25, drawnRows = [];
     const filters = {};
     const numeric = c => c.type === 'money' || c.type === 'number';
     box.innerHTML = `<div class="table-tools">
@@ -131,12 +131,36 @@ function dataTable(box, columns, rows, { name = 'report', empty = 'Nothing for t
         return [...list].sort((a, b) => ((val(a) > val(b)) - (val(a) < val(b))) * direction);
     };
 
+    // Every field on the record, labelled; keys that are not columns still show (id, branch_id, ...)
+    const detailHtml = r => {
+        const known = new Map(columns.map(c => [c.key, c]));
+        return `<div class="row-detail-grid">${Object.keys(r).filter(k => !k.startsWith('_')).map(k => {
+            const c = known.get(k);
+            const label = c ? c.label : k.replace(/_/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase());
+            let v = r[k];
+            if (v && typeof v === 'object') v = JSON.stringify(v);
+            const text = c ? show(v, c.type) : (typeof v === 'number' ? v.toLocaleString() : String(v ?? ''));
+            return `<div><span>${esc(label)}</span><b>${esc(text)}</b></div>`;
+        }).join('')}</div>`;
+    };
+    const toggleDetail = tr => {
+        const next = tr.nextElementSibling;
+        if (next && next.classList.contains('row-detail')) { next.remove(); return; }
+        const cols = tr.cells.length;
+        const d = document.createElement('tr');
+        d.className = 'row-detail';
+        d.innerHTML = `<td colspan="${cols}"></td>`;
+        d.firstElementChild.innerHTML = detailHtml(drawnRows[Number(tr.dataset.ri)]);
+        tr.after(d);
+    };
+
     function draw() {
         const list = visible();
         const pages = Math.max(Math.ceil(list.length / per), 1);
         page = Math.min(Math.max(page, 1), pages);
         const part = list.slice((page - 1) * per, page * per);
-        box.querySelector('tbody').innerHTML = part.map(r => `<tr class="${r.strong ? 'strong' : ''}">${columns.map(c => `<td class="${numeric(c) ? 'num' : ''}">${c.html ? c.html(r) : esc(show(r[c.key], c.type))}</td>`).join('')}${actions ? `<td style="text-align:right;white-space:nowrap">${actions(r)}</td>` : ''}</tr>`).join('')
+        drawnRows = part;
+        box.querySelector('tbody').innerHTML = part.map((r, i) => `<tr class="${r.strong ? 'strong' : ''}" data-ri="${i}">${columns.map(c => `<td class="${numeric(c) ? 'num' : ''}">${c.html ? c.html(r) : esc(show(r[c.key], c.type))}</td>`).join('')}${actions ? `<td style="text-align:right;white-space:nowrap">${actions(r)}</td>` : ''}</tr>`).join('')
             || `<tr><td colspan="${columns.length + (actions ? 1 : 0)}">${esc(empty)}</td></tr>`;
         box.querySelector('.pager span').textContent = `${list.length} rows, page ${page} of ${pages}`;
         box.querySelector('[data-page="-1"]').disabled = page <= 1;
@@ -150,6 +174,8 @@ function dataTable(box, columns, rows, { name = 'report', empty = 'Nothing for t
         page = 1; draw();
     };
     box.onclick = e => {
+        const tr = e.target.closest('tbody tr[data-ri]');
+        if (tr && !e.target.closest('button, a, input, select, textarea, label')) { toggleDetail(tr); return; }
         const b = e.target.closest('button');
         if (!b) return;
         if (b.dataset.sort) { direction = sortKey === b.dataset.sort ? -direction : 1; sortKey = b.dataset.sort; draw(); }

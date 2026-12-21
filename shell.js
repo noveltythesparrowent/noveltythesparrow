@@ -11,11 +11,13 @@
         ['Operations', [['ceo-portal#credit', 'credit-card', 'Store credit'], ['ceo-portal#branches', 'building', 'Branches'], ['ceo-portal#performance', 'chart-bar', 'Branch performance'],
             ['ceo-portal#stock', 'exclamation-circle', 'Stock alerts'], ['ceo-portal#orders', 'file-invoice', 'Purchase orders'], ['ceo-portal#suppliers', 'truck', 'Suppliers'],
             ['warehouse', 'boxes', 'Warehouse'], ['company-pricing', 'briefcase', 'Company accounts']]],
+        ['Expenses', [['expenses', 'wallet', 'Record expense'], ['analytics?r=expenses', 'file-alt', 'Expense report']]],
         ['Administration', [['ceo-portal#users', 'users-cog', 'Users'], ['ceo-portal#taxes', 'percentage', 'Taxes'], ['ceo-portal#security', 'shield-alt', 'Security'], ['ceo-portal#audit', 'history', 'Audit trail']]]
     ];
     const MANAGER = [
         ['', [['dashboard', 'home', 'Dashboard'], ['analytics', 'file-alt', 'Reports'], ['day-report', 'calendar-check', 'End of day']]],
         ['Sales and finance', [['sales-dashboard', 'receipt', 'Sales'], ['profitability', 'coins', 'Profitability'], ['promotions', 'tags', 'Promotions'], ['credit-customers', 'address-book', 'Credit'], ['customers', 'user-friends', 'Customers'], ['company-pricing', 'briefcase', 'Company accounts']]],
+        ['Expenses', [['expenses', 'wallet', 'Record expense'], ['analytics?r=expenses', 'file-alt', 'Expense report']]],
         ['Operations', [['inventory', 'warehouse', 'Inventory'], ['warehouse', 'boxes', 'Warehouse'], ['pos-register', 'user-plus', 'Staff'], ['settings', 'cog', 'Settings']]]
     ];
     const TILL = [['', [['pos', 'cash-register', 'Till'], ['transactions', 'receipt', 'Transactions']]]];
@@ -174,6 +176,7 @@
         return Number.isNaN(d) ? t.toLowerCase() : d;
     };
     function sort(table) {
+        table.tBodies[0].querySelectorAll('.row-detail').forEach(d => d.remove());
         const { column, direction } = table.sorting;
         const body = table.tBodies[0];
         const rows = [...body.rows].filter(r => r.cells.length > column && !r.cells[0].hasAttribute('colspan'));
@@ -195,9 +198,37 @@
         th.setAttribute('aria-sort', direction > 0 ? 'ascending' : 'descending');
         sort(table);
         if (!table.watching) {
-            table.watching = new MutationObserver(() => { table.watching.disconnect(); sort(table); table.watching.observe(table.tBodies[0], { childList: true }); });
+            table.watching = new MutationObserver(changes => {
+                // Expanding a row adds a .row-detail strip: that is not new data, do not re-sort (and delete) for it
+                const dataChanged = changes.some(c => [...c.addedNodes, ...c.removedNodes].some(n => n.nodeType === 1 && !n.classList.contains('row-detail')));
+                table.watching.disconnect();
+                if (dataChanged) sort(table);
+                table.watching.observe(table.tBodies[0], { childList: true });
+            });
             table.watching.observe(table.tBodies[0], { childList: true });
         }
+    });
+
+    /* Click any row in an ordinary table to expand a detail strip with every column's value */
+    const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    document.addEventListener('click', e => {
+        if (e.target.closest('button, a, input, select, textarea, label, .row-detail')) return;
+        const tr = e.target.closest('td')?.closest('tr');
+        const table = tr?.closest('table');
+        if (!table || table.dataset.sorted === 'own' || !table.tHead || !table.tBodies?.[0]) return;
+        const heads = [...table.tHead.rows[0].cells].map(c => c.innerText.trim());
+        if (!heads.length || tr.cells.length !== heads.length) return;
+        const next = tr.nextElementSibling;
+        if (next?.classList.contains('row-detail')) { next.remove(); return; }
+        const pairs = [...tr.cells].map((cell, i) => {
+            const text = (cell.querySelector('input')?.value ?? cell.innerText).replace(/\s+/g, ' ').trim();
+            return heads[i] && text ? [heads[i], text] : null;
+        }).filter(Boolean);
+        if (!pairs.length) return;
+        const d = document.createElement('tr');
+        d.className = 'row-detail';
+        d.innerHTML = `<td colspan="${tr.cells.length}"><div class="row-detail-grid">${pairs.map(([h, v]) => `<div><span>${escHtml(h)}</span><b>${escHtml(v)}</b></div>`).join('')}</div></td>`;
+        tr.after(d);
     });
 
     const style = document.createElement('style');

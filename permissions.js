@@ -80,7 +80,7 @@ const MANAGER_READS = [
     '/api/inventory/reorder', '/api/inventory/negative-analysis', '/api/analytics/ytd/all', '/api/analytics/ytd/:barcode',
     '/api/sales-summary', '/api/stock-adjustments', '/api/stock-takes', '/api/reorder/alerts/:branch_id',
     '/api/reports/low-stock/:branch_id', '/api/reports/expiry/:branch_id', '/api/reports/stock-summary/:branch_id',
-    '/api/transactions/returns'
+    '/api/transactions/returns', '/api/expenses'
 ];
 
 // Fields that record who did something: always the signed-in user, never the browser's claim

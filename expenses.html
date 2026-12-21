@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Novelty The Sparrow | Expenses</title>
+    <script src="auth-guard.js"></script>
+    <script src="currency.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="sidebar.css?v=82">
+    <link rel="stylesheet" href="fonts.css?v=82">
+    <link rel="stylesheet" href="brand.css?v=82">
+    <link rel="stylesheet" href="suite.css?v=82">
+    <script src="skeleton.js"></script>
+    <link rel="stylesheet" href="/finish.css?v=86">
+</head>
+<body>
+    <main class="sv">
+        <div class="sv-head">
+            <div><h1>Expenses</h1><p class="sv-sub">Record running costs and review what has been spent</p></div>
+        </div>
+        <div id="kpis"></div>
+        <form class="card" id="expenseForm">
+            <h2 id="expenseHeading">Record an expense</h2>
+            <input type="hidden" id="eId">
+            <div class="table-tools">
+                <div><label for="eDate">Date</label><input type="date" id="eDate" required></div>
+                <div><label for="eBranch">Branch</label><select id="eBranch"></select></div>
+                <div><label for="eCategory">Category</label><input id="eCategory" list="categories" required><datalist id="categories"><option>Rent</option><option>Electricity</option><option>Water</option><option>Salaries</option><option>Transport</option><option>Repairs</option></datalist></div>
+                <div><label for="eAmount">Amount</label><input type="number" id="eAmount" min="0.01" step="0.01" required></div>
+                <div style="flex:1;min-width:180px"><label for="eNote">Note</label><input id="eNote" style="width:100%"></div>
+                <button class="btn main" id="eSubmit" style="align-self:flex-end">Save expense</button>
+                <button type="button" class="btn" id="eCancel" style="align-self:flex-end" hidden>Cancel</button>
+            </div>
+        </form>
+        <div class="card"><div id="table">Loading…</div></div>
+    </main>
+    <script src="ui.js"></script>
+    <script src="shell.js"></script>
+    <script>
+        frame();
+        const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        let expenseRows = [];
+
+        const columns = [
+            { key: 'day', label: 'Date', type: 'date', filter: true },
+            { key: 'branch', label: 'Branch', type: 'text', filter: true },
+            { key: 'category', label: 'Category', type: 'text', filter: true },
+            { key: 'note', label: 'Note' },
+            { key: 'staff', label: 'Recorded by', type: 'text', filter: true },
+            { key: 'amount', label: 'Amount', type: 'money' }
+        ];
+
+        function resetExpenseForm() {
+            $('eId').value = '';
+            $('eDate').value = iso(new Date());
+            $('eCategory').value = '';
+            $('eAmount').value = '';
+            $('eNote').value = '';
+            $('expenseHeading').textContent = 'Record an expense';
+            $('eSubmit').textContent = 'Save expense';
+            $('eCancel').hidden = true;
+        }
+
+        function draw() {
+            const month = iso(new Date()).slice(0, 7);
+            const thisMonth = expenseRows.filter(r => String(r.day).startsWith(month)).reduce((s, r) => s + (Number(r.amount) || 0), 0);
+            const total = expenseRows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+            $('kpis').innerHTML = kpiCards([
+                { label: 'Spent this month', value: thisMonth, type: 'money' },
+                { label: 'All recorded', value: total, type: 'money' },
+                { label: 'Entries', value: expenseRows.length, type: 'number' }
+            ]);
+            dataTable($('table'), columns, expenseRows, {
+                name: 'expenses',
+                actions: row => `<button type="button" class="btn small" data-edit-expense="${row.id}">Edit</button> <button type="button" class="btn small" data-del-expense="${row.id}">Delete</button>`
+            });
+        }
+
+        async function load() {
+            $('table').textContent = 'Loading…';
+            try {
+                expenseRows = await api('/api/expenses');
+            } catch (err) {
+                $('table').textContent = err.message;
+                $('kpis').innerHTML = '';
+                return;
+            }
+            draw();
+        }
+
+        $('eCancel').addEventListener('click', resetExpenseForm);
+        $('expenseForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const id = $('eId').value;
+            const payload = { date: $('eDate').value, branch_id: $('eBranch').value, category: $('eCategory').value, amount: $('eAmount').value, note: $('eNote').value };
+            try {
+                if (id) {
+                    await api(`/api/expenses/${encodeURIComponent(id)}`, 'PUT', payload);
+                    say('Expense updated');
+                } else {
+                    await api('/api/expenses', 'POST', payload);
+                    say('Expense saved');
+                }
+                resetExpenseForm();
+                load();
+            } catch (err) { say(err.message, true); }
+        });
+
+        $('table').addEventListener('click', async e => {
+            const editBtn = e.target.closest('[data-edit-expense]');
+            const delBtn = e.target.closest('[data-del-expense]');
+            if (editBtn) {
+                const row = expenseRows.find(r => String(r.id) === editBtn.dataset.editExpense);
+                if (!row) return;
+                $('eId').value = row.id;
+                $('eDate').value = String(row.day || '').slice(0, 10);
+                if (row.branch_id) $('eBranch').value = String(row.branch_id);
+                $('eCategory').value = row.category || '';
+                $('eAmount').value = row.amount || '';
+                $('eNote').value = row.note || '';
+                $('expenseHeading').textContent = 'Edit expense';
+                $('eSubmit').textContent = 'Update expense';
+                $('eCancel').hidden = false;
+                $('expenseForm').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            } else if (delBtn) {
+                if (!confirm('Delete this expense entry?')) return;
+                try {
+                    await api(`/api/expenses/${encodeURIComponent(delBtn.dataset.delExpense)}`, 'DELETE');
+                    if ($('eId').value === delBtn.dataset.delExpense) resetExpenseForm();
+                    say('Expense deleted');
+                    load();
+                } catch (err) { say(err.message, true); }
+            }
+        });
+
+        resetExpenseForm();
+        api('/api/branches').then(branches => {
+            if (Array.isArray(branches) && branches.length) {
+                const opts = branches.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
+                $('eBranch').innerHTML = opts;
+                $('eBranch').value = String((branches.find(b => b.is_main) || branches[0]).id);
+            }
+        }).catch(() => {});
+        load();
+    </script>
+</body>
+</html>

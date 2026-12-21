@@ -81,6 +81,7 @@
         '/company-pricing': ['ceo', 'admin', 'manager', 'store_manager'],
         '/day-report': ['ceo', 'admin', 'manager', 'store_manager'],
         '/analytics': ['ceo', 'admin', 'manager', 'store_manager'],
+        '/expenses': ['ceo', 'admin', 'manager', 'store_manager'],
         '/inventory': ROLES.MANAGERS,
         '/reports': ROLES.MANAGERS,
         '/sales-dashboard': ROLES.MANAGERS,

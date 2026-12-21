@@ -269,6 +269,33 @@ body > footer a, .main-content ~ footer a { color: #182888 !important; text-deco
 }
 .main-content table tbody tr:hover { background: #F4F6FC !important; }
 
+/* Expandable row details: click a row to see every field underneath it */
+table tbody tr { cursor: pointer; }
+table tbody tr.row-detail { cursor: default; }
+.row-detail > td {
+    background: #f7f8fb !important;
+    padding: 4px 14px 12px !important;
+    border-bottom: 1px solid #e2e4e9 !important;
+}
+.row-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 8px 20px;
+    padding: 8px 2px;
+    font-size: 13px;
+}
+.row-detail-grid > div { min-width: 0; }
+.row-detail-grid span {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: #5d6270;
+    margin-bottom: 2px;
+}
+.row-detail-grid b { font-weight: 600; color: #14161b; overflow-wrap: anywhere; }
+
 /* Controls & Buttons */
 .main-content :is(input:not([type=checkbox], [type=radio], [type=file]), select, textarea) {
     min-height: 42px;

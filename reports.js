@@ -330,6 +330,22 @@ function register(app, { pool, authenticateToken, logActivity }) {
             res.status(500).json({ message: 'The report could not be built' });
         }
     });
+    app.get('/api/expenses', authenticateToken, async (req, res) => {
+        try {
+            const { rows } = await pool.query(
+                `SELECT e.id, e.branch_id, to_char(e.expense_date, 'YYYY-MM-DD') AS day,
+                        COALESCE((SELECT b.name FROM branches b WHERE b.id = e.branch_id), '') AS branch,
+                        e.category, e.description AS note, ${STAFF('e.created_by')} AS staff, e.amount
+                 FROM expenses e WHERE COALESCE(e.tenant_id, 1) = $1
+                 ORDER BY e.expense_date DESC, e.id DESC LIMIT 2000`,
+                [req.user.tenant_id || 1]
+            );
+            res.json(rows);
+        } catch (err) {
+            console.error('Expenses list:', err.message);
+            res.status(500).json({ message: 'Could not load expenses' });
+        }
+    });
     app.post('/api/expenses', authenticateToken, async (req, res) => {
         const { amount, category, on, note, valid } = parseExpenseInput(req.body);
         if (!valid) return res.status(400).json({ message: 'Enter a date, a category and an amount' });
