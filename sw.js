@@ -3,7 +3,7 @@
  * Novelty The Sparrow / Footprint Enterprise POS & ERP
  */
 
-const CACHE_NAME = 'novelty-pos-v88';
+const CACHE_NAME = 'novelty-pos-v89';
 const STATIC_ASSETS = [
     '/logo.png',
 
@@ -37,7 +37,9 @@ const STATIC_ASSETS = [
     '/pos',
     '/transactions',
     '/auth-guard.js',
-    '/logo-mark.png'
+    '/logo-mark.png',
+    '/qz-keys.js',
+    '/receipt-print.js'
 ];
 
 self.addEventListener('install', (event) => {
