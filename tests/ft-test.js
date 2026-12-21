@@ -18,6 +18,7 @@ const login=async e=>(await req(null,'POST','/login',{email:e,password:'secret12
  const made=new Date(Date.now()-3600e3).toISOString();
  r=await sale({paymentMethod:'cash',soldAt:made,idempotencyKey:'off-1'}); ok('offline sale uploads',r.s===200,JSON.stringify(r));
  let mine=(await req(c,'GET','/transactions/me')).j;
+ const pg=(await req(c,'GET','/transactions/me?limit=1&page=1&q=&method=')).j; ok(pg && Array.isArray(pg.rows) && pg.rows.length<=1 && typeof pg.total==='number' && pg.summary && typeof pg.summary.net!=='undefined', 'my sales page returns one page with totals');
  const sum=(await req(c,'GET','/api/shifts/summary')).j; ok('shift counts split parts',JSON.stringify(sum).includes('9')&&Number(sum.momoSales??sum.momo_sales??sum.momo)===9,JSON.stringify(sum));
  let day=(await req(a,'GET','/api/insights/day')).j; const m=Object.fromEntries(day.methods.map(x=>[x.method,Number(x.amount)])); ok('day report methods',m.momo===9&&m.cash>=10&&!m.split,JSON.stringify(day.methods));
  ok('day report cashier columns',Number(day.cashiers[0].momo)===9,JSON.stringify(day.cashiers));

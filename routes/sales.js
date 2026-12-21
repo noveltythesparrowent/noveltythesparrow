@@ -267,20 +267,60 @@ app.get('/transactions/me', authenticateToken, hideCosts, async (req, res) => {
             [req.user.id]
         );
 
-        let query = "SELECT * FROM transactions WHERE user_id = $1 AND status = 'completed'";
-        let params = [req.user.id];
-
-        // If user has an active shift, filter transactions from shift start time
+        // The user's own completed sales; on an open shift, only since the shift started
+        const params = [req.user.id];
+        let base = "t.user_id = $1 AND t.status = 'completed'";
         if (shiftRes.rows.length > 0) {
-            const currentShift = shiftRes.rows[0];
-            query += " AND created_at >= $2";
-            params.push(currentShift.start_time);
+            params.push(shiftRes.rows[0].start_time);
+            base += ` AND t.created_at >= $${params.length}`;
         }
 
-        query += " ORDER BY created_at DESC";
+        // Without limit: the whole list, as before
+        if (req.query.limit === undefined) {
+            const result = await pool.query(`SELECT t.* FROM transactions t WHERE ${base} ORDER BY t.created_at DESC`, params);
+            return res.json(result.rows);
+        }
 
-        const result = await pool.query(query, params);
-        res.json(result.rows);
+        // With limit: one page, the search and payment filter applied, and the totals for the whole shift
+        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 25, 1), 100);
+        const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+        const q = String(req.query.q || '').trim().slice(0, 80).replace(/[%_\\]/g, c => '\\' + c);
+        const method = String(req.query.method || '');
+
+        const where = [base];
+        const fp = [...params];
+        if (q) {
+            fp.push(`%${q}%`);
+            const n = fp.length;
+            where.push(`(t.receipt_number ILIKE $${n} OR t.customer_name ILIKE $${n} OR t.items::text ILIKE $${n})`);
+        }
+        if (method === 'return') where.push('t.is_return = TRUE');
+        else if (method === 'split') where.push('t.payments IS NOT NULL');
+        else if (['cash', 'momo', 'card', 'credit'].includes(method)) {
+            fp.push(method);
+            const n = fp.length;
+            where.push(`(t.payment_method = $${n} OR t.payments @> jsonb_build_array(jsonb_build_object('method', $${n}::text)))`);
+        }
+        const W = where.join(' AND ');
+
+        const total = (await pool.query(`SELECT COUNT(*)::int AS n FROM transactions t WHERE ${W}`, fp)).rows[0].n;
+        const rows = (await pool.query(
+            `SELECT t.* FROM transactions t WHERE ${W} ORDER BY t.created_at DESC LIMIT ${limit} OFFSET ${(page - 1) * limit}`, fp)).rows;
+
+        // The totals shown above the list cover every sale on the shift, whatever the search
+        const sum = (await pool.query(
+            `SELECT COUNT(*) FILTER (WHERE NOT t.is_return)::int AS sales, COALESCE(SUM(t.total_amount), 0) AS net
+             FROM transactions t WHERE ${base}`, params)).rows[0];
+        const byMethod = (await pool.query(
+            `SELECT p.method, COALESCE(SUM(p.amount), 0) AS amount
+             FROM transactions t ${require('../sales').PAID_PARTS} WHERE ${base} GROUP BY p.method`, params)).rows;
+        const methods = {};
+        byMethod.forEach(r => { methods[r.method] = Number(r.amount); });
+
+        res.json({
+            rows, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)),
+            summary: { sales: sum.sales, net: Number(sum.net), methods }
+        });
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Server error' });
