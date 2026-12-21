@@ -173,13 +173,53 @@
         };
         const codeOf = typed => { const m = typed.trim().match(/\[([^\]]+)\]\s*$/); return m ? m[1].trim() : typed.trim(); };
 
+        /* Suggestions: a small list under the field (the browser's datalist can draw sideways) */
+        const suggestBox = $('itemSuggest');
+        let suggestFor = null, suggestItems = [];
+        const NEXT_FIELD = { rItem: 'rQty', sItem: 'sQty', retItem: 'retQty' };
+        function hideSuggest() { suggestBox.hidden = true; suggestFor = null; suggestItems = []; }
+        function showSuggest(input, items) {
+            if (!items.length || document.activeElement !== $(input)) return hideSuggest();
+            suggestFor = input; suggestItems = items;
+            // A field inside a dialog needs the list inside that dialog too, or it draws behind it
+            const host = $(input).closest('dialog') || document.body;
+            if (suggestBox.parentElement !== host) host.appendChild(suggestBox);
+            const r = $(input).getBoundingClientRect();
+            suggestBox.style.left = `${r.left}px`;
+            suggestBox.style.top = `${r.bottom + 4}px`;
+            suggestBox.style.width = `${Math.max(r.width, 300)}px`;
+            suggestBox.innerHTML = items.slice(0, 8).map((p, i) => `<button type="button" class="pick-opt" data-i="${i}">
+                <span>${esc(p.name)} <span class="pick-code">[${esc(p.barcode)}]</span></span>
+                <span class="pick-stock">${p.warehouse} in warehouse</span></button>`).join('');
+            suggestBox.hidden = false;
+        }
+        suggestBox.addEventListener('mousedown', e => {
+            const b = e.target.closest('.pick-opt');
+            if (!b) return;
+            e.preventDefault(); // keep the field focused so the pick lands
+            const p = suggestItems[Number(b.dataset.i)], input = suggestFor;
+            hideSuggest();
+            if (!p || !input) return;
+            $(input).value = label(p);
+            picked[input] = p;
+            showStock();
+            const next = NEXT_FIELD[input];
+            if (next && $(next)) $(next).focus();
+        });
+        for (const id of ['rItem', 'sItem', 'retItem']) {
+            $(id).addEventListener('blur', () => setTimeout(() => { if (suggestFor === id) hideSuggest(); }, 150));
+            $(id).addEventListener('keydown', e => { if (e.key === 'Escape') hideSuggest(); });
+        }
+        window.addEventListener('scroll', hideSuggest, true);
+        window.addEventListener('resize', hideSuggest);
+
         // Looks the typed or scanned text up, fills the suggestions and returns the exact item, if there is one
         async function pickItem(input) {
             const typed = $(input).value.trim();
-            if (!typed) { picked[input] = null; showStock(); return undefined; }
+            if (!typed) { picked[input] = null; hideSuggest(); showStock(); return undefined; }
             const out = await api('items/search?' + new URLSearchParams({ q: codeOf(typed) }));
             if (typed !== $(input).value.trim()) return undefined; // typed on since; the newer lookup wins
-            $('itemList').innerHTML = out.items.map(p => `<option value="${esc(label(p))}">`).join('');
+            showSuggest(input, out.items);
             picked[input] = exactMatch(out.items, typed) || null;
             showStock();
             return picked[input] || undefined;
@@ -338,8 +378,11 @@
             $('nPriceNote').hidden = isManager;
             // Warehouse staff record what arrived; the manager sets the details and price
             for (const id of ['nCategory', 'nUnit', 'nPack', 'nPer', 'nReorder', 'nPrice', 'nCost']) {
-                $(id).closest('.field').hidden = !isManager;
-                $(id).required = isManager && (id === 'nPer' || id === 'nReorder');
+                const field = $(id);
+                if (!field) continue; // an older cached page may not have every field yet
+                const wrap = field.closest('.field');
+                if (wrap) wrap.hidden = !isManager;
+                field.required = isManager && (id === 'nPer' || id === 'nReorder');
             }
             $('newDialog').querySelector('.sub').textContent = isManager
                 ? 'For goods that are not on the warehouse list yet. Every shop can then stock it.'

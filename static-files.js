@@ -36,7 +36,8 @@ module.exports = (root, { production = false } = {}) => (req, res, next) => {
 
     const options = { maxAge: production ? '1d' : 0 };
     if (file.endsWith('.png')) options.headers = { 'Cache-Control': 'public, max-age=86400, immutable' };
-    if (/\.(js|css|woff2)$/.test(file) && file !== 'sw.js') options.headers = { 'Cache-Control': 'public, max-age=0, s-maxage=60, must-revalidate' };
+    // Pages and code must never drift apart: a fresh script with a day-old page crashes on missing fields
+    if (/\.(js|css|woff2|html)$/.test(file) && file !== 'sw.js') options.headers = { 'Cache-Control': 'public, max-age=0, s-maxage=60, must-revalidate' };
     if (options.headers) options.cacheControl = false;
 
     res.sendFile(path.join(root, file), options, err => { if (err) next(err); });
