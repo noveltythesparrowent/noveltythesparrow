@@ -4,7 +4,7 @@ const login=async e=>(await req(null,'POST','/login',{email:e,password:'secret12
 (async()=>{
  const a=await login('admin@a.com'),c=await login('cash@a.com'),w=await login('wh@a.com');
  await req(c,'POST','/api/shifts/open',{startCash:50});
- const find=async()=>(await req(a,'GET','/api/warehouse/overview')).j.products.find(z=>z.barcode==='6001001');
+ const find=async()=>(await req(a,'GET','/api/warehouse/items/search?q=6001001')).j.items.find(z=>z.barcode==='6001001');
  const p=await find();
  let r=await req(c,'POST','/api/customers/quick',{name:'Akosua <b>',phone:'024 111 2222'}); ok('cashier adds customer',r.s===200&&r.j.name==='Akosua b',JSON.stringify(r)); const cid=r.j.id;
  r=await req(c,'POST','/api/customers/quick',{name:'Again',phone:'0241112222'}); ok('same phone reuses',r.j.id===cid&&r.j.existing,JSON.stringify(r));
