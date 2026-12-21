@@ -1208,23 +1208,52 @@ app.put('/api/products/:identifier', authenticateToken, async (req, res) => {
 // --- DISTRIBUTION ---
 app.get('/api/transfers', authenticateToken, async (req, res) => {
     try {
-        let query = 'SELECT * FROM stock_transfers';
-        let params = [];
-
+        const where = [];
+        const params = [];
         // Filter transfers relevant to the user's branch (either sending or receiving)
         if (req.user.role !== 'admin' && req.user.role !== 'ceo' && req.user.store_location) {
-            const userCanonicalLocation = await getBranchNameFromLocation(req.user.store_location, pool);
-            query += ' WHERE from_location = $1 OR to_location = $1';
-            params.push(userCanonicalLocation);
+            params.push(await getBranchNameFromLocation(req.user.store_location, pool));
+            where.push(`(from_location = $${params.length} OR to_location = $${params.length})`);
         }
+        const q = String(req.query.search || '').trim().slice(0, 80).replace(/[%_\\]/g, c => '\\' + c);
+        if (q) {
+            params.push(`%${q}%`);
+            const n = params.length;
+            where.push(`(from_location ILIKE $${n} OR to_location ILIKE $${n} OR status ILIKE $${n} OR id::text ILIKE $${n})`);
+        }
+        const W = where.length ? 'WHERE ' + where.join(' AND ') : '';
 
-        query += ' ORDER BY transfer_date DESC';
-        const result = await pool.query(query, params);
-        res.json(result.rows);
+        // Without limit: the whole list, as before
+        if (req.query.limit === undefined) {
+            const result = await pool.query(`SELECT * FROM stock_transfers ${W} ORDER BY transfer_date DESC`, params);
+            return res.json(result.rows);
+        }
+        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 100);
+        const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+        const total = (await pool.query(`SELECT COUNT(*)::int AS n FROM stock_transfers ${W}`, params)).rows[0].n;
+        const rows = (await pool.query(
+            `SELECT * FROM stock_transfers ${W} ORDER BY transfer_date DESC LIMIT ${limit} OFFSET ${(page - 1) * limit}`, params)).rows;
+        res.json({ rows, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) });
     } catch (err) { 
         console.error('GET /api/transfers Error:', err.message);
         res.status(500).json({ message: 'Server error: ' + err.message }); 
     }
+});
+
+// One transfer, for the view screen (same branch rule as the list)
+app.get('/api/transfers/:id', authenticateToken, async (req, res) => {
+    if (!/^\d+$/.test(req.params.id)) return res.status(404).json({ message: 'Transfer not found' });
+    try {
+        const params = [req.params.id];
+        let q = 'SELECT * FROM stock_transfers WHERE id = $1';
+        if (req.user.role !== 'admin' && req.user.role !== 'ceo' && req.user.store_location) {
+            params.push(await getBranchNameFromLocation(req.user.store_location, pool));
+            q += ` AND (from_location = $2 OR to_location = $2)`;
+        }
+        const r = await pool.query(q, params);
+        if (!r.rows[0]) return res.status(404).json({ message: 'Transfer not found' });
+        res.json(r.rows[0]);
+    } catch (err) { res.status(500).json({ message: 'Server error' }); }
 });
 
 app.post('/api/transfers', authenticateToken, async (req, res) => {

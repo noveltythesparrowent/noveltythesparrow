@@ -32,7 +32,7 @@
         let filteredStock = []; let stockPage = 1; let stockRows = 10;
         let filteredPOs = []; let poPage = 1; let poRows = 10;
         let filteredReceiving = []; let recvPage = 1; let recvRows = 10;
-        let transfers = []; let filteredTransfers = []; let transPage = 1; let transRows = 10;
+        let transfers = []; let filteredTransfers = []; let transPage = 1; let transRows = 10; let transTotal = 0;
         let filteredAnalytics = []; let analPage = 1; let analRows = 10;
         let filteredBarcodes = []; let barPage = 1; let barRows = 10;
         let filteredStockTake = []; let takePage = 1; let takeRows = 10;
@@ -73,8 +73,8 @@
         function changeRecvPage(d) { recvPage += d; renderReceivingTable(); }
         function changeRecvRows() { recvRows = parseInt(document.getElementById('recvRowsPerPage').value); recvPage = 1; renderReceivingTable(); }
         
-        function changeTransPage(d) { transPage += d; renderTransferTable(); }
-        function changeTransRows() { transRows = parseInt(document.getElementById('transRowsPerPage').value); transPage = 1; renderTransferTable(); }
+        function changeTransPage(d) { transPage += d; loadTransfers(); }
+        function changeTransRows() { transRows = parseInt(document.getElementById('transRowsPerPage').value); transPage = 1; loadTransfers(); }
         
         function changeTakePage(d) { takePage += d; renderStockTakeTable(); }
         function changeTakeRows() { takeRows = parseInt(document.getElementById('takeRowsPerPage').value); takePage = 1; renderStockTakeTable(); }
@@ -1667,20 +1667,24 @@
         async function loadTransfers() {
             try {
                 const token = localStorage.getItem('authToken');
-                const res = await fetch('/api/transfers', {
+                // One page of transfers, with the search applied on the server
+                const search = document.getElementById('transferSearch')?.value.trim() || '';
+                const res = await fetch(`/api/transfers?page=${transPage}&limit=${transRows}&search=${encodeURIComponent(search)}`, {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
-                transfers = await res.json();
-                filteredTransfers = [...transfers];
+                if (!res.ok) throw new Error('Could not load transfers');
+                const data = await res.json();
+                transfers = data.rows;
+                filteredTransfers = data.rows;
+                transTotal = data.total;
+                transPage = data.page;
                 renderTransferTable();
             } catch(e) { console.error(e); }
         }
 
         function renderTransferTable() {
             const tbody = document.getElementById('transferTable');
-            const start = (transPage - 1) * transRows;
-            const end = start + transRows;
-            const pageData = filteredTransfers.slice(start, end);
+            const pageData = filteredTransfers;
 
             tbody.innerHTML = pageData.length ? pageData.map(t => {
                     const status = t.status || 'In Transit';
@@ -1703,7 +1707,7 @@
                         </tr>
                     `;
                 }).join('') : '<tr><td colspan="5" style="text-align:center;">No transfers found</td></tr>';
-            updatePagination('trans', filteredTransfers.length, transPage, transRows);
+            updatePagination('trans', transTotal, transPage, transRows);
         }
         
         async function openTransferModal() { 
@@ -2132,11 +2136,10 @@
         async function viewTransfer(id) {
             try {
                 const token = localStorage.getItem('authToken');
-                const res = await fetch('/api/transfers', {
+                const res = await fetch(`/api/transfers/${encodeURIComponent(id)}`, {
                     headers: { 'Authorization': `Bearer ${token}` }
-                }); // In real app, fetch single /api/transfers/:id
-                const trs = await res.json();
-                const t = trs.find(x => x.id == id);
+                });
+                const t = res.ok ? await res.json() : null;
                 if (!t) return;
 
                 document.getElementById('viewTrId').textContent = t.id;
@@ -2159,17 +2162,10 @@
             } catch(e) { console.error(e); }
         }
 
+        let transSearchTimer = null;
         function filterTransfers() {
-            const input = document.getElementById('transferSearch');
-            const filter = input.value.toLowerCase();
-            
-            filteredTransfers = transfers.filter(t => {
-                const text = `#${t.id} ${t.from_location} ${t.to_location} ${t.status}`.toLowerCase();
-                return text.includes(filter);
-            });
-            
-            transPage = 1;
-            renderTransferTable();
+            clearTimeout(transSearchTimer);
+            transSearchTimer = setTimeout(() => { transPage = 1; loadTransfers(); }, 250);
         }
 
         // --- STOCK TAKE FUNCTIONS ---
