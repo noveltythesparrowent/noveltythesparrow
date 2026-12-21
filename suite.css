@@ -47,6 +47,15 @@ body {
 .sv h2 { font-size: 16.5px; font-weight: 800; letter-spacing: -.015em; line-height: 1.25; margin: 0 0 14px; color: var(--ink); }
 .sv-sub { color: var(--muted); margin: 5px 0 0; font-size: 14px; line-height: 1.4; }
 .sv-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.sv-tools > div { min-width: 0; }
+.sv-tools :is(select, input) { min-height: 40px; min-width: 128px; }
+@media (max-width: 640px) {
+    .sv-head { flex-direction: column; align-items: stretch; gap: 12px; }
+    .sv-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+    .sv-tools > div { grid-column: span 1; }
+    .sv-tools > div:first-child { grid-column: 1 / -1; }
+    .sv-tools :is(select, input) { width: 100%; min-width: 0; min-height: 44px; }
+}
 .sv label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
 
 .sv :is(input, select, textarea), dialog :is(input, select, textarea) {
