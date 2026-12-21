@@ -66,9 +66,9 @@ body:has(> .sidebar) { margin: 0; }
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-height: 34px;
+    min-height: 40px;
     padding: 0 12px;
-    border-radius: 9px;
+    border-radius: 10px;
     border: 1px solid #c9ccd4;
     background: #ffffff;
     color: #14161b;
@@ -342,8 +342,8 @@ body > footer a, .main-content ~ footer a { color: #7a0a14 !important; text-deco
   html body .ws-suite-role { display: none; } /* phones: just the shop or company, e.g. "Dzorwulu" */
   html body .ws-topbar-right { flex: none; width: auto; margin: 0; flex-wrap: nowrap !important; gap: 6px; }
   html body .ws-topbar .ws-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  html body .ws-quick-link { width: 36px; min-height: 36px; padding: 0; justify-content: center; }
-  html body .ws-online-badge { padding: 0; width: 22px; height: 36px; justify-content: center; background: none; }
+  html body .ws-quick-link { width: 40px; min-height: 40px; padding: 0; justify-content: center; }
+  html body .ws-online-badge { padding: 0; width: 22px; height: 40px; justify-content: center; background: none; }
   html body .ws-online-badge::before { width: 9px; height: 9px; }
 }
 
@@ -365,7 +365,7 @@ html body .ws-topbar .ws-burger { display: none !important; }
   html body .main-content > .ws-topbar { margin: 0 -16px 16px !important; }
   html body .main-content:has(> .ws-topbar) { padding-top: 0 !important; }
   html body .ws-topbar .ws-burger { display: inline-flex !important; position: static !important; align-items: center; justify-content: center; flex: none;
-    width: 36px; height: 36px; min-height: 36px; padding: 0 !important; margin: 0 !important; border-radius: 10px; border: 1px solid #d9dce2 !important;
+    width: 40px; height: 40px; min-height: 40px; padding: 0 !important; margin: 0 !important; border-radius: 10px; border: 1px solid #d9dce2 !important;
     background: #fff !important; color: #14161b !important; box-shadow: none !important; cursor: pointer; }
   html body .ws-topbar .ws-burger .ws-ico { width: 18px; height: 18px; }
 }

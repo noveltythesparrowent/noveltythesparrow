@@ -24,7 +24,6 @@
                 <div id="presetBox"><label for="preset">Period</label><select id="preset"><option value="month">This month</option><option value="today">Today</option><option value="week">Last 7 days</option><option value="30">Last 30 days</option><option value="last">Last month</option><option value="year">This year</option><option value="custom">Custom</option></select></div>
                 <div id="fromBox"><label for="from">From</label><input type="date" id="from"></div>
                 <div id="toBox"><label for="to">To</label><input type="date" id="to"></div>
-                <button type="button" class="btn" id="print">Print</button>
             </div>
         </div>
         <div id="kpis"></div>
@@ -95,7 +94,8 @@
                 const where = r.branch ? ` · ${r.branch}` : (r.noBranch ? '' : ' · All branches');
                 $('period').textContent = (r.anyDate ? 'As things stand now' : `${show(r.from, 'date')} to ${show(r.to, 'date')}`) + where;
                 for (const id of ['presetBox', 'fromBox', 'toBox']) $(id).hidden = r.anyDate;
-                $('branchBox').hidden = !!r.noBranch;
+                $('branchBox').dataset.nob = r.noBranch ? '1' : '';
+                $('branchBox').hidden = !!r.noBranch || $('branchBox').dataset.multi !== '1';
                 $('kpis').innerHTML = kpiCards(r.kpis);
                 $('expenseForm').hidden = r.form !== 'expense';
                 $('note').hidden = !r.note; $('note').textContent = r.note || '';
@@ -128,7 +128,6 @@
         });
         $('preset').addEventListener('change', e => { if (e.target.value !== 'custom') { preset(e.target.value); load(); } });
         for (const id of ['from', 'to']) $(id).addEventListener('change', () => { $('preset').value = 'custom'; load(); });
-        $('print').addEventListener('click', () => window.print());
         $('report').addEventListener('change', e => { open(e.target.value, true); window.dispatchEvent(new Event('reportchange')); });
         window.addEventListener('popstate', () => open(new URLSearchParams(location.search).get('r') || 'daily-summary'));
 
@@ -189,6 +188,8 @@
             api('/api/reports-centre'),
             api('/api/branches').catch(() => [])
         ]).then(([list, branches]) => {
+            $('branchBox').dataset.multi = Array.isArray(branches) && branches.length > 1 ? '1' : '';
+            $('branchBox').hidden = $('branchBox').dataset.multi !== '1' || $('branchBox').dataset.nob === '1';
             if (Array.isArray(branches) && branches.length) {
                 const opts = branches.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
                 $('branch').insertAdjacentHTML('beforeend', opts);
