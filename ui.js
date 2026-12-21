@@ -50,7 +50,7 @@ function bars(rows, label, value, type = 'money', keepOrder = false) {
 const shortDay = v => /^\d{4}-\d\d-\d\d/.test(v) ? day(String(v).slice(0, 10)).toLocaleDateString([], { day: 'numeric', month: 'short' }) : String(v);
 const nothing = '<p class="sv-sub">Nothing to chart for this period.</p>';
 // Fixed order, checked for colour-blind separation; a fifth slice folds into "Other"
-const HUES = ['#a3122a', '#2a78d6', '#1a9e6c', '#c77f00'];
+const HUES = ['#182888', '#F8A808', '#384898', '#1a9e6c'];
 
 /** A line or column chart over rows already in order. */
 function plot(rows, label, value, { type = 'money', line = false, name = 'Sales', W = 640 } = {}) {

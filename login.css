@@ -6,9 +6,9 @@
     --login-muted: #6b7280;
     --login-border: #d8dce3;
     --login-field: #ffffff;
-    --login-accent: #7a1f3d;
-    --login-accent-hover: #641832;
-    --login-focus: rgba(122, 31, 61, 0.18);
+    --login-accent: #182888;
+    --login-accent-hover: #384898;
+    --login-focus: rgba(24, 40, 136, 0.18);
     --login-error-bg: #fdecec;
     --login-error-text: #a4261b;
     --login-success-bg: #e8f5ee;
@@ -22,9 +22,9 @@
         --login-muted: #9ca3af;
         --login-border: #2c313b;
         --login-field: #11141a;
-        --login-accent: #b33a62;
-        --login-accent-hover: #c74d74;
-        --login-focus: rgba(179, 58, 98, 0.28);
+        --login-accent: #384898;
+        --login-accent-hover: #182888;
+        --login-focus: rgba(56, 72, 152, 0.35);
         --login-error-bg: #3a1716;
         --login-error-text: #ffb4ab;
         --login-success-bg: #123324;
@@ -38,9 +38,9 @@
     --login-muted: #9ca3af;
     --login-border: #2c313b;
     --login-field: #11141a;
-    --login-accent: #b33a62;
-    --login-accent-hover: #c74d74;
-    --login-focus: rgba(179, 58, 98, 0.28);
+    --login-accent: #384898;
+    --login-accent-hover: #182888;
+    --login-focus: rgba(56, 72, 152, 0.35);
     --login-error-bg: #3a1716;
     --login-error-text: #ffb4ab;
     --login-success-bg: #123324;

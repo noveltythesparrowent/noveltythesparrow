@@ -282,7 +282,7 @@
         toast.style.position = 'fixed';
         toast.style.bottom = '24px';
         toast.style.right = '24px';
-        toast.style.background = '#800020';
+        toast.style.background = '#182888';
         toast.style.color = '#ffffff';
         toast.style.padding = '14px 22px';
         toast.style.borderRadius = '10px';
