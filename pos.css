@@ -3,7 +3,7 @@ body { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; 
 
 header { flex: none; height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 20px; background: linear-gradient(180deg, #182888, var(--brand-dark)); color: #fff; }
 .brand img { display: block; height: 26px; width: auto; filter: drop-shadow(0 2px 2px rgb(0 0 0 / .5)); }
-header .user-menu { color: #f3dfe1; }
+header .user-menu { color: #E2E8F8; }
 header .icon-btn { color: #fff; } header .icon-btn:hover { background: rgb(255 255 255 / .12); }
 header .badge { background: #fff; color: var(--brand); }
 header .user-pill { background: rgb(255 255 255 / .1); border-color: rgb(255 255 255 / .25); color: #fff; }

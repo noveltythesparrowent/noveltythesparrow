@@ -1983,8 +1983,8 @@
                         badge.style.color = '#2ecc71';
                     } else {
                         badge.textContent = profile.status || 'Inactive';
-                        badge.style.background = 'rgba(231,76,60,0.2)';
-                        badge.style.borderColor = 'rgba(231,76,60,0.4)';
+                        badge.style.background = 'rgba(56, 72, 152,0.2)';
+                        badge.style.borderColor = 'rgba(56, 72, 152,0.4)';
                         badge.style.color = '#384898';
                     }
 

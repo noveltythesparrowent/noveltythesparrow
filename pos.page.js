@@ -2141,7 +2141,7 @@
                 dot.style.background = '#22c55e';
                 text.textContent = 'Online';
             } else {
-                badge.style.background = '#fee2e2';
+                badge.style.background = '#EEF0FA';
                 badge.style.color = '#182888';
                 dot.style.background = '#384898';
                 text.textContent = 'Offline Mode';

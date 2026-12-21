@@ -204,7 +204,7 @@
     style.textContent = `thead th:not(:empty) { cursor: pointer; user-select: none; }
         th[aria-sort="ascending"]::after { content: " \\2191"; color: #182888; } th[aria-sort="descending"]::after { content: " \\2193"; color: #182888; }
         .sidebar .nav-links { overflow-y: auto; min-height: 0; flex: 1; }
-        .sidebar .nav-group { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 2px; padding: 11px 14px; border: 0; border-radius: 10px; background: none; color: #f3d7da; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; text-align: left; }
+        .sidebar .nav-group { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 2px; padding: 11px 14px; border: 0; border-radius: 10px; background: none; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; text-align: left; }
         .sidebar .nav-group:hover { background: rgb(255 255 255 / .08); color: #fff; }
         .sidebar .nav-group:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
         .sidebar .nav-group i { font-size: 11px; transition: transform .2s; }
