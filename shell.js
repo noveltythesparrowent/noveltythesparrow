@@ -239,8 +239,7 @@
             inventory: () => document.querySelector('#tab-overview :is(.inventory-menu-grid, .menu-grid)'),
             'credit-customers': () => document.querySelector('#tab-overview :is(.inventory-menu-grid, .menu-grid)'),
             'pos-register': () => document.querySelector('#tab-overview :is(.inventory-menu-grid, .menu-grid)'),
-            categories: () => document.querySelector('.main-content .card, .main-content form'),
-            settings: () => document.querySelector('#settingsForm')
+            categories: () => document.querySelector('.main-content .card, .main-content form')
         };
 
         const sources = {
@@ -275,15 +274,6 @@
                     ['Needs reorder', whole(items.filter(i => Number(i.stock) <= Number(i.reorder || 0)).length)]
                 ];
             },
-            settings: async () => {
-                const [s, branches] = await Promise.all([get('/api/settings'), get('/api/branches').catch(() => [])]);
-                return [
-                    ['Store profile', s.store_name || 'Novelty The Sparrow'],
-                    ['Standard VAT rate', `${Number(s.vat_rate || 0).toFixed(2)}%`],
-                    ['Monthly target', amount(s.monthly_target || 0)],
-                    ['Active branches', whole(branches.length || 1)]
-                ];
-            }
         };
 
         const anchor = targets[page]?.();

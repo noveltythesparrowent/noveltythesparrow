@@ -81,8 +81,8 @@
             <!-- Financial Configuration Card -->
             <div class="settings-card">
                 <div class="card-header">
-                    <h2>Financial & Tax Configuration</h2>
-                    <p>Currency presentation and taxation rates</p>
+                    <h2>Financial, Tax &amp; Receipts</h2>
+                    <p>Currency, rates, levies and the printed footer</p>
                 </div>
                 <div class="form-grid">
                     <div class="form-group">
@@ -103,6 +103,10 @@
                     <label for="monthlyTarget">Monthly Sales Target</label>
                     <input type="number" id="monthlyTarget" step="100" min="0" placeholder="50000">
                 </div>
+                <div class="form-group">
+                    <label for="receiptFooter">Receipt Footer Message</label>
+                    <textarea id="receiptFooter" rows="3" style="width:100%;padding:10px 12px;border:1px solid #c9cccf;border-radius:8px;font:inherit;resize:vertical;" placeholder="Thank you for shopping with us!&#10;Kindly check your items before you leave.">Thank you for shopping with us!</textarea>
+                </div>
             </div>
 
             <!-- Shop taxes: the manager sets the levies charged at this shop's till -->
@@ -117,18 +121,6 @@
                     <div class="form-group"><label for="taxRate">Rate (%)</label><input type="number" id="taxRate" step="0.01" min="0" max="100"></div>
                 </div>
                 <button type="button" class="btn-save" id="addTaxBtn" onclick="addShopTax()">Add or update tax</button>
-            </div>
-
-            <!-- Receipt & POS Card -->
-            <div class="settings-card">
-                <div class="card-header">
-                    <h2>Receipt Configuration</h2>
-                    <p>Printed customer receipts message</p>
-                </div>
-                <div class="form-group">
-                    <label for="receiptFooter">Receipt Footer Message</label>
-                    <textarea id="receiptFooter" rows="4" style="width:100%;padding:10px 12px;border:1px solid #c9cccf;border-radius:8px;font:inherit;resize:vertical;" placeholder="Thank you for shopping with us!&#10;Kindly check your items before you leave.">Thank you for shopping with us!</textarea>
-                </div>
             </div>
 
             <!-- Action Bar with Save Button -->
