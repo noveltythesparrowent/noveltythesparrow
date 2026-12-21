@@ -120,6 +120,14 @@
                 <h2>Profitability &amp; margins</h2>
                 <p>Actual gross profit, unit cost of goods sold, and margin leaders.</p>
             </div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#5d6270">Period
+                <select id="period" onchange="loadData()" style="min-height:40px;padding:0 10px;border:1px solid #c9ccd4;border-radius:10px;background:#fff;color:#14161b;font-size:13px;font-weight:600">
+                    <option value="month" selected>This month</option>
+                    <option value="30">Last 30 days</option>
+                    <option value="year">This year</option>
+                    <option value="all">All time</option>
+                </select>
+            </label>
             <a href="/analytics?r=profit-item" style="display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #c9ccd4;background:#fff;color:#14161b;font-size:13px;font-weight:700;text-decoration:none">Full item margin report</a>
         </header>
 
@@ -183,13 +191,26 @@
             }
         }
 
+        // The period the selector shows, as a from / to query for the server ('all' asks for everything)
+        function profitPeriodQuery() {
+            const mode = document.getElementById('period')?.value || 'month';
+            if (mode === 'all') return '';
+            const now = new Date();
+            const from = new Date(now);
+            if (mode === '30') from.setDate(now.getDate() - 29);
+            else if (mode === 'month') from.setDate(1);
+            else if (mode === 'year') from.setMonth(0, 1);
+            const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            return `?from=${iso(from)}&to=${iso(now)}`;
+        }
+
         async function loadData() {
             const token = localStorage.getItem('authToken');
             let transactions = [];
 
             // 1. Fetch all transactions
             try {
-                const res = await fetch('/transactions/all', {
+                const res = await fetch('/transactions/all' + profitPeriodQuery(), {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
                 if (res.ok) transactions = await res.json();

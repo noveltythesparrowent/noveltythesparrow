@@ -9,8 +9,21 @@
         }
 
         let products = [];
+
+        // Batches for just these products (the page shows one page of them), sent in groups of 200
+        async function fetchBatchesFor(list, token, signal) {
+            const codes = [...new Set((Array.isArray(list) ? list : []).map(p => p.barcode).filter(Boolean))];
+            if (codes.length === 0) return [];
+            const groups = [];
+            for (let i = 0; i < codes.length; i += 200) groups.push(codes.slice(i, i + 200));
+            const parts = await Promise.all(groups.map(g => fetch('/api/batches?barcodes=' + encodeURIComponent(g.join(',')), {
+                headers: { 'Authorization': `Bearer ${token}` }, signal
+            }).then(r => r.ok ? r.json() : null)));
+            if (parts.some(p => p === null)) return null;
+            return parts.flat();
+        }
         let productToDelete = null;
-        let allPurchaseOrders = [];
+        let allPurchaseOrders = []; let poTotal = 0; let poSearchTimer = null;
         let currentUser = null; // Add current user tracking
 
         // Pagination Globals
@@ -18,8 +31,8 @@
         let filteredSuppliers = []; let supPage = 1; let supRows = 10;
         let filteredStock = []; let stockPage = 1; let stockRows = 10;
         let filteredPOs = []; let poPage = 1; let poRows = 10;
-        let filteredReceiving = []; let recvPage = 1; let recvRows = 10;
-        let transfers = []; let filteredTransfers = []; let transPage = 1; let transRows = 10;
+        let filteredReceiving = []; let recvPage = 1; let recvRows = 10; let recvTotal = 0;
+        let transfers = []; let filteredTransfers = []; let transPage = 1; let transRows = 10; let transTotal = 0;
         let filteredAnalytics = []; let analPage = 1; let analRows = 10;
         let filteredBarcodes = []; let barPage = 1; let barRows = 10;
         let filteredStockTake = []; let takePage = 1; let takeRows = 10;
@@ -54,14 +67,14 @@
         function changeStockPage(d) { stockPage += d; loadInventory(); }
         function changeStockRows() { stockRows = parseInt(document.getElementById('stockRowsPerPage').value); stockPage = 1; loadInventory(); }
         
-        function changePoPage(d) { poPage += d; renderPOTable(); }
-        function changePoRows() { poRows = parseInt(document.getElementById('poRowsPerPage').value); poPage = 1; renderPOTable(); }
+        function changePoPage(d) { poPage += d; loadPOs(); }
+        function changePoRows() { poRows = parseInt(document.getElementById('poRowsPerPage').value); poPage = 1; loadPOs(); }
         
         function changeRecvPage(d) { recvPage += d; renderReceivingTable(); }
         function changeRecvRows() { recvRows = parseInt(document.getElementById('recvRowsPerPage').value); recvPage = 1; renderReceivingTable(); }
         
-        function changeTransPage(d) { transPage += d; renderTransferTable(); }
-        function changeTransRows() { transRows = parseInt(document.getElementById('transRowsPerPage').value); transPage = 1; renderTransferTable(); }
+        function changeTransPage(d) { transPage += d; loadTransfers(); }
+        function changeTransRows() { transRows = parseInt(document.getElementById('transRowsPerPage').value); transPage = 1; loadTransfers(); }
         
         function changeTakePage(d) { takePage += d; renderStockTakeTable(); }
         function changeTakeRows() { takeRows = parseInt(document.getElementById('takeRowsPerPage').value); takePage = 1; renderStockTakeTable(); }
@@ -357,13 +370,9 @@
                 
                 // Fetch batch information for products
                 try {
-                    const batchRes = await fetch('/api/batches', {
-                        headers: { 'Authorization': `Bearer ${token}` },
-                        signal: inventoryAbortController.signal
-                    });
+                    const batches = await fetchBatchesFor(products, token, inventoryAbortController.signal);
                     if (requestId !== currentInventoryRequestId) return;
-                    if (batchRes.ok) {
-                        const batches = await batchRes.json();
+                    if (batches) {
                         const batchMap = {};
                         batches.forEach(b => {
                             if (!batchMap[b.product_barcode] || new Date(b.created_at) > new Date(batchMap[b.product_barcode].created_at)) {
@@ -1255,28 +1264,25 @@
         }
 
         function filterPOs() {
-            const input = document.getElementById('poSearch');
-            const filter = input.value.toLowerCase();
-            
-            filteredPOs = allPurchaseOrders.filter(p => {
-                const poId = (p.PO_ID || p.id).toString().toLowerCase();
-                const supplier = (p.supplier_name || '').toLowerCase();
-                return poId.includes(filter) || supplier.includes(filter);
-            });
-            
-            poPage = 1;
-            renderPOTable();
+            clearTimeout(poSearchTimer);
+            poSearchTimer = setTimeout(() => { poPage = 1; loadPOs(); }, 250);
         }
 
         // --- PROCUREMENT FUNCTIONS ---
         async function loadPOs() {
             try {
                 const token = localStorage.getItem('authToken');
-                const res = await fetch('/api/purchase-orders', {
+                const search = document.getElementById('poSearch')?.value.trim() || '';
+                const res = await fetch(`/api/purchase-orders?page=${poPage}&limit=${poRows}&search=${encodeURIComponent(search)}`, {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
-                if (res.ok) allPurchaseOrders = await res.json();
-                filteredPOs = [...allPurchaseOrders];
+                if (res.ok) {
+                    const data = await res.json();
+                    allPurchaseOrders = data.rows;
+                    poTotal = data.total;
+                    poPage = data.page;
+                }
+                filteredPOs = allPurchaseOrders;
             } catch (e) { console.error(e); }
 
             renderPOTable();
@@ -1285,9 +1291,7 @@
 
         function renderPOTable() {
             const tbody = document.getElementById('poTable');
-            const start = (poPage - 1) * poRows;
-            const end = start + poRows;
-            const pageData = filteredPOs.slice(start, end);
+            const pageData = filteredPOs;
             
             tbody.innerHTML = pageData.length ? pageData.map(p => {
                 // Map new schema fields
@@ -1310,28 +1314,36 @@
                     </tr>
                 `;
             }).join('') : '<tr><td colspan="5" style="text-align:center;">No POs found</td></tr>';
-            updatePagination('po', filteredPOs.length, poPage, poRows);
+            updatePagination('po', poTotal, poPage, poRows);
         }
 
+        // Receiving: asks the server for one page of the chosen status and search (debounced)
+        let recvTimer = null;
         function renderReceivingTable() {
+            clearTimeout(recvTimer);
+            recvTimer = setTimeout(loadReceiving, 200);
+        }
+
+        async function loadReceiving() {
+            const token = localStorage.getItem('authToken');
+            const status = document.getElementById('receivingStatusFilter').value;
+            const search = (document.getElementById('receivingSearch').value || '').trim();
+            try {
+                const res = await fetch(`/api/purchase-orders?status=${encodeURIComponent(status)}&search=${encodeURIComponent(search)}&page=${recvPage}&limit=${recvRows}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (!res.ok) throw new Error('Could not load orders');
+                const data = await res.json();
+                filteredReceiving = data.rows;
+                recvTotal = data.total;
+                recvPage = data.page;
+            } catch (e) { console.error(e); }
+            drawReceivingTable();
+        }
+
+        function drawReceivingTable() {
             const recvList = document.getElementById('receivingList');
-            const filterStatus = document.getElementById('receivingStatusFilter').value;
-            const searchText = (document.getElementById('receivingSearch').value || '').toLowerCase();
-
-            filteredReceiving = allPurchaseOrders.filter(p => {
-                const status = p.Status || p.status;
-                const matchesStatus = filterStatus === 'all' ? true : (filterStatus === 'Received' ? status !== 'Pending' : status === 'Pending');
-                
-                const poId = (p.PO_ID || p.id).toString().toLowerCase();
-                const supplier = (p.supplier_name || '').toLowerCase();
-                const matchesSearch = poId.includes(searchText) || supplier.includes(searchText);
-                
-                return matchesStatus && matchesSearch;
-            });
-
-            const start = (recvPage - 1) * recvRows;
-            const end = start + recvRows;
-            const pageData = filteredReceiving.slice(start, end);
+            const pageData = filteredReceiving;
 
             recvList.innerHTML = pageData.length ? pageData.map(p => {
                 const id = p.PO_ID || p.id;
@@ -1357,7 +1369,7 @@
                     </tr>
                 `;
             }).join('') : '<tr><td colspan="6" style="text-align:center; padding:20px; color:#5f6470;">No orders found matching criteria.</td></tr>';
-            updatePagination('recv', filteredReceiving.length, recvPage, recvRows);
+            updatePagination('recv', recvTotal, recvPage, recvRows);
         }
 
         function openPOModal() {
@@ -1658,20 +1670,24 @@
         async function loadTransfers() {
             try {
                 const token = localStorage.getItem('authToken');
-                const res = await fetch('/api/transfers', {
+                // One page of transfers, with the search applied on the server
+                const search = document.getElementById('transferSearch')?.value.trim() || '';
+                const res = await fetch(`/api/transfers?page=${transPage}&limit=${transRows}&search=${encodeURIComponent(search)}`, {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
-                transfers = await res.json();
-                filteredTransfers = [...transfers];
+                if (!res.ok) throw new Error('Could not load transfers');
+                const data = await res.json();
+                transfers = data.rows;
+                filteredTransfers = data.rows;
+                transTotal = data.total;
+                transPage = data.page;
                 renderTransferTable();
             } catch(e) { console.error(e); }
         }
 
         function renderTransferTable() {
             const tbody = document.getElementById('transferTable');
-            const start = (transPage - 1) * transRows;
-            const end = start + transRows;
-            const pageData = filteredTransfers.slice(start, end);
+            const pageData = filteredTransfers;
 
             tbody.innerHTML = pageData.length ? pageData.map(t => {
                     const status = t.status || 'In Transit';
@@ -1694,7 +1710,7 @@
                         </tr>
                     `;
                 }).join('') : '<tr><td colspan="5" style="text-align:center;">No transfers found</td></tr>';
-            updatePagination('trans', filteredTransfers.length, transPage, transRows);
+            updatePagination('trans', transTotal, transPage, transRows);
         }
         
         async function openTransferModal() { 
@@ -2123,11 +2139,10 @@
         async function viewTransfer(id) {
             try {
                 const token = localStorage.getItem('authToken');
-                const res = await fetch('/api/transfers', {
+                const res = await fetch(`/api/transfers/${encodeURIComponent(id)}`, {
                     headers: { 'Authorization': `Bearer ${token}` }
-                }); // In real app, fetch single /api/transfers/:id
-                const trs = await res.json();
-                const t = trs.find(x => x.id == id);
+                });
+                const t = res.ok ? await res.json() : null;
                 if (!t) return;
 
                 document.getElementById('viewTrId').textContent = t.id;
@@ -2150,17 +2165,10 @@
             } catch(e) { console.error(e); }
         }
 
+        let transSearchTimer = null;
         function filterTransfers() {
-            const input = document.getElementById('transferSearch');
-            const filter = input.value.toLowerCase();
-            
-            filteredTransfers = transfers.filter(t => {
-                const text = `#${t.id} ${t.from_location} ${t.to_location} ${t.status}`.toLowerCase();
-                return text.includes(filter);
-            });
-            
-            transPage = 1;
-            renderTransferTable();
+            clearTimeout(transSearchTimer);
+            transSearchTimer = setTimeout(() => { transPage = 1; loadTransfers(); }, 250);
         }
 
         // --- STOCK TAKE FUNCTIONS ---
@@ -2273,12 +2281,12 @@
             // 3. POs
             let pendingPOs = 0;
             try {
-                const res = await fetch('/api/purchase-orders', {
+                const res = await fetch('/api/purchase-orders?status=Pending&limit=1', {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
                 if(res.ok) {
                     const pos = await res.json();
-                    pendingPOs = pos.filter(p => (p.Status || p.status) === 'Pending').length;
+                    pendingPOs = pos.total;
                 }
             } catch(e){}
 
