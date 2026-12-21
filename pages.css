@@ -9,7 +9,7 @@ body > header, body > .site-header { height: 64px !important; min-height: 0 !imp
 body > header .brand img, body > header .header-brand img, .header-brand img { width: 140px !important; max-width: 140px !important; height: auto !important; max-height: none !important; }
 body > header .header-brand, .header-brand { padding: 0 !important; background: none !important; gap: 14px; }
 .sidebar .brand img { max-width: 140px !important; }
-.header-badge { color: #ffd9dc !important; background: rgb(255 255 255 / .12) !important; border-color: rgb(255 255 255 / .25) !important; }
+.header-badge { color: #F8A808 !important; background: rgb(255 255 255 / .12) !important; border-color: rgb(255 255 255 / .25) !important; }
 header .back-btn, header .btn-header { min-height: 40px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px !important; border: 1px solid rgb(255 255 255 / .25) !important; border-radius: 10px !important; background: rgb(255 255 255 / .08) !important; color: #fff !important; font-weight: 700; text-decoration: none; }
 header .back-btn:hover, header .btn-header:hover { background: rgb(255 255 255 / .18) !important; }
 

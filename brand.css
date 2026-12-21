@@ -2,15 +2,15 @@
 @import url(pages.css);
 @import url(portals.css);
 /* Shared brand layer for pages that keep their own layout */
-:root { --p-sidebar-bg: #182888 !important; --p-sidebar-surface: #0f1a5c; --p-sidebar-active: #182888; --p-sidebar-border: #6d1a21; --p-sidebar-text: #fbeeee; --p-sidebar-text-muted: #f0d6d9; --p-sidebar-text-subdued: #e2c0c4; --p-color-primary: #182888; --p-color-primary-hover: #0f1a5c; --p-font-family: 'Jakarta', system-ui, sans-serif; }
+:root { --p-sidebar-bg: #182888 !important; --p-sidebar-surface: #0f1a5c; --p-sidebar-active: #182888; --p-sidebar-border: #384898; --p-sidebar-text: #FFFFFF; --p-sidebar-text-muted: #E2E8F8; --p-sidebar-text-subdued: #CBD5EE; --p-color-primary: #182888; --p-color-primary-hover: #0f1a5c; --p-font-family: 'Jakarta', system-ui, sans-serif; }
 body, button, input, select, textarea, * { font-family: 'Jakarta', system-ui, -apple-system, 'Segoe UI', sans-serif; }
 body > header, .showcase-brand, .mobile-brand-header, .header-brand, .sidebar .brand { background: linear-gradient(180deg, #182888, #0f1a5c) !important; }
 body > header { color: #fff !important; }
-body > header :is(.user-menu, #dateTime, .nav-link) { color: #fbeeee !important; }
+body > header :is(.user-menu, #dateTime, .nav-link) { color: #FFFFFF !important; }
 .showcase-brand, .mobile-brand-header, .header-brand { padding: 12px 18px !important; border-radius: 12px; }
 .header-brand { display: inline-flex; align-items: center; }
 img[src="logo-mark.png"] { object-fit: contain; filter: drop-shadow(0 2px 2px rgb(0 0 0 / .45)); }
 /* wine is too dark to read on wine or black */
-.showcase-headline span { color: #f08a93 !important; }
-.showcase-badge { color: #ffd9dc !important; background: rgb(255 255 255 / .12) !important; border-color: rgb(255 255 255 / .25) !important; }
-.sidebar :is(.nav-section-title, .nav-section, .user-role) { color: #e2c0c4 !important; opacity: 1 !important; }
+.showcase-headline span { color: #F8A808 !important; }
+.showcase-badge { color: #F8A808 !important; background: rgb(255 255 255 / .12) !important; border-color: rgb(255 255 255 / .25) !important; }
+.sidebar :is(.nav-section-title, .nav-section, .user-role) { color: #CBD5EE !important; opacity: 1 !important; }
