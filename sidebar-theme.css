@@ -1,11 +1,11 @@
 /* Side menu for every portal */
-.sidebar { background: linear-gradient(175deg, #5e0003 0%, #3d0002 100%) !important; border-right: 0 !important; }
+.sidebar { background: linear-gradient(175deg, #0f1a5c 0%, #3d0002 100%) !important; border-right: 0 !important; }
 .sidebar .brand { padding: 22px 20px !important; background: transparent !important; border-bottom: 1px solid rgb(255 255 255 / .1) !important; }
 .sidebar .nav-links { padding: 14px 12px !important; }
 .sidebar .nav-section { padding: 20px 12px 8px !important; font-size: 12px !important; font-weight: 700 !important; letter-spacing: 0 !important; text-transform: none !important; color: #d9a9ae !important; opacity: 1 !important; }
 .sidebar .nav-item { display: flex !important; align-items: center !important; gap: 12px !important; min-height: 44px !important; margin: 2px 0 !important; padding: 0 12px !important; border: 0 !important; border-radius: 12px !important; color: #f6e4e6 !important; font-size: 14px !important; font-weight: 600 !important; box-shadow: none !important; transform: none !important; }
 .sidebar .nav-item:hover { background: rgb(255 255 255 / .09) !important; color: #fff !important; }
-.sidebar .nav-item.active { background: #fff !important; color: #5e0003 !important; font-weight: 800 !important; box-shadow: none !important; }
+.sidebar .nav-item.active { background: #fff !important; color: #0f1a5c !important; font-weight: 800 !important; box-shadow: none !important; }
 .sidebar .nav-item :focus-visible, .sidebar .nav-item:focus-visible { outline: 3px solid #fff !important; outline-offset: -3px; }
 .sidebar .nav-item i { width: 20px !important; height: 20px !important; margin: 0 !important; display: grid !important; place-items: center !important; color: inherit !important; opacity: 1 !important; }
 .sidebar .user-profile { border-top: 1px solid rgb(255 255 255 / .1) !important; background: transparent !important; }

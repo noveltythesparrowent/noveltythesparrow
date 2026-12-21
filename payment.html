@@ -10,8 +10,8 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
         :root {
-            --primary-color: #7a0a14;
-            --secondary-color: #5e0003;
+            --primary-color: #182888;
+            --secondary-color: #0f1a5c;
             --gray-light: #f6f6f7;
             --success-color: #0d7441;
         }
@@ -285,18 +285,18 @@
                 <div id="creditCustomerDetails" class="selected-customer-card">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
                         <h4 id="ccName" style="margin:0; color:var(--primary-color);">Customer Name</h4>
-                        <button onclick="clearCreditCustomer()" style="background:none; border:none; color:#7a0a14; cursor:pointer; font-size:12px;">Change</button>
+                        <button onclick="clearCreditCustomer()" style="background:none; border:none; color:#182888; cursor:pointer; font-size:12px;">Change</button>
                     </div>
                     <div class="customer-detail-row"><span>Phone:</span> <span id="ccPhone">-</span></div>
                     <div class="customer-detail-row"><span>Credit Limit:</span> <span id="ccLimit">--</span></div>
-                    <div class="customer-detail-row"><span>Current Debt:</span> <span id="ccDebt" style="color:#7a0a14;">--</span></div>
+                    <div class="customer-detail-row"><span>Current Debt:</span> <span id="ccDebt" style="color:#182888;">--</span></div>
                     <div class="customer-detail-row" style="border-top:1px dashed #ccc; padding-top:5px; margin-top:5px;">
                         <strong>Available:</strong> <strong id="ccAvailable" style="color:#0d7441;">--</strong>
                     </div>
                 </div>
 
                 <div id="creditOverrideUI" style="display:none; text-align: center; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #ddd;">
-                    <p style="color: #7a0a14; font-size: 13px; margin-bottom: 10px;">Credit limit exceeded.</p>
+                    <p style="color: #182888; font-size: 13px; margin-bottom: 10px;">Credit limit exceeded.</p>
                     <button type="button" onclick="requestOverride()" style="background: #9a5b00; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: 600;">
                         <i class="fas fa-user-shield"></i> Request Manager Override
                     </button>
@@ -317,7 +317,7 @@
             <p style="color:#666; font-size:14px;">Enter authorization code to access Store Credit</p>
             
             <input type="password" id="managerTokenInput" class="token-input" maxlength="6" placeholder="••••••" autocomplete="off">
-            <div id="tokenError" style="color:#7a0a14; font-size:13px; margin-bottom:15px; display:none;">Invalid Token</div>
+            <div id="tokenError" style="color:#182888; font-size:13px; margin-bottom:15px; display:none;">Invalid Token</div>
             
             <div style="display:flex; gap:10px;">
                 <button onclick="closeManagerTokenModal()" class="btn-confirm" style="background:#eee; color:#333; margin-top:0;">Cancel</button>
@@ -487,7 +487,7 @@
                 changeEl.style.color = 'var(--success-color)';
             } else {
                 changeEl.textContent = `Due: ${formatCurrency(Math.abs(change))}`;
-                changeEl.style.color = '#7a0a14';
+                changeEl.style.color = '#182888';
             }
             validatePayment();
         }
@@ -702,7 +702,7 @@
 <!-- ================== GLOBAL UX FIXES ================== -->
 <style>
 #custom-toast-container { position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
-.custom-toast { background: #7a0a14; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Jakarta', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
+.custom-toast { background: #182888; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Jakarta', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
 .custom-toast.show { opacity: 1; transform: translateY(0); }
 .custom-toast.error { background: #b3261e; }
 .custom-toast.success { background: #0d7441; }

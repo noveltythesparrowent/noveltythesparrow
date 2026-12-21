@@ -145,7 +145,7 @@
             // Show Low Stock / Out of Stock Alert if needed and not dismissed
             const totalAlert = stats.lowStockCount + (stats.outOfStockCount || 0);
             if (totalAlert > 0 && !localStorage.getItem('lowStockAlertDismissed')) {
-                const msg = `Warning: There are <strong style="color: #7a0a14;">${stats.outOfStockCount || 0}</strong> empty items and <strong style="color: #f57f17;">${stats.lowStockCount}</strong> low items.`;
+                const msg = `Warning: There are <strong style="color: #182888;">${stats.outOfStockCount || 0}</strong> empty items and <strong style="color: #f57f17;">${stats.lowStockCount}</strong> low items.`;
                 document.getElementById('lowStockMsg').innerHTML = msg;
                 document.getElementById('lowStockModal').style.display = 'flex';
             }

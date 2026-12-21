@@ -27,8 +27,8 @@ body .main-content :is(.content-section, .analytic-section, .search-section, .cu
     box-shadow: none !important;
 }
 body .main-content .profile-hero-banner {
-    background: linear-gradient(180deg, #7a0a14, #5e0003) !important;
-    border-color: #5e0003 !important;
+    background: linear-gradient(180deg, #182888, #0f1a5c) !important;
+    border-color: #0f1a5c !important;
     color: #ffffff !important;
 }
 body .main-content :is(.content-section, .analytic-section) { padding: 20px !important; margin-bottom: 16px; }
@@ -89,8 +89,8 @@ body .pkpis em {
 }
 body .main-content .analytic-grid > .kpi-card:first-child,
 body .pkpis > div:first-child {
-    background: linear-gradient(180deg, #7a0a14, #5e0003) !important;
-    border-color: #5e0003 !important;
+    background: linear-gradient(180deg, #182888, #0f1a5c) !important;
+    border-color: #0f1a5c !important;
     color: #ffffff !important;
 }
 body .main-content .analytic-grid > .kpi-card:first-child .kpi-label,
@@ -121,9 +121,9 @@ body .main-content .dock-btn {
     font-size: 13.5px;
     text-transform: none !important;
 }
-body .main-content .dock-btn:hover { background: #f8f9fa; border-color: #7a0a14; color: #7a0a14; }
-body .main-content .quick-dock .dock-btn:first-child { background: #7a0a14; border-color: #7a0a14; color: #ffffff; }
-body .main-content .quick-dock .dock-btn:first-child:hover { background: #5e0003; border-color: #5e0003; color: #ffffff; }
+body .main-content .dock-btn:hover { background: #f8f9fa; border-color: #182888; color: #182888; }
+body .main-content .quick-dock .dock-btn:first-child { background: #182888; border-color: #182888; color: #ffffff; }
+body .main-content .quick-dock .dock-btn:first-child:hover { background: #0f1a5c; border-color: #0f1a5c; color: #ffffff; }
 
 /* Quick Sale — POS Till Craft */
 body .main-content #quick-sale .search-customer-row {
@@ -146,7 +146,7 @@ body .main-content #quick-sale .search-bar button {
     cursor: pointer;
     flex-shrink: 0;
 }
-body .main-content #quick-sale .search-bar button:hover { border-color: #7a0a14 !important; color: #7a0a14 !important; }
+body .main-content #quick-sale .search-bar button:hover { border-color: #182888 !important; color: #182888 !important; }
 body .main-content #quick-sale .customer-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 body .main-content #quick-sale .cart-section {
     display: grid;
@@ -206,8 +206,8 @@ body .main-content #quick-sale :is(.btn-proforma, .btn-invoice) {
     border-radius: 10px !important;
 }
 body .main-content #quick-sale :is(.btn-proforma, .btn-invoice):hover {
-    border-color: #7a0a14 !important;
-    color: #7a0a14 !important;
+    border-color: #182888 !important;
+    color: #182888 !important;
     background: #ffffff !important;
     transform: none !important;
 }
@@ -230,8 +230,8 @@ body .main-content #quick-sale :is(.btn-proforma, .btn-invoice):hover {
     display: inline-flex;
     padding: 2px 9px;
     border-radius: 999px;
-    background: #f8ebec;
-    color: #7a0a14;
+    background: #e9ecf8;
+    color: #182888;
     font-size: 12px;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
@@ -258,7 +258,7 @@ body .main-content #quick-sale :is(.btn-proforma, .btn-invoice):hover {
     font-weight: 700;
     cursor: pointer;
 }
-.btn-tax-act:hover { border-color: #7a0a14; color: #7a0a14; }
+.btn-tax-act:hover { border-color: #182888; color: #182888; }
 .btn-tax-act.danger:hover { border-color: #98191c; background: #fde7e7; color: #98191c; }
 
 /* Tables & Forms */
@@ -290,7 +290,7 @@ body .main-content :is(.btn, .btn-primary, .btn-sm, .pagination-btn) {
     min-height: 38px;
     box-shadow: none !important;
 }
-body .main-content .btn-primary:hover { background: #5e0003 !important; transform: none !important; }
+body .main-content .btn-primary:hover { background: #0f1a5c !important; transform: none !important; }
 body .main-content .form-group label {
     text-transform: none !important;
     letter-spacing: 0 !important;
@@ -302,7 +302,7 @@ body .main-content .form-group label {
 .pfilters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 0 0 14px; }
 .pfilters label { display: block; font-size: 12px; font-weight: 700; color: #5d6270; margin-bottom: 4px; }
 .pfilters .btn-clear { min-height: 42px; padding: 0 14px; border: 1px solid #c9ccd4; border-radius: 10px; background: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-.pfilters .btn-clear:hover { border-color: #7a0a14; color: #7a0a14; }
+.pfilters .btn-clear:hover { border-color: #182888; color: #182888; }
 th[data-key] { cursor: pointer; user-select: none; }
 
 @media (max-width: 960px) {

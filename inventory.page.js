@@ -547,9 +547,9 @@
                 title: 'Delete Selected Items?',
                 text: `Are you sure you want to delete ${checkboxes.length} selected products? This action cannot be undone.`,
                 icon: 'fa-trash',
-                iconColor: '#7a0a14',
+                iconColor: '#182888',
                 confirmButtonText: 'Delete All',
-                confirmButtonColor: '#7a0a14',
+                confirmButtonColor: '#182888',
                 onConfirm: async () => {
                     const token = localStorage.getItem('authToken');
                     let successCount = 0;
@@ -1471,7 +1471,7 @@
                             <td style="padding:8px; text-align:right; border-bottom:1px solid #eee;">${formatCurrency(item.cost)}</td>
                             <td style="padding:8px; text-align:right; border-bottom:1px solid #eee;">${formatCurrency(lineTotal)}</td>
                             <td style="padding:8px; text-align:center; border-bottom:1px solid #eee;">
-                                <button aria-label="Remove item" type="button" onclick="removePOItem(${i})" style="color:#7a0a14; background:none; border:none; cursor:pointer;"><i class="fas fa-times"></i></button>
+                                <button aria-label="Remove item" type="button" onclick="removePOItem(${i})" style="color:#182888; background:none; border:none; cursor:pointer;"><i class="fas fa-times"></i></button>
                             </td>
                         </tr>
                     `;
@@ -1863,7 +1863,7 @@
                     document.getElementById('transferProduct').dataset.available = 0;
                     stockSummaryDisplay.innerHTML = `<i class="fas fa-exclamation-triangle"></i> <span><strong>${product.name}</strong>: 0 units available at ${fromLoc}. Cannot transfer.</span>`;
                     stockSummaryDisplay.style.background = '#ffebee';
-                    stockSummaryDisplay.style.color = '#7a0a14';
+                    stockSummaryDisplay.style.color = '#182888';
                 }
             }
 
@@ -1989,7 +1989,7 @@
                         <td style="padding:8px; color:#666; font-size:12px;">${item.batch || 'Auto'}</td>
                         <td style="padding:8px; text-align:center;">${item.qty}</td>
                         <td style="padding:8px; text-align:center;">
-                            <button aria-label="Remove item" type="button" onclick="transferItems.splice(${i}, 1); updateTransferList();" style="color:#7a0a14; background:none; border:none; cursor:pointer;"><i class="fas fa-times"></i></button>
+                            <button aria-label="Remove item" type="button" onclick="transferItems.splice(${i}, 1); updateTransferList();" style="color:#182888; background:none; border:none; cursor:pointer;"><i class="fas fa-times"></i></button>
                         </td>
                     </tr>
                 `).join('');
@@ -2498,7 +2498,7 @@
 
             const variance = physical - system;
             cell.textContent = variance > 0 ? `+${variance}` : variance;
-            cell.style.color = variance === 0 ? '#ccc' : (variance > 0 ? '#27ae60' : '#7a0a14');
+            cell.style.color = variance === 0 ? '#ccc' : (variance > 0 ? '#27ae60' : '#182888');
         }
 
         function filterStockTake() {
@@ -3162,7 +3162,7 @@
                 renderReturnsTable();
             } catch (err) {
                 console.error('Error loading returns:', err);
-                document.getElementById('returnsTable').innerHTML = '<tr><td colspan="8" style="text-align:center; color:#7a0a14;">Error loading return data</td></tr>';
+                document.getElementById('returnsTable').innerHTML = '<tr><td colspan="8" style="text-align:center; color:#182888;">Error loading return data</td></tr>';
             }
         }
 

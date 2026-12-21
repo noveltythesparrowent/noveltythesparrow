@@ -71,7 +71,7 @@
                 </div>
                 <div>
                     <button onclick="retrieveOrder(${index})" class="parked-btn" style="background:#27ae60;">Retrieve</button>
-                    <button aria-label="Discard order" onclick="discardOrder(${index})" class="parked-btn" style="background:#7a0a14;"><i class="fas fa-trash"></i></button>
+                    <button aria-label="Discard order" onclick="discardOrder(${index})" class="parked-btn" style="background:#182888;"><i class="fas fa-trash"></i></button>
                 </div>
             </div>
         `;

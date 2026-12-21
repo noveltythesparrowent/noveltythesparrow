@@ -540,7 +540,7 @@
                     codeEl.style.opacity = "0.5";
                 } else {
                     expiryEl.textContent = `Expires: ${expDate.toLocaleString()}`;
-                    expiryEl.style.color = "#7a0a14";
+                    expiryEl.style.color = "#182888";
                     codeEl.style.textDecoration = "none";
                     codeEl.style.opacity = "1";
                 }

@@ -9,7 +9,7 @@
     <link rel="icon" type="image/png" href="logo.png">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
-        :root { --primary-color: #7a0a14; --secondary-color: #5e0003; --accent-color: #7a0a14; --text-color: #202223; --text-secondary: #6d7175; --border-color: #e1e3e5; --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.05); --gray-light: #f6f6f7; --sidebar-width: 260px; }
+        :root { --primary-color: #182888; --secondary-color: #0f1a5c; --accent-color: #182888; --text-color: #202223; --text-secondary: #6d7175; --border-color: #e1e3e5; --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.05); --gray-light: #f6f6f7; --sidebar-width: 260px; }
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Jakarta', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
         body { background: var(--gray-light); display: flex; flex-direction: column; min-height: 100vh; }
         .sidebar { width: var(--sidebar-width); background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)); color: white; display: flex; flex-direction: column; position: fixed; height: 100vh; height: 100dvh; overflow-y: auto; }
@@ -113,7 +113,7 @@
         <div class="card">
             <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
                 <input id="customerSearch" type="search" placeholder="Find by name or phone" aria-label="Find a customer" style="flex:1;min-width:200px">
-                <button type="button" class="btn-add" id="customerCsv" style="padding:0 16px;background:#7a0a14;color:#fff;border:0">Download CSV</button>
+                <button type="button" class="btn-add" id="customerCsv" style="padding:0 16px;background:#182888;color:#fff;border:0">Download CSV</button>
             </div>
             <table>
                 <thead>
@@ -171,7 +171,7 @@
 <!-- ================== GLOBAL UX FIXES ================== -->
 <style>
 #custom-toast-container { position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
-.custom-toast { background: #7a0a14; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Jakarta', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
+.custom-toast { background: #182888; color: white; padding: 8px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-family: 'Jakarta', sans-serif; font-size: 14px; opacity: 0; transform: translateY(-20px); transition: all 0.3s ease; pointer-events: auto; max-width: 350px; word-wrap: break-word; }
 .custom-toast.show { opacity: 1; transform: translateY(0); }
 .custom-toast.error { background: #b3261e; }
 .custom-toast.success { background: #0d7441; }
@@ -246,7 +246,7 @@
         document.getElementById('custPrev').disabled = page <= 1;
         document.getElementById('custNext').disabled = page >= pages;
 
-        body.innerHTML = shown().map(c => `<tr><td style="font-weight:700">${esc(c.name)}</td><td>${esc(c.phone || '-')}</td><td style="text-align:right">${Number(c.visits || 0).toLocaleString()}</td><td style="text-align:right">${money(c.spent)}</td><td>${day(c.last_visit)}</td><td style="text-align:right">${money(c.credit_limit)}</td><td style="text-align:right;font-weight:${Number(c.current_balance) > 0 ? '800;color:#7a0a14' : '500'}">${money(c.current_balance)}</td></tr>`).join('')
+        body.innerHTML = shown().map(c => `<tr><td style="font-weight:700">${esc(c.name)}</td><td>${esc(c.phone || '-')}</td><td style="text-align:right">${Number(c.visits || 0).toLocaleString()}</td><td style="text-align:right">${money(c.spent)}</td><td>${day(c.last_visit)}</td><td style="text-align:right">${money(c.credit_limit)}</td><td style="text-align:right;font-weight:${Number(c.current_balance) > 0 ? '800;color:#182888' : '500'}">${money(c.current_balance)}</td></tr>`).join('')
             || '<tr><td colspan="7">No customers found.</td></tr>';
     };
     // One page of customers for the current search; the totals come with it

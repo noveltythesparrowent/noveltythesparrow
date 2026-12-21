@@ -1,8 +1,8 @@
 /* Report centre, executive portal and end of day — aligned with POS retail standard */
 :root {
-    --wine: #7a0a14;
-    --wine-dark: #5e0003;
-    --wine-tint: #f8ebec;
+    --wine: #182888;
+    --wine-dark: #0f1a5c;
+    --wine-tint: #e9ecf8;
     --ink: #14161b;
     --ink-2: #474c58;
     --muted: #5d6270;
@@ -147,8 +147,8 @@ body {
     color: var(--muted);
 }
 .kpi.lead {
-    background: linear-gradient(180deg, #7a0a14, #5e0003);
-    border-color: #5e0003;
+    background: linear-gradient(180deg, #182888, #0f1a5c);
+    border-color: #0f1a5c;
     color: #fff;
 }
 .kpi.lead span { color: #f5d8db; }
