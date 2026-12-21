@@ -775,7 +775,7 @@
                 });
                 if (res.ok) {
                     showToast('Payment recorded');
-                    loadSalesInvoices();
+                    loadCompanyTransactions();
                 }
             } catch (e) { console.error(e); }
         }
