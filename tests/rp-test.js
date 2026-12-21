@@ -10,7 +10,7 @@ const call = async (t, path, method = 'GET', body) => { const r = await fetch(B 
   const m = (await (await fetch(B + '/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'mg@a.com', password: 'secret123secret' }) })).json()).token;
   ok(m, 'manager login');
   await call(cash, '/api/shifts/open', 'POST', { startCash: 50 });
-  const p = (await call(ceo, '/api/warehouse/overview')).d.products.find(z => z.barcode === '6001001');
+  const p = (await call(ceo, '/api/warehouse/items/search?q=6001001')).d.items.find(z => z.barcode === '6001001');
   let r = await call(cash, '/api/transactions', 'POST', { items: [{ id: p.id, qty: 4 }], total: 38, status: 'completed', paymentMethod: 'cash' });
   ok(r.s < 300, 'sale ' + r.s + JSON.stringify(r.d));
   const id = r.d && (r.d.transactionId || r.d.id);

@@ -13,7 +13,7 @@ const login=async e=>(await req(null,'POST','/login',{email:e,password:'secret12
  const sale=(t,o={})=>req(t,'POST','/api/company/quick-sale',{items:[{product_id:p.id,quantity:2}],total:16,payment_method:'Cash',customer_name:'<img src=x>Ama',...o});
  r=await sale(x,{total:0.02}); ok('total must match the lines',r.s===422,JSON.stringify(r));
  for (const q of [-5,0,1.5]) { r=await req(x,'POST','/api/company/quick-sale',{items:[{product_id:p.id,quantity:q}],total:8*q,payment_method:'Cash'}); ok('quantity '+q+' refused',r.s===400,r.s); }
- const shop=async()=>(await req(a,'GET','/api/warehouse/overview')).j.products.find(z=>z.id===p.id).shop;
+ const shop=async()=>(await req(a,'GET','/api/warehouse/items/search?q='+encodeURIComponent(p.barcode))).j.items.find(z=>z.id===p.id).shop;
  const before=await shop(); r=await sale(x); ok('paid sale at company price',r.s===200&&r.j.total===16,JSON.stringify(r)); const inv=r.j.id;
  ok('shop stock reduced by 2',await shop()===before-2);
  r=await sale(x,{type:'proforma',skip_stock:true}); ok('quote created',r.s===200,JSON.stringify(r)); const q=r.j.id; ok('quote leaves stock alone',await shop()===before-2);

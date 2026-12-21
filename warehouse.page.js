@@ -2,9 +2,15 @@
         const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const me = (() => { try { return JSON.parse(atob(localStorage.getItem('authToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch { return {}; } })();
         const isManager = ['admin', 'ceo', 'manager', 'store_manager'].includes(me.role);
-        let data = { products: [], transfers: [], shop: '' };
+        // Only what the page is showing is held here; the server answers each question one page at a time
+        let data = { shops: [], shop: '', summary: {}, transfers: [], categories: [] };
         let current = null;
         const lines = { receive: [], send: [] };
+        const stockRows = new Map();          // the stock page on screen, by item id
+        const picked = { rItem: null, sItem: null, retItem: null };
+        const timers = {};
+        let stockPage = 1, stockPages = 1, stockSeq = 0, historyOffset = 0;
+        const HISTORY_PAGE = 50;
 
         function say(text, bad) {
             const box = $('msg');
@@ -51,23 +57,25 @@
             } finally { saving = false; }
         }
 
-        const needsRestock = p => p.shop <= (p.reorder_level ?? 0);
-        const lowHere = p => p.warehouse <= (p.reorder_level ?? 0);
         const label = p => `${p.name} [${p.barcode}]`;
+        const activeTab = () => document.querySelector('.tabs button[aria-selected="true"]')?.dataset.tab || 'stock';
 
+        // Figures and lists the screen needs now: the summary, shops and recent deliveries (small), then the tab on screen
         async function load() {
             data = await api('overview');
             $('shopName').textContent = data.shops.length > 1 ? 'the shops' : data.shop;
             const chosen = $('sShop').value;
             $('sShop').innerHTML = data.shops.map(n => `<option>${esc(n)}</option>`).join('');
             if (data.shops.includes(chosen)) $('sShop').value = chosen;
-            if ($('fUnits')) $('fUnits').textContent = data.products.reduce((s, p) => s + (Number(p.warehouse) || 0), 0).toLocaleString();
-            $('fRestock').textContent = data.products.filter(needsRestock).length.toLocaleString();
-            $('fLow').textContent = data.products.filter(lowHere).length.toLocaleString();
+            const s = data.summary || {};
+            if ($('fUnits')) $('fUnits').textContent = Number(s.units || 0).toLocaleString();
+            $('fRestock').textContent = Number(s.restock || 0).toLocaleString();
+            $('fLow').textContent = Number(s.low || 0).toLocaleString();
             $('fTransit').textContent = data.transfers.filter(t => t.status === 'In Transit').length.toLocaleString();
-            $('itemList').innerHTML = data.products.map(p => `<option value="${esc(label(p))}">`).join('');
-            $('categoryList').innerHTML = [...new Set(data.products.map(p => p.category).filter(Boolean))].sort().map(c => `<option value="${esc(c)}">`).join('');
-            drawStock(); drawDeliveries(); drawLines('receive'); drawLines('send'); showStock();
+            $('categoryList').innerHTML = data.categories.map(c => `<option value="${esc(c)}">`).join('');
+            drawDeliveries(); drawLines('receive'); drawLines('send');
+            if (activeTab() === 'stock') await loadStock();
+            showStock();
         }
 
         // A table that could not be filled says so and offers another try, instead of staying empty
@@ -77,36 +85,53 @@
         }
         const reload = () => load().catch(err => failed(err, 'stockRows', 'deliveryRows'));
 
-        function drawStock() {
-            const q = $('search').value.trim().toLowerCase();
-            const want = $('filter').value;
-            const rows = data.products.filter(p =>
-                (!q || `${p.name} ${p.barcode} ${p.category || ''}`.toLowerCase().includes(q)) &&
-                (want === 'all' || (want === 'restock' ? needsRestock(p) : lowHere(p))));
-            $('stockRows').innerHTML = rows.map(p => {
+        /* Stock list: one page at a time, searched and filtered on the server */
+        function stockQuery(extra = {}) {
+            return new URLSearchParams({ q: $('search').value.trim(), filter: $('filter').value, ...extra }).toString();
+        }
+
+        async function loadStock() {
+            const seq = ++stockSeq;
+            $('stockRows').innerHTML = '<tr><td colspan="6">Loading…</td></tr>';
+            let out;
+            try { out = await api('stock?' + stockQuery({ page: stockPage, limit: 50 })); }
+            catch (err) { if (seq === stockSeq) failed(err, 'stockRows'); return; }
+            if (seq !== stockSeq) return; // a newer search has replaced this one
+            stockPages = out.pages;
+            stockPage = Math.min(out.page, out.pages);
+            stockRows.clear();
+            for (const r of out.rows) stockRows.set(r.id, r);
+            drawStock(out);
+        }
+
+        function drawStock(out) {
+            $('stockRows').innerHTML = out.rows.map(p => {
                 const tag = p.shop < 0 ? '<span class="tag bad">Shop sold below zero</span>'
                     : p.shop === 0 ? '<span class="tag bad">Shop is out</span>'
-                    : needsRestock(p) ? '<span class="tag warn">Shop needs restock</span>'
-                    : lowHere(p) ? '<span class="tag warn">Low in warehouse</span>' : '<span class="tag good">Enough</span>';
+                    : p.shop <= p.reorder_level ? '<span class="tag warn">Shop needs restock</span>'
+                    : p.warehouse <= p.reorder_level ? '<span class="tag warn">Low in warehouse</span>' : '<span class="tag good">Enough</span>';
                 const unpriced = p.needs_price ? ' <span class="tag warn">Needs a price</span>' : '';
                 return `<tr><td><strong>${esc(p.name)}</strong><br><span style="color:#5f6470;font-size:13px">${esc(p.barcode)}${p.category ? ', ' + esc(p.category) : ''}</span></td>
                     <td class="num">${p.warehouse}</td><td class="num">${p.shop}</td><td class="num">${p.reorder_level ?? 0}</td><td>${tag}${unpriced}</td>
                     <td style="white-space:nowrap;text-align:right"><button class="btn small" data-count="${p.id}">Count</button> <button class="btn small" data-edit="${p.id}">Edit</button></td></tr>`;
             }).join('') || '<tr><td colspan="6">No items match.</td></tr>';
+            const from = out.total ? (out.page - 1) * 50 + 1 : 0, to = from ? from + out.rows.length - 1 : 0;
+            $('stockInfo').textContent = out.total ? `${from}–${to} of ${out.total.toLocaleString()} items` : 'No items match';
+            $('stockPrev').disabled = out.page <= 1;
+            $('stockNext').disabled = out.page >= out.pages;
         }
 
-        // Print / export (table-export.js): barcode and category in their own columns, and every shop's stock
-        const statusText = p => p.shop < 0 ? 'Shop sold below zero' : p.shop === 0 ? 'Shop is out' : needsRestock(p) ? 'Shop needs restock' : lowHere(p) ? 'Low in warehouse' : 'Enough';
+        // Print / export (table-export.js): every row that matches, fetched from the server when it is printed or saved
         const short = n => (String(n).replace(/^NOVELTY THE SPARROW ENTERPRISE\s*-?\s*/i, '').trim() || String(n)).replace(/\w\S*/g, w => w[0].toUpperCase() + w.slice(1).toLowerCase());
+        const statusText = p => p.shop < 0 ? 'Shop sold below zero' : p.shop === 0 ? 'Shop is out' : p.shop <= p.reorder_level ? 'Shop needs restock' : p.warehouse <= p.reorder_level ? 'Low in warehouse' : 'Enough';
         const stockExport = {
             title: 'Warehouse stock',
             get columns() { return ['Item', 'Barcode', 'Category', 'Warehouse', ...(data.shops || []).map(n => `At ${short(n)}`), 'Reorder at', 'Status', 'Needs a price']; },
             scopes: [{ id: 'shown', label: 'Items that match the search and filter' }, { id: 'all', label: 'Every item on the list' }],
-            rows: scope => {
-                const q = $('search').value.trim().toLowerCase(), want = $('filter').value;
-                const list = scope === 'all' ? data.products : data.products.filter(p =>
-                    (!q || `${p.name} ${p.barcode} ${p.category || ''}`.toLowerCase().includes(q)) && (want === 'all' || (want === 'restock' ? needsRestock(p) : lowHere(p))));
-                return list.map(p => [p.name, p.barcode, p.category || '', p.warehouse, ...(data.shops || []).map(n => p.at?.[n] ?? 0), p.reorder_level ?? 0, statusText(p), p.needs_price ? 'Yes' : '']);
+            rows: async scope => {
+                const query = scope === 'all' ? 'limit=25000' : stockQuery({ limit: 25000 });
+                const out = await api('stock?' + query);
+                return out.rows.map(p => [p.name, p.barcode, p.category || '', p.warehouse, ...(data.shops || []).map(n => p.at?.[n] ?? 0), p.reorder_level ?? 0, statusText(p), p.needs_price ? 'Yes' : '']);
             }
         };
         $('stockRows').closest('table')._export = stockExport;
@@ -124,16 +149,16 @@
             }).join('') || '<tr><td colspan="4">No deliveries yet. Use Send to shop to make one.</td></tr>';
         }
 
+        // Each line keeps the item's name and stock as they were when it was added
         function drawLines(kind) {
             const sign = kind === 'receive' ? 1 : -1, running = {};
             $(kind + 'Rows').innerHTML = lines[kind].map((l, i) => {
-                const p = data.products.find(x => x.id === l.id) || {};
-                const before = running[l.id] ?? Number(p.warehouse ?? 0);
+                const before = running[l.id] ?? Number(l.warehouse ?? 0);
                 const after = running[l.id] = before + sign * l.qty;
                 const counts = `<td class="num">${before}</td><td class="num"${after < 0 ? ' style="color:#b3261e;font-weight:700"' : ''}>${after}</td>`;
-                return `<tr><td>${esc(p.name)}</td><td class="num">${l.qty}</td>${kind === 'receive'
+                return `<tr><td>${esc(l.name)}</td><td class="num">${l.qty}</td>${kind === 'receive'
                     ? `<td>${esc(l.batch || '')}</td><td>${esc(l.expiry || '')}</td>${counts}`
-                    : `${counts}<td class="num">${p.at?.[$('sShop').value] ?? 0}</td>`}<td style="text-align:right"><button type="button" class="btn small" data-remove="${kind}" data-i="${i}">Remove</button></td></tr>`;
+                    : `${counts}<td class="num">${l.at?.[$('sShop').value] ?? 0}</td>`}<td style="text-align:right"><button type="button" class="btn small" data-remove="${kind}" data-i="${i}">Remove</button></td></tr>`;
             }).join('') || `<tr><td colspan="7">No items yet. Pick an item, enter a quantity, then Add item.</td></tr>`;
             if (kind === 'receive') {
                 const units = lines.receive.reduce((sum, l) => sum + l.qty, 0);
@@ -141,25 +166,49 @@
             }
         }
 
-        const findItem = typed => { const t = typed.trim().toLowerCase(); return t ? data.products.find(x => label(x).toLowerCase() === t || String(x.barcode).toLowerCase() === t || x.name.toLowerCase() === t) : undefined; };
+        /* Picking an item: the server finds it as the person types or scans */
+        const exactMatch = (list, typed) => {
+            const t = typed.trim().toLowerCase();
+            return list.find(x => label(x).toLowerCase() === t || String(x.barcode).toLowerCase() === t || x.name.toLowerCase() === t);
+        };
+        const codeOf = typed => { const m = typed.trim().match(/\[([^\]]+)\]\s*$/); return m ? m[1].trim() : typed.trim(); };
+
+        // Looks the typed or scanned text up, fills the suggestions and returns the exact item, if there is one
+        async function pickItem(input) {
+            const typed = $(input).value.trim();
+            if (!typed) { picked[input] = null; showStock(); return undefined; }
+            const out = await api('items/search?' + new URLSearchParams({ q: codeOf(typed) }));
+            if (typed !== $(input).value.trim()) return undefined; // typed on since; the newer lookup wins
+            $('itemList').innerHTML = out.items.map(p => `<option value="${esc(label(p))}">`).join('');
+            picked[input] = exactMatch(out.items, typed) || null;
+            showStock();
+            return picked[input] || undefined;
+        }
 
         // What is in stock for the item being picked, before anything moves
         function showStock() {
             // Typed or scanned something that is not on the list: offer to add it
-            $('rMissing').hidden = !$('rItem').value.trim() || !!findItem($('rItem').value);
+            $('rMissing').hidden = !$('rItem').value.trim() || !!picked.rItem;
             for (const [input, out] of [['rItem', 'rStock'], ['sItem', 'sStock'], ['retItem', 'retStock']]) {
-                const p = findItem($(input).value);
+                const p = picked[input];
                 const to = input === 'sItem' ? $('sShop').value : data.shop;
                 $(out).textContent = p ? `${p.name}: ${p.warehouse} in the warehouse, ${p.at[to] ?? 0} at ${to} now.` : '';
             }
         }
 
-        function addLine(kind, prefix) {
-            const p = findItem($(prefix + 'Item').value);
+        // Suggestions appear while typing, after a short pause
+        function onItemInput(input) {
+            clearTimeout(timers[input]);
+            timers[input] = setTimeout(() => pickItem(input).catch(err => say(err.message, true)), 250);
+        }
+
+        async function addLine(kind, prefix) {
+            const input = prefix + 'Item';
+            const p = await pickItem(input).catch(err => { say(err.message, true); return undefined; });
             const qty = Number($(prefix + 'Qty').value);
             if (!p) return say(kind === 'receive' ? 'Pick an item from the list, or add it as a new item' : 'Pick an item from the list', true);
             if (!Number.isInteger(qty) || qty < 1) return say('Enter a whole quantity of at least 1', true);
-            const line = { id: p.id, qty };
+            const line = { id: p.id, qty, name: p.name, warehouse: p.warehouse, at: p.at };
             if (kind === 'receive' && $('rCost')) line.cost = $('rCost').value;
             if (kind === 'receive') { line.batch = $('rBatch').value.trim(); line.expiry = $('rExpiry').value; }
             if (kind === 'send') {
@@ -168,7 +217,8 @@
             }
             lines[kind].push(line);
             for (const f of kind === 'receive' ? ['rItem', 'rQty', 'rBatch', 'rExpiry', 'rCost'] : ['sItem', 'sQty']) if ($(f)) $(f).value = '';
-            $(prefix + 'Item').focus();
+            picked[input] = null;
+            $(input).focus();
             drawLines(kind);
             showStock();
         }
@@ -176,25 +226,35 @@
         function showTab(name) {
             document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
             document.querySelectorAll('main section').forEach(s => { s.hidden = s.id !== 'tab-' + name; });
-            // Each tab shows current figures
-            if (name === 'history') drawHistory();
+            // Each tab fetches only what it shows, when it is opened
+            if (name === 'history') { historyOffset = 0; drawHistory(); }
             else if (name === 'suppliers') { loadSuppliers().catch(err => failed(err, 'supplierRows')); reload(); }
+            else if (name === 'stock') { stockPage = 1; reload(); }
             else reload();
         }
 
         async function drawHistory() {
             try {
-                const rows = await api('history');
+                const rows = await api(`history?limit=${HISTORY_PAGE}&offset=${historyOffset}`);
                 $('historyRows').innerHTML = rows.map(r => `<tr><td>${new Date(r.created_at).toLocaleString()}</td><td>${esc(r.action_type)}</td><td>${esc(r.product)}</td>
                     <td class="num">${esc(r.quantity_before)}</td><td class="num">${esc(r.quantity_after)}</td><td>${esc(r.staff)}</td><td>${esc(r.notes)}</td></tr>`).join('')
                     || '<tr><td colspan="7">Nothing has moved yet.</td></tr>';
+                $('historyInfo').textContent = rows.length ? `Showing ${historyOffset + 1}–${historyOffset + rows.length}` : (historyOffset ? 'No more' : '');
+                $('historyPrev').disabled = historyOffset === 0;
+                $('historyNext').disabled = rows.length < HISTORY_PAGE;
             } catch (err) { failed(err, 'historyRows'); }
         }
 
-        for (const id of ['rItem', 'sItem', 'retItem']) $(id).addEventListener('input', showStock);
+        $('stockPrev').addEventListener('click', () => { if (stockPage > 1) { stockPage--; loadStock(); } });
+        $('stockNext').addEventListener('click', () => { if (stockPage < stockPages) { stockPage++; loadStock(); } });
+        $('historyPrev').addEventListener('click', () => { historyOffset = Math.max(historyOffset - HISTORY_PAGE, 0); drawHistory(); });
+        $('historyNext').addEventListener('click', () => { historyOffset += HISTORY_PAGE; drawHistory(); });
+
+        for (const id of ['rItem', 'sItem', 'retItem']) $(id).addEventListener('input', () => onItemInput(id));
         document.querySelector('.tabs').addEventListener('click', e => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
-        $('search').addEventListener('input', drawStock);
-        $('filter').addEventListener('change', drawStock);
+        let searchTimer;
+        $('search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { stockPage = 1; loadStock(); }, 250); });
+        $('filter').addEventListener('change', () => { stockPage = 1; loadStock(); });
         $('rAdd').addEventListener('click', () => addLine('receive', 'r'));
         $('sAdd').addEventListener('click', () => addLine('send', 's'));
         // A scanner presses Enter: that adds the line, it does not submit the form
@@ -207,18 +267,20 @@
             });
         }
         $('sShop').addEventListener('change', () => { drawLines('send'); showStock(); });
-        $('fillRestock').addEventListener('click', () => {
+        $('fillRestock').addEventListener('click', async () => {
             $('sShop').value = data.shop; // restock levels are worked out for the main shop
-            lines.send = data.products.filter(p => needsRestock(p) && p.warehouse > 0)
-                .map(p => ({ id: p.id, qty: Math.min(p.warehouse, Math.max((p.reorder_level ?? 0) * 2 - p.shop, 1)) }));
+            let out;
+            try { out = await api('stock?' + new URLSearchParams({ filter: 'restock', inStock: '1', limit: 200 })); }
+            catch (err) { return say(err.message, true); }
+            lines.send = out.rows.map(p => ({ id: p.id, qty: Math.min(p.warehouse, Math.max((p.reorder_level ?? 0) * 2 - p.shop, 1)), name: p.name, warehouse: p.warehouse, at: p.at }));
             if (!lines.send.length) return say('Nothing to send: the shop has enough, or the warehouse is empty');
             drawLines('send'); showTab('send');
-            say('Check the quantities, then send');
+            say(out.total > out.rows.length ? `Added the first ${out.rows.length} of ${out.total} items. Check the quantities, then send, and add the rest in another delivery.` : 'Check the quantities, then send');
         });
         $('receiveForm').addEventListener('submit', async e => {
             e.preventDefault();
             // An item typed in but not yet added is part of the delivery
-            if ($('rItem').value.trim()) { const had = lines.receive.length; addLine('receive', 'r'); if (lines.receive.length === had) return; }
+            if ($('rItem').value.trim()) { const had = lines.receive.length; await addLine('receive', 'r'); if (lines.receive.length === had) return; }
             if (!lines.receive.length) return say('Add at least one item', true);
             if (await save('receive', 'POST', { invoice: $('invoice').value, supplier_id: $('rSupplier').value, items: lines.receive }, 'Goods received into the warehouse')) {
                 lines.receive = []; $('invoice').value = ''; drawLines('receive');
@@ -226,9 +288,8 @@
         });
         $('sendForm').addEventListener('submit', async e => {
             e.preventDefault();
-            if ($('sItem').value.trim()) { const had = lines.send.length; addLine('send', 's'); if (lines.send.length === had) return; }
+            if ($('sItem').value.trim()) { const had = lines.send.length; await addLine('send', 's'); if (lines.send.length === had) return; }
             if (!lines.send.length) return say('Add at least one item', true);
-          
             if (await save('send', 'POST', { to: $('sShop').value, notes: $('notes').value, items: lines.send }, `Delivery sent to ${$('sShop').value}. It is confirmed there when it arrives.`)) {
                 lines.send = []; $('notes').value = ''; drawLines('send'); showTab('deliveries');
             }
@@ -244,7 +305,7 @@
                 if (!confirm(receiving ? 'Has the shop received every item in this delivery?' : 'Cancel this delivery and return the items to the warehouse?')) return;
                 return save(`deliveries/${b.dataset.id}/${b.dataset.settle}`, 'POST', {}, receiving ? 'Stock added to the shop' : 'Delivery cancelled');
             }
-            const p = data.products.find(x => x.id === Number(b.dataset.count || b.dataset.edit));
+            const p = stockRows.get(Number(b.dataset.count || b.dataset.edit));
             if (!p) return;
             current = p;
             if (b.dataset.count) {
@@ -306,8 +367,7 @@
                 const got = Number(body.qty) > 0 ? `Received ${body.qty} into the warehouse. ` : '';
                 say(`${got}${body.name.trim()} is on the list (barcode ${out.barcode}).${out.needs_price ? ' A manager needs to set its price before it is sold.' : ''}`);
                 await load();
-                const made = data.products.find(p => p.id === out.id);
-                if (newFromReceive && made) { $('rItem').value = label(made); showStock(); $('rQty').focus(); }
+                if (newFromReceive) { $('rItem').value = out.barcode; await pickItem('rItem'); $('rQty').focus(); }
             } catch (err) { say(err.message, true); } finally { saving = false; }
         });
 
@@ -316,7 +376,6 @@
         const cash = v => window.formatCurrency ? window.formatCurrency(Number(v) || 0) : Number(v || 0).toFixed(2);
         const day = v => v ? new Date(v).toLocaleDateString() : '';
         const owed = s => Number(s.bought) - Number(s.returned) - Number(s.paid);
-        const byTyped = id => { const t = $(id).value.trim().toLowerCase(); return data.products.find(x => label(x).toLowerCase() === t || String(x.barcode).toLowerCase() === t || x.name.toLowerCase() === t); };
         const hideMoney = () => { if (!isManager) document.querySelectorAll('[data-money]').forEach(el => el.remove()); };
         const empty = (cols, text) => `<tr><td colspan="${cols}">${text}</td></tr>`;
 
@@ -360,7 +419,7 @@
             $('supplierDialog').showModal();
         }
         $('newSupplier').addEventListener('click', () => supplierForm(null));
-        $('startReturn').addEventListener('click', () => { $('returnForm').reset(); $('retStock').textContent = ''; $('returnDialog').showModal(); });
+        $('startReturn').addEventListener('click', () => { $('returnForm').reset(); $('retStock').textContent = ''; picked.retItem = null; $('returnDialog').showModal(); });
         $('startPayment')?.addEventListener('click', () => { $('payForm').reset(); $('payDialog').showModal(); });
         $('supplierRows').addEventListener('click', e => {
             const b = e.target.closest('button');
@@ -375,7 +434,7 @@
         });
         $('returnForm').addEventListener('submit', async e => {
             e.preventDefault();
-            const p = byTyped('retItem');
+            const p = await pickItem('retItem').catch(() => undefined);
             if (!p) return say('Pick an item from the list', true);
             if (await save('supplier-return', 'POST', { supplier_id: openSupplier.id, reason: $('retReason').value, items: [{ id: p.id, qty: Number($('retQty').value) }] }, 'Goods returned to the supplier')) await afterSupplierChange('returnDialog');
         });

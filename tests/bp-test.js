@@ -115,8 +115,8 @@ const LEGON = 'NOVELTY THE SPARROW ENTERPRISE -LEGON', DZ = 'NOVELTY THE SPARROW
   ok('received stock lands on Dzorwulu\'s own copies', r.s === 200 && (await prow(2)).stock === 13 && (await prow(1)).stock === 15 && sugarDz && sugarDz.stock === 2 && Number(sugarDz.price) === 5, JSON.stringify(r) + ' ' + JSON.stringify(sugarDz && sugarDz.stock));
   ok('Dzorwulu till now has the sugar', (await till(dz)).some(x => sugarDz && x.id === sugarDz.id));
   // the warehouse works with the main shop's products
-  const wh = (await req(admin, 'GET', '/api/warehouse/overview')).j;
-  ok('warehouse lists only the main shop\'s and shared products', Array.isArray(wh.products) && !wh.products.some(x => x.id === mushLg.id), wh.products && wh.products.length);
+  const wh = (await req(admin, 'GET', '/api/warehouse/stock?limit=25000')).j;
+  ok('warehouse lists only the main shop\'s and shared products', Array.isArray(wh.rows) && !wh.rows.some(x => x.id === mushLg.id), wh.rows && wh.rows.length);
 
   // ---- tills fetch only what changed; admins can pick a shop
   const head = await fetch(B + '/api/products/full?limit=1&forTill=1', { headers: { Authorization: 'Bearer ' + dz } });

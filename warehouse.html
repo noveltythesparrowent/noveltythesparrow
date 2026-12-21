@@ -103,6 +103,7 @@
                     <button class="btn main" id="newItem" type="button">Add new item</button>
                 </div>
                 <div class="scroll"><table><thead><tr><th>Item</th><th class="num">Warehouse</th><th class="num">Shop</th><th class="num">Reorder at</th><th>Status</th><th></th></tr></thead><tbody id="stockRows"><tr><td colspan="9">Loading…</td></tr></tbody></table></div>
+                <div class="bar" style="justify-content:space-between;margin:12px 0 0"><span class="sub" id="stockInfo" style="margin:0"></span><div class="actions"><button type="button" class="btn small" id="stockPrev">Previous</button><button type="button" class="btn small" id="stockNext">Next</button></div></div>
             </div>
         </section>
 
@@ -186,6 +187,7 @@
             <div class="panel">
                 <h2>Stock movements</h2>
                 <div class="scroll"><table><thead><tr><th>When</th><th>What</th><th>Item</th><th class="num">Before</th><th class="num">After</th><th>By</th><th>Note</th></tr></thead><tbody id="historyRows"><tr><td colspan="9">Loading…</td></tr></tbody></table></div>
+                <div class="bar" style="justify-content:space-between;margin:12px 0 0"><span class="sub" id="historyInfo" style="margin:0"></span><div class="actions"><button type="button" class="btn small" id="historyPrev">Previous</button><button type="button" class="btn small" id="historyNext">Next</button></div></div>
             </div>
         </section>
         <datalist id="itemList"></datalist>

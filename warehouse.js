@@ -63,33 +63,107 @@ async function move(db, user, product, place, change, action, reference, referen
         [action, product.barcode, before, before + change, reference, referenceType, user.id, user.store_id || 1, `${place}${notes ? ': ' + notes : ''}`]);
 }
 
+/** Stock held for one product, as a row the page can show: the warehouse, each shop, and what the page needs. */
+const stockRow = (r, shops) => {
+    const levels = typeof r.stock_levels === 'string' ? JSON.parse(r.stock_levels) : r.stock_levels || {};
+    return {
+        id: r.id, barcode: r.barcode, name: r.name, category: r.category || '', reorder_level: r.reorder_level ?? 0,
+        selling_unit: r.selling_unit, packaging_unit: r.packaging_unit, conversion_rate: r.conversion_rate,
+        needs_price: !!r.needs_price, warehouse: Number(r.warehouse) || 0, shop: Number(r.shop) || 0,
+        at: Object.fromEntries(shops.map(name => [name, parseInt(levels[name]) || 0]))
+    };
+};
+
+/** The shop-scoped product filter shared by the stock list, search and summary. Params: tenant, main shop, warehouse. */
+const SCOPE = `COALESCE(p.tenant_id, 1) = $1 AND p.deleted_at IS NULL AND (p.shop IS NULL OR LOWER(p.shop) = LOWER($2))`;
+
+/** Summary figures for the top of the stock tab, counted in the database (no product list is sent). */
+async function summary(db, user) {
+    const shop = await shopName(db);
+    return (await db.query(
+        `SELECT COALESCE(SUM(wh), 0)::int AS units,
+                COUNT(*) FILTER (WHERE shop_qty <= COALESCE(reorder_level, 0))::int AS restock,
+                COUNT(*) FILTER (WHERE wh <= COALESCE(reorder_level, 0))::int AS low
+         FROM (SELECT p.reorder_level, COALESCE((p.stock_levels->>$3)::int, 0) AS wh, COALESCE((p.stock_levels->>$2)::int, 0) AS shop_qty
+               FROM products p WHERE ${SCOPE}) s`,
+        [tenantOf(user), shop, WAREHOUSE])).rows[0];
+}
+
+/**
+ * One page of the stock list. Filters: q (name, barcode, category), filter (all | restock | low), inStock (only
+ * items the warehouse holds). Sorted by name. Returns the page, how many items match, and the shops.
+ */
+async function stockList(db, user, query = {}) {
+    const shops = await shopNames(db);
+    const shop = shops[0];
+    const q = text(query.q, 100);
+    const filter = ['restock', 'low'].includes(query.filter) ? query.filter : 'all';
+    const limit = Math.min(Math.max(parseInt(query.limit) || 50, 1), 25000);
+    const offset = (Math.max(parseInt(query.page) || 1, 1) - 1) * limit;
+    const params = [tenantOf(user), shop, WAREHOUSE];
+    let where = SCOPE;
+    if (q) { params.push(`%${q}%`); where += ` AND (p.name ILIKE $${params.length} OR p.barcode ILIKE $${params.length} OR p.category ILIKE $${params.length})`; }
+    let outer = '';
+    if (filter === 'restock') outer += ' AND x.shop_qty <= COALESCE(x.reorder_level, 0)';
+    if (filter === 'low') outer += ' AND x.wh <= COALESCE(x.reorder_level, 0)';
+    if (query.inStock === '1') outer += ' AND x.wh > 0';
+    params.push(limit, offset);
+    const rows = (await db.query(
+        `SELECT x.*, COUNT(*) OVER() AS total FROM (
+            SELECT p.id, p.barcode, p.name, p.category, p.reorder_level, p.selling_unit, p.packaging_unit, p.conversion_rate,
+                   (COALESCE(p.price, 0) <= 0) AS needs_price, p.stock_levels, p.name AS sort_name,
+                   COALESCE((p.stock_levels->>$3)::int, 0) AS wh,
+                   COALESCE((p.stock_levels->>$2)::int, 0) AS shop_qty,
+                   COALESCE((p.stock_levels->>$3)::int, 0) AS warehouse,
+                   COALESCE((p.stock_levels->>$2)::int, 0) AS shop
+            FROM products p WHERE ${where}) x
+         WHERE TRUE${outer}
+         ORDER BY x.sort_name, x.id LIMIT $${params.length - 1} OFFSET $${params.length}`, params)).rows;
+    const total = rows.length ? Number(rows[0].total) : 0;
+    return { shops, shop, total, page: Math.floor(offset / limit) + 1, pages: Math.max(Math.ceil(total / limit), 1),
+        rows: rows.map(r => stockRow(r, shops)) };
+}
+
+/** The few items that match what was typed or scanned: an exact barcode first. For pickers, never the whole list. */
+async function itemSearch(db, user, query = {}) {
+    const q = text(query.q, 100);
+    if (!q) return { items: [] };
+    const shops = await shopNames(db);
+    const shop = shops[0];
+    const rows = (await db.query(
+        `SELECT p.id, p.barcode, p.name, p.category, p.reorder_level, p.selling_unit, p.packaging_unit, p.conversion_rate,
+                (COALESCE(p.price, 0) <= 0) AS needs_price, p.stock_levels,
+                COALESCE((p.stock_levels->>$3)::int, 0) AS warehouse, COALESCE((p.stock_levels->>$2)::int, 0) AS shop
+         FROM products p
+         WHERE ${SCOPE} AND (p.barcode = $4 OR p.name ILIKE $5 OR p.barcode ILIKE $5)
+         ORDER BY (p.barcode = $4) DESC, p.name, p.id LIMIT 20`,
+        [tenantOf(user), shop, WAREHOUSE, q, `%${q}%`])).rows;
+    return { items: rows.map(r => stockRow(r, shops)) };
+}
+
+/** What the stock tab needs to start: summary, shops, recent deliveries and the category list. */
 async function overview(db, user) {
     const shops = await shopNames(db);
     const shop = shops[0];
-    const products = (await db.query(
-        `SELECT id, barcode, name, category, (COALESCE(price, 0) <= 0) AS needs_price, selling_unit, packaging_unit, conversion_rate, reorder_level, stock_levels,
-            COALESCE((stock_levels->>$2)::int, 0) AS warehouse, COALESCE((stock_levels->>$3)::int, 0) AS shop
-         FROM products WHERE COALESCE(tenant_id, 1) = $1 AND deleted_at IS NULL
-           AND (shop IS NULL OR LOWER(shop) = LOWER($3)) ORDER BY name`,
-        [user.tenant_id || 1, WAREHOUSE, shop])).rows; // the warehouse stocks the main shop's products
+    const summaryRow = await summary(db, user);
     const transfers = (await db.query(
         `SELECT id, transfer_date, status, items, from_location, to_location, notes FROM stock_transfers
          WHERE from_location = $1 AND COALESCE(tenant_id, 1) = $2 ORDER BY id DESC LIMIT 50`,
         [WAREHOUSE, user.tenant_id || 1])).rows;
-    for (const p of products) {
-        const levels = typeof p.stock_levels === 'string' ? JSON.parse(p.stock_levels) : p.stock_levels || {};
-        p.at = Object.fromEntries(shops.map(name => [name, parseInt(levels[name]) || 0]));
-        delete p.stock_levels;
-    }
-    return { shop, shops, warehouse: WAREHOUSE, products, transfers };
+    const categories = (await db.query(
+        `SELECT DISTINCT p.category FROM products p WHERE ${SCOPE} AND p.category IS NOT NULL AND p.category <> ''
+         ORDER BY p.category LIMIT 300`, [tenantOf(user), shop])).rows.map(r => r.category);
+    return { shop, shops, warehouse: WAREHOUSE, summary: summaryRow, transfers, categories };
 }
 
-async function history(db, user) {
+async function history(db, user, query = {}) {
+    const limit = Math.min(Math.max(parseInt(query.limit) || 200, 1), 200);
+    const offset = Math.max(parseInt(query.offset) || 0, 0);
     return (await db.query(
-        `SELECT a.created_at, a.action_type, a.quantity_before, a.quantity_after, a.notes, u.name AS staff,
+        `SELECT a.id, a.created_at, a.action_type, a.quantity_before, a.quantity_after, a.notes, u.name AS staff,
             (SELECT p.name FROM products p WHERE p.barcode = a.product_barcode AND COALESCE(p.tenant_id, 1) = $1 LIMIT 1) AS product
          FROM inventory_audit_log a JOIN users u ON u.id = a.user_id AND COALESCE(u.tenant_id, 1) = $1
-         ORDER BY a.id DESC LIMIT 200`, [user.tenant_id || 1])).rows;
+         ORDER BY a.id DESC LIMIT $2 OFFSET $3`, [user.tenant_id || 1, limit, offset])).rows;
 }
 
 const tenantOf = user => user.tenant_id || 1;
@@ -336,7 +410,16 @@ function register(app, { pool, authenticateToken, inTransaction, logActivity }) 
     app.post('/api/warehouse/supplier-return', authenticateToken, write('SUPPLIER_RETURN', (db, req) => supplierReturn(db, req.user, req.body)));
     app.post('/api/warehouse/suppliers/:id/payment', authenticateToken, write('SUPPLIER_PAYMENT', (db, req) => supplierPayment(db, req.user, req.params.id, req.body)));
     app.get('/api/warehouse/overview', authenticateToken, read(overview));
-    app.get('/api/warehouse/history', authenticateToken, read(history));
+    app.get('/api/warehouse/summary', authenticateToken, read(summary));
+    app.get('/api/warehouse/stock', authenticateToken, async (req, res) => {
+        try { res.json(await stockList(pool, req.user, req.query)); } catch (err) { fail(res, err); }
+    });
+    app.get('/api/warehouse/items/search', authenticateToken, async (req, res) => {
+        try { res.json(await itemSearch(pool, req.user, req.query)); } catch (err) { fail(res, err); }
+    });
+    app.get('/api/warehouse/history', authenticateToken, async (req, res) => {
+        try { res.json(await history(pool, req.user, req.query)); } catch (err) { fail(res, err); }
+    });
     app.post('/api/warehouse/receive', authenticateToken, write('WAREHOUSE_RECEIVE', (db, req) => receive(db, req.user, req.body)));
     app.post('/api/warehouse/send', authenticateToken, write('WAREHOUSE_SEND', (db, req) => send(db, req.user, req.body)));
     app.post('/api/warehouse/count', authenticateToken, write('WAREHOUSE_COUNT', (db, req) => count(db, req.user, req.body)));
