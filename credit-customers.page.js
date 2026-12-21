@@ -303,7 +303,9 @@
             const token = localStorage.getItem('authToken');
 
             // 1. Fetch All Transactions
-            const res = await fetch('/transactions/all', {
+            const pad = n => String(n).padStart(2, '0');
+            const lastDay = new Date(year, month, 0).getDate();
+            const res = await fetch(`/transactions/all?from=${year}-${pad(month)}-01&to=${year}-${pad(month)}-${pad(lastDay)}`, {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
             

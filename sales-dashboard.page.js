@@ -29,11 +29,24 @@
         let allSalesTxns = [];
         const chartInstances = {};
 
+        // The period the selector shows, as a from / to query for the server ('all' asks for everything)
+        function salesRangeQuery(mode) {
+            if (mode === 'all') return '';
+            const now = new Date();
+            const from = new Date(now);
+            if (mode === '7') from.setDate(now.getDate() - 6);
+            else if (mode === '30') from.setDate(now.getDate() - 29);
+            else if (mode === 'month') from.setDate(1);
+            const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            return `?from=${iso(from)}&to=${iso(now)}`;
+        }
+        let salesRangeBound = false;
+
         async function loadSalesData() {
             let transactions = [];
             try {
                 const token = localStorage.getItem('authToken');
-                const res = await fetch('/transactions/all', {
+                const res = await fetch('/transactions/all' + salesRangeQuery(document.getElementById('salesRange')?.value || '30'), {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
                 if (res.ok) transactions = await res.json();
@@ -43,7 +56,7 @@
             if (transactions.length === 0) transactions = JSON.parse(localStorage.getItem('transactions')) || [];
             allSalesTxns = transactions.filter(t => !t.is_return);
             renderSalesAnalytics();
-            document.getElementById('salesRange')?.addEventListener('change', renderSalesAnalytics);
+            if (!salesRangeBound) { salesRangeBound = true; document.getElementById('salesRange')?.addEventListener('change', loadSalesData); }
         }
 
         function renderSalesAnalytics() {

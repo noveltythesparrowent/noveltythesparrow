@@ -241,8 +241,18 @@ app.get('/transactions/all', authenticateToken, async (req, res) => {
 
         const params = [];
         if (storeLocation) {
-            query += ` AND t.store_location = $1`;
             params.push(storeLocation);
+            query += ` AND t.store_location = $${params.length}`;
+        }
+        // Optional period: from and to as YYYY-MM-DD, both days included
+        const DAY = /^\d{4}-\d{2}-\d{2}$/;
+        if (DAY.test(req.query.from || '')) {
+            params.push(req.query.from);
+            query += ` AND t.created_at >= $${params.length}::date`;
+        }
+        if (DAY.test(req.query.to || '')) {
+            params.push(req.query.to);
+            query += ` AND t.created_at < ($${params.length}::date + 1)`;
         }
 
         query += ` ORDER BY t.created_at DESC`;
