@@ -2010,7 +2010,7 @@
                     } else {
                         statusDisplay.innerHTML = '<i class="fas fa-times-circle" style="margin-right: 6px;"></i> ' + (profile.status || 'Inactive');
                         statusDisplay.style.background = '#EEF0FA';
-                        statusDisplay.style.borderColor = '#fecaca';
+                        statusDisplay.style.borderColor = '#C7CEEE';
                         statusDisplay.style.color = '#182888';
                     }
                 }

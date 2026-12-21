@@ -151,8 +151,8 @@ body {
     border-color: #0f1a5c;
     color: #fff;
 }
-.kpi.lead span { color: #f5d8db; }
-.kpi.lead em { color: #f3c6cb; }
+.kpi.lead span { color: #E2E8F8; }
+.kpi.lead em { color: #C7CEEE; }
 .kpi.good strong { color: var(--ok); }
 .kpi.warn strong { color: var(--warn); }
 .kpi.bad strong { color: var(--bad); }
@@ -197,7 +197,7 @@ body {
 .sv th button:focus-visible { outline: 2px solid var(--wine); border-radius: 4px; }
 .sv td { padding: 11px 14px; border-bottom: 1px solid #eef0f3; vertical-align: middle; color: var(--ink); }
 .sv tbody tr:last-child td { border-bottom: 0; }
-.sv tbody tr:hover { background: #fbf5f5; }
+.sv tbody tr:hover { background: #F4F6FC; }
 .sv .num { text-align: right; font-variant-numeric: tabular-nums; }
 .sv tr.strong td { font-weight: 800; background: #faf3f3; }
 

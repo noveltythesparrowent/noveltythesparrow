@@ -494,7 +494,7 @@ app.post('/api/customers/:id/email-statement', authenticateToken, async (req, re
                     doc.fontSize(10).font('Helvetica-Bold').text(`GHS ${parseFloat(customer.credit_limit).toFixed(2)}`, 280, summaryY + 25);
 
                     doc.fontSize(9).font('Helvetica').text(`Amount Owed`, 60, summaryY + 40);
-                    doc.fontSize(10).font('Helvetica-Bold').fillColor('#c62828').text(`GHS ${amountUsed.toFixed(2)}`, 280, summaryY + 40);
+                    doc.fontSize(10).font('Helvetica-Bold').fillColor('#182888').text(`GHS ${amountUsed.toFixed(2)}`, 280, summaryY + 40);
 
                     doc.fontSize(9).font('Helvetica').fillColor('#000').text(`Available Credit`, 60, summaryY + 55);
                     doc.fontSize(10).font('Helvetica-Bold').fillColor('#27ae60').text(`GHS ${creditAvailable.toFixed(2)}`, 280, summaryY + 55);

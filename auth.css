@@ -1,14 +1,16 @@
 /* Sign in, forgot password, set new password */
+::selection { background: #e9ecf8; color: #182888; }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: 'Jakarta', system-ui, sans-serif; color: #14161b; background: #fff; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+body { font-family: 'Jakarta', system-ui, sans-serif; color: #14161b; background: #fff; line-height: 1.5; -webkit-font-smoothing: antialiased; caret-color: #182888; }
 input, button { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid #182888; outline-offset: 2px; }
 .auth-split-layout { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
 
 /* the shop's side: its lettering on wine, torn off like till roll */
 .auth-showcase-panel { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; padding: 48px 56px; color: #ffffff;
-  background: radial-gradient(120% 90% at 30% 35%, #384898 0%, #0f1a5c 55%, #0a1240 100%); }
-.auth-showcase-panel::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 12px; background: linear-gradient(45deg, #fff 6px, transparent 0) 0 0 / 12px 18px, linear-gradient(135deg, #fff 6px, transparent 0) 0 0 / 12px 18px; transform: scaleX(-1); }
+  background: radial-gradient(120% 90% at 30% 35%, #384898 0%, #182888 55%, #0f1a5c 100%);
+  border-right: 4px solid #F8A808; }
+.auth-showcase-panel::after { display: none; }
 .showcase-hero { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 24px; }
 .showcase-hero img { width: min(100%, 460px); height: auto; filter: drop-shadow(0 10px 18px rgb(0 0 0 / .45)); }
 .showcase-hero p { font-size: 22px; font-weight: 600; line-height: 1.35; max-width: 22ch; }
@@ -34,7 +36,7 @@ input, button { font: inherit; color: inherit; }
 .toggle-password-btn { position: absolute; right: 5px; top: 5px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: #5b606c; cursor: pointer; }
 .toggle-password-btn:hover { background: #f2f3f5; }
 .submit-btn { width: 100%; height: 56px; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 0; border-radius: 12px; background: #182888; color: #fff; font-size: 16px; font-weight: 800; cursor: pointer; transition: background .15s, transform .08s; }
-.submit-btn:hover:not(:disabled) { background: #0f1a5c; } .submit-btn:active:not(:disabled) { transform: scale(.99); } .submit-btn:disabled { opacity: .65; cursor: wait; }
+.submit-btn:hover:not(:disabled) { background: #384898; } .submit-btn:active:not(:disabled) { background: #0f1a5c; transform: scale(.99); } .submit-btn:disabled { opacity: .65; cursor: wait; }
 .btn-spinner { display: none; width: 18px; height: 18px; border: 2.5px solid rgb(255 255 255 / .35); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .alert-box { display: none; gap: 10px; align-items: flex-start; margin-top: 16px; padding: 12px 14px; border-radius: 12px; font-size: 14px; font-weight: 600; background: #f2f3f5; }
@@ -58,7 +60,7 @@ input, button { font: inherit; color: inherit; }
 .showcase-hero { perspective: 900px; }
 .showcase-hero img { transform: translate3d(calc(var(--px, 0) * 22px), calc(var(--py, 0) * 14px), 0) rotateY(calc(var(--px, 0) * 10deg)) rotateX(calc(var(--py, 0) * -8deg)); transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
 .auth-showcase-panel { overflow: hidden; isolation: isolate; }
-.auth-showcase-panel::before { content: ''; position: absolute; inset: -30%; z-index: -1; background: radial-gradient(closest-side, rgb(255 120 130 / .22), transparent 70%) 20% 30% / 60% 60% no-repeat, radial-gradient(closest-side, rgb(255 190 140 / .12), transparent 70%) 80% 75% / 55% 55% no-repeat; }
+.auth-showcase-panel::before { content: ''; position: absolute; inset: -30%; z-index: -1; background: radial-gradient(closest-side, rgb(56 72 152 / .35), transparent 70%) 20% 30% / 60% 60% no-repeat, radial-gradient(closest-side, rgb(248 168 8 / .22), transparent 70%) 80% 75% / 55% 55% no-repeat; }
 @media (prefers-reduced-motion: no-preference) {
   .auth-showcase-panel::before { animation: drift 16s ease-in-out infinite alternate; }
   .showcase-hero > *, .auth-form-container > .auth-card > * { animation: rise .6s cubic-bezier(.2, .8, .2, 1) backwards; }

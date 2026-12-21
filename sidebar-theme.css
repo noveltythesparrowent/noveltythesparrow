@@ -1,5 +1,5 @@
 /* Side menu for every portal */
-.sidebar { background: linear-gradient(175deg, #0f1a5c 0%, #384898 100%) !important; border-right: 0 !important; }
+.sidebar { background: linear-gradient(175deg, #182888 0%, #384898 100%) !important; border-right: 0 !important; }
 .sidebar .brand { padding: 22px 20px !important; background: transparent !important; border-bottom: 1px solid rgb(255 255 255 / .1) !important; }
 .sidebar .nav-links { padding: 14px 12px !important; }
 .sidebar .nav-section { padding: 20px 12px 8px !important; font-size: 12px !important; font-weight: 700 !important; letter-spacing: 0 !important; text-transform: none !important; color: #CBD5EE !important; opacity: 1 !important; }

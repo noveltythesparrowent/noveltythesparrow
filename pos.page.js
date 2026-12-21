@@ -2143,7 +2143,7 @@
             } else {
                 badge.style.background = '#fee2e2';
                 badge.style.color = '#182888';
-                dot.style.background = '#ef4444';
+                dot.style.background = '#384898';
                 text.textContent = 'Offline Mode';
             }
         }

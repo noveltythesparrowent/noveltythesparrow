@@ -95,7 +95,7 @@ body .pkpis > div:first-child {
 }
 body .main-content .analytic-grid > .kpi-card:first-child .kpi-label,
 body .pkpis > div:first-child span,
-body .pkpis > div:first-child em { color: #f5d8db !important; }
+body .pkpis > div:first-child em { color: #E2E8F8 !important; }
 body .main-content .analytic-grid > .kpi-card:first-child .kpi-value,
 body .pkpis > div:first-child strong { color: #ffffff !important; }
 
@@ -275,7 +275,7 @@ body .main-content table thead th {
     white-space: nowrap;
 }
 body .main-content table td { padding: 11px 14px !important; border-bottom: 1px solid #eef0f3; vertical-align: middle; }
-body .main-content table tbody tr:hover { background: #fbf5f5; }
+body .main-content table tbody tr:hover { background: #F4F6FC; }
 body .main-content :is(input:not([type=checkbox], [type=radio]), select, textarea) {
     min-height: 42px;
     border: 1px solid #c9ccd4 !important;

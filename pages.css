@@ -41,7 +41,7 @@ header .back-btn:hover, header .btn-header:hover { background: rgb(255 255 255 /
 .topic-card > :is(p, .topic-links) { grid-column: 1 / -1; margin-top: 12px; }
 .help-hero { padding-top: 32px !important; padding-bottom: 32px !important; }
 .security-callout, .terms-notice { border: 1px solid #cfd8d3 !important; border-radius: 12px !important; }
-.terms-notice { border-color: #f3c9a8 !important; }
+.terms-notice { border-color: #F8A808 !important; }
 
 /* stock debt cards */
 .summary-grid .stat-card { border-left: 1px solid var(--ln) !important; }
