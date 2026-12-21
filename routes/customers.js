@@ -8,6 +8,26 @@ app.get('/api/customers', authenticateToken, async (req, res) => {
     } catch (err) { res.status(500).json({ message: 'Server error' }); }
 });
 
+// Paged, searchable list for the credit page: only one page of rows is sent
+app.get('/api/customers/page', authenticateToken, async (req, res) => {
+    try {
+        const q = String(req.query.q || '').trim().slice(0, 80).toLowerCase().replace(/[\\%_]/g, c => '\\' + c);
+        const filter = ['debt', 'nodebt'].includes(req.query.filter) ? req.query.filter : 'all';
+        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 100);
+        const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+        const where = ['deleted_at IS NULL'];
+        const params = [];
+        if (q) { params.push('%' + q + '%'); where.push(`(LOWER(name) LIKE $${params.length} OR phone LIKE $${params.length})`); }
+        if (filter === 'debt') where.push('COALESCE(current_balance, 0)::numeric > 0');
+        if (filter === 'nodebt') where.push('COALESCE(current_balance, 0)::numeric <= 0');
+        const w = where.join(' AND ');
+        const total = (await pool.query(`SELECT COUNT(*)::int AS n FROM customers WHERE ${w}`, params)).rows[0].n;
+        const rows = (await pool.query(
+            `SELECT * FROM customers WHERE ${w} ORDER BY name LIMIT ${limit} OFFSET ${(page - 1) * limit}`, params)).rows;
+        res.json({ rows, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) });
+    } catch (err) { res.status(500).json({ message: 'Server error' }); }
+});
+
 app.post('/api/customers/quick', authenticateToken, async (req, res) => {
     const name = String(req.body.name || '').replace(/[<>]/g, '').trim().slice(0, 100);
     const phone = String(req.body.phone || '').replace(/[^0-9+]/g, '').slice(0, 20);
