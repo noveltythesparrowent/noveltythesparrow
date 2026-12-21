@@ -6,7 +6,6 @@ html, body {
     color: #14161b;
     font-variant-numeric: tabular-nums;
     caret-color: #182888;
-    overscroll-behavior: none;
     overflow-x: hidden;
     max-width: 100%;
 }
