@@ -20,54 +20,46 @@
     };
     const expired = q => q.expiry_date && new Date(q.expiry_date) < new Date(new Date().toDateString()) && q.status !== 'Completed';
 
+    // Table settings. Rows, totals and filter choices come from the server (see pagedTab in company.js).
     const TABLES = {
         proforma: {
             keys: ['invoice_number', 'client_name', 'issue_date', 'expiry_date', 'total_amount', 'status'],
-            date: 'issue_date', choice: 'status', choiceLabel: 'Status', all: () => (typeof allProforma !== 'undefined' ? allProforma : []),
-            kpis: all => [
-                ['Quoted value', money(total(all, 'total_amount'))],
-                ['Proforma quotes', all.length],
-                ['Converted to sales', money(total(all.filter(q => q.status === 'Completed'), 'total_amount'))],
-                ['Expired quotes', all.filter(expired).length]
+            date: 'issue_date', choice: 'status', choiceLabel: 'Status', extraChoices: ['Expired'],
+            kpis: t => [
+                ['Quoted value', money(t.value)],
+                ['Proforma quotes', t.count],
+                ['Converted to sales', money(t.converted)],
+                ['Expired quotes', t.expired]
             ]
         },
         transactions: {
             keys: ['created_at', 'invoice_number', 'transaction_type', 'amount'],
-            date: 'created_at', choice: 'transaction_type', choiceLabel: 'Type', all: () => (typeof allTransactions !== 'undefined' ? allTransactions : []),
-            kpis: all => {
-                const monthKey = new Date().toISOString().slice(0, 7);
-                const month = all.filter(t => t.created_at && new Date(t.created_at).toISOString().slice(0, 7) === monthKey);
-                return [
-                    ['Total transaction value', money(total(all, 'amount'))],
-                    ['Transactions', all.length],
-                    ['This month', money(total(month, 'amount'))],
-                    ['Average value', money(all.length ? total(all, 'amount') / all.length : 0)]
-                ];
-            }
+            date: 'created_at', choice: 'transaction_type', choiceLabel: 'Type', extraChoices: [],
+            kpis: t => [
+                ['Total transaction value', money(t.total)],
+                ['Transactions', t.count],
+                ['This month', money(t.month)],
+                ['Average value', money(t.count ? Number(t.total) / t.count : 0)]
+            ]
         }
     };
     const state = { proforma: {}, transactions: {} };
+    window.portalState = state;
 
-    window.portalView = (name, rows) => {
+    // Draws the KPI strip and the filter choices from the server's totals for one tab.
+    window.portalPaint = (name, summary, choices) => {
         const table = TABLES[name], s = state[name], section = $(name)?.querySelector('.content-section');
-        if (!table || !section) return rows;
-        cards(section, table.kpis(table.all()), `pkpis-${name}`);
+        if (!table || !section || !summary) return;
+        cards(section, table.kpis(summary), `pkpis-${name}`);
         const select = section.querySelector('.pfilters select');
         if (select) {
-            const choices = [...new Set(table.all().map(r => r[table.choice]).filter(Boolean))].sort();
-            const options = `<option value="">All</option>${choices.map(v => `<option${v === s.choice ? ' selected' : ''}>${esc(v)}</option>`).join('')}`;
+            const list = [...new Set([...(choices || []), ...table.extraChoices])];
+            const options = `<option value="">All</option>${list.map(v => `<option${v === s.choice ? ' selected' : ''}>${esc(v)}</option>`).join('')}`;
             if (select.innerHTML !== options) select.innerHTML = options;
         }
-
-        const day = v => { const d = new Date(v); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
-        let list = rows.filter(r => (!s.choice || r[table.choice] === s.choice) && (!s.from || day(r[table.date]) >= s.from) && (!s.to || day(r[table.date]) <= s.to));
-        if (s.key) {
-            const value = r => /amount/.test(s.key) ? Number(r[s.key] || 0) : /date|_at/.test(s.key) ? Date.parse(r[s.key]) || 0 : String(r[s.key] ?? '').toLowerCase();
-            list = [...list].sort((a, b) => ((value(a) > value(b)) - (value(a) < value(b))) * s.direction);
-        }
-        return list;
     };
-    const redraw = name => { if (name === 'proforma') proformaPage = 1; else transactionsPage = 1; renderTable(name); };
+    // Any change to a filter, search or sort reloads the table from the server, from page 1.
+    const redraw = name => { if (window.loadPortalTab) window.loadPortalTab(name, 1); };
 
     function addControls(name) {
         const table = TABLES[name], section = $(name)?.querySelector('.content-section');
