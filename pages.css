@@ -1,11 +1,11 @@
 /* One look for every page outside the till and sign-in. Loaded through brand.css */
 @media screen {
-:root { --pg: #f2f3f5; --card: #fff; --ln: #e2e4e9; --ink: #14161b; --ink2: #5b606c; --wine: #7a0a14; --wine-d: #5e0003; --tint: #f8ebec; }
+:root { --pg: #f2f3f5; --card: #fff; --ln: #e2e4e9; --ink: #14161b; --ink2: #5b606c; --wine: #182888; --wine-d: #0f1a5c; --tint: #e9ecf8; }
 body { background: var(--pg) !important; color: var(--ink); -webkit-font-smoothing: antialiased; }
 :focus-visible { outline: 3px solid var(--wine); outline-offset: 2px; }
 
 /* top bar: same height and lettering size as the till */
-body > header, body > .site-header { height: 64px !important; min-height: 0 !important; padding: 0 20px !important; display: flex; align-items: center; justify-content: space-between; background: linear-gradient(180deg, #7a0a14, #5e0003) !important; border: 0 !important; }
+body > header, body > .site-header { height: 64px !important; min-height: 0 !important; padding: 0 20px !important; display: flex; align-items: center; justify-content: space-between; background: linear-gradient(180deg, #182888, #0f1a5c) !important; border: 0 !important; }
 body > header .brand img, body > header .header-brand img, .header-brand img { width: 140px !important; max-width: 140px !important; height: auto !important; max-height: none !important; }
 body > header .header-brand, .header-brand { padding: 0 !important; background: none !important; gap: 14px; }
 .sidebar .brand img { max-width: 140px !important; }
@@ -68,7 +68,7 @@ header .back-btn:hover, header .btn-header:hover { background: rgb(255 255 255 /
 
 .pg-pay > .container { width: min(94vw, 940px); max-width: 940px !important; display: grid !important; grid-template-columns: 1fr 1.15fr; gap: 16px; align-items: stretch; }
 .pg-pay .card { padding: 28px !important; border-radius: 20px !important; margin: 0 !important; width: auto !important; max-width: none !important; }
-.pg-pay .card:first-child { background: radial-gradient(120% 90% at 30% 20%, #8c0d18, #5e0003 60%, #3d0002) !important; border: 0 !important; color: #fbeeee; }
+.pg-pay .card:first-child { background: radial-gradient(120% 90% at 30% 20%, #8c0d18, #0f1a5c 60%, #3d0002) !important; border: 0 !important; color: #fbeeee; }
 .pg-pay .card:first-child :is(span, div) { color: #fbeeee !important; border-color: rgb(255 255 255 / .18) !important; background: transparent; }
 .pg-pay .total-amount { font-size: 52px !important; letter-spacing: -.04em; color: #fff !important; }
 .pg-pay .total-label { text-transform: none !important; letter-spacing: 0 !important; font-size: 14px !important; }

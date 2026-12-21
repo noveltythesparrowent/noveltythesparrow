@@ -670,7 +670,7 @@ app.post('/api/customers/:id/email-statement', authenticateToken, async (req, re
 
         const emailHtml = `
             <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; line-height: 1.6; color: #14161b; max-width: 600px;">
-                <div style="background: linear-gradient(135deg, #7a0a14, #5e0003); padding: 28px; border-radius: 10px 10px 0 0; color: white; text-align: center;">
+                <div style="background: linear-gradient(135deg, #182888, #0f1a5c); padding: 28px; border-radius: 10px 10px 0 0; color: white; text-align: center;">
                     <h1 style="margin: 0; font-size: 24px; letter-spacing: 0.5px;">${brandName.toUpperCase()}</h1>
                     <p style="margin: 8px 0 0 0; font-size: 14px; opacity: 0.9;">Account Statement</p>
                 </div>
@@ -679,7 +679,7 @@ app.post('/api/customers/:id/email-statement', authenticateToken, async (req, re
                     <p style="font-size: 14px; margin-bottom: 20px;">Dear <strong>${customer.name}</strong>,</p>
                     
                     <p style="font-size: 14px; margin-bottom: 20px;">
-                        Please find attached your account statement for <strong style="color: #7a0a14;">${monthName} ${year}</strong>.
+                        Please find attached your account statement for <strong style="color: #182888;">${monthName} ${year}</strong>.
                     </p>
                     
                     <div style="background: white; padding: 20px; border: 1px solid #e5e7eb; margin: 20px 0; border-radius: 6px;">
@@ -689,7 +689,7 @@ app.post('/api/customers/:id/email-statement', authenticateToken, async (req, re
                         </div>
                         <div style="display: flex; justify-content: space-between; margin-bottom: 15px;">
                             <span style="font-size: 13px; color: #666;">Amount Used:</span>
-                            <span style="font-size: 14px; font-weight: bold; color: #7a0a14;">GHS ${amountUsed.toFixed(2)}</span>
+                            <span style="font-size: 14px; font-weight: bold; color: #182888;">GHS ${amountUsed.toFixed(2)}</span>
                         </div>
                         <div style="display: flex; justify-content: space-between;">
                             <span style="font-size: 13px; color: #666;">Available Credit:</span>

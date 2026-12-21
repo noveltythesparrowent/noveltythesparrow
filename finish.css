@@ -1,11 +1,11 @@
 /* Unified POS-grade finish for Manager, Warehouse, and Company portal pages */
-::selection { background: #f8ebec; color: #7a0a14; }
+::selection { background: #e9ecf8; color: #182888; }
 html { scrollbar-width: thin; scrollbar-color: #c9ccd4 transparent; }
 html, body {
     background: #f2f3f5 !important;
     color: #14161b;
     font-variant-numeric: tabular-nums;
-    caret-color: #7a0a14;
+    caret-color: #182888;
     overscroll-behavior: none;
 }
 body:has(> .sidebar) { margin: 0; }
@@ -35,8 +35,8 @@ body:has(> .sidebar) { margin: 0; }
     gap: 6px;
     padding: 4px 10px;
     border-radius: 999px;
-    background: #f8ebec;
-    color: #7a0a14;
+    background: #e9ecf8;
+    color: #182888;
     font-weight: 800;
     font-size: 12px;
     white-space: nowrap;
@@ -77,9 +77,9 @@ body:has(> .sidebar) { margin: 0; }
     text-decoration: none;
     transition: background .15s, border-color .15s;
 }
-.ws-quick-link:hover { background: #f8f9fa; border-color: #7a0a14; color: #7a0a14; }
-.ws-quick-link.primary { background: #7a0a14; border-color: #7a0a14; color: #ffffff; }
-.ws-quick-link.primary:hover { background: #5e0003; border-color: #5e0003; color: #ffffff; }
+.ws-quick-link:hover { background: #f8f9fa; border-color: #182888; color: #182888; }
+.ws-quick-link.primary { background: #182888; border-color: #182888; color: #ffffff; }
+.ws-quick-link.primary:hover { background: #0f1a5c; border-color: #0f1a5c; color: #ffffff; }
 .ws-ico { flex: none; }
 
 .main-content {
@@ -111,7 +111,7 @@ body > footer, .main-content ~ footer {
     padding: 16px 32px 24px !important;
     font-size: 12.5px !important;
 }
-body > footer a, .main-content ~ footer a { color: #7a0a14 !important; text-decoration: none; font-weight: 600; }
+body > footer a, .main-content ~ footer a { color: #182888 !important; text-decoration: none; font-weight: 600; }
 
 /* Page Headings & Headers */
 .main-content :is(header, .page-header) {
@@ -218,8 +218,8 @@ body > footer a, .main-content ~ footer a { color: #7a0a14 !important; text-deco
 .hub-kpis > div:first-child,
 .main-content .stats-grid > .stat-card:first-child,
 .main-content .facts > div:first-child {
-    background: linear-gradient(180deg, #7a0a14, #5e0003) !important;
-    border-color: #5e0003 !important;
+    background: linear-gradient(180deg, #182888, #0f1a5c) !important;
+    border-color: #0f1a5c !important;
     color: #ffffff !important;
 }
 .hub-kpis > div:first-child span,
@@ -239,8 +239,8 @@ body > footer a, .main-content ~ footer a { color: #7a0a14 !important; text-deco
     width: 38px;
     height: 38px;
     border-radius: 10px;
-    background: #f8ebec !important;
-    color: #7a0a14 !important;
+    background: #e9ecf8 !important;
+    color: #182888 !important;
     font-size: 15px;
 }
 .main-content .stats-grid > .stat-card:first-child .stat-icon {
@@ -280,8 +280,8 @@ body > footer a, .main-content ~ footer a { color: #7a0a14 !important; text-deco
     box-sizing: border-box;
 }
 .main-content :is(input:not([type=checkbox], [type=radio], [type=file]), select, textarea):focus {
-    border-color: #7a0a14 !important;
-    box-shadow: 0 0 0 3px #f8ebec !important;
+    border-color: #182888 !important;
+    box-shadow: 0 0 0 3px #e9ecf8 !important;
     outline: none !important;
 }
 .main-content :is(.btn, .btn-primary, .btn-add, .btn-save, .btn-control, button[type=submit]) {
@@ -309,7 +309,7 @@ body > footer a, .main-content ~ footer a { color: #7a0a14 !important; text-deco
     cursor: pointer;
     transition: border-color .15s, transform .15s;
 }
-.main-content .menu-card:hover { border-color: #7a0a14 !important; transform: translateY(-2px); }
+.main-content .menu-card:hover { border-color: #182888 !important; transform: translateY(-2px); }
 .main-content .menu-card > i {
     flex: none;
     display: grid;
@@ -318,8 +318,8 @@ body > footer a, .main-content ~ footer a { color: #7a0a14 !important; text-deco
     height: 46px;
     margin: 0 !important;
     border-radius: 12px;
-    background: #f8ebec;
-    color: #7a0a14;
+    background: #e9ecf8;
+    color: #182888;
     font-size: 18px !important;
 }
 

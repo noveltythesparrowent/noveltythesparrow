@@ -562,7 +562,7 @@ app.post('/forgot-password', passwordResetLimiter, async (req, res) => {
             subject: 'Reset Your Novelty The Sparrow Password',
             html: `
                 <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; color: #14161b; max-width: 540px; margin: 0 auto; line-height: 1.6;">
-                    <div style="background: #7a0a14; color: #ffffff; padding: 22px 26px; border-radius: 10px 10px 0 0;">
+                    <div style="background: #182888; color: #ffffff; padding: 22px 26px; border-radius: 10px 10px 0 0;">
                         <h2 style="margin: 0; font-size: 20px; font-weight: 700;">Novelty The Sparrow</h2>
                     </div>
                     <div style="background: #ffffff; border: 1px solid #e5e7eb; border-top: none; padding: 26px; border-radius: 0 0 10px 10px;">
@@ -570,7 +570,7 @@ app.post('/forgot-password', passwordResetLimiter, async (req, res) => {
                         <p>You requested a password reset for your <strong>Novelty The Sparrow</strong> account.</p>
                         <p>Click the button below to set a new password. This link expires in 1 hour:</p>
                         <p style="margin: 24px 0;">
-                            <a href="${resetLink}" style="background-color: #7a0a14; color: #ffffff; padding: 12px 22px; text-decoration: none; border-radius: 8px; font-weight: 600; display: inline-block;">Reset Password</a>
+                            <a href="${resetLink}" style="background-color: #182888; color: #ffffff; padding: 12px 22px; text-decoration: none; border-radius: 8px; font-weight: 600; display: inline-block;">Reset Password</a>
                         </p>
                         <p style="font-size: 13px; color: #6b7280;">If you did not request a password reset, you can safely ignore this email.</p>
                         <p style="margin-bottom: 0; font-size: 13px; color: #6b7280;">&mdash; Novelty The Sparrow</p>

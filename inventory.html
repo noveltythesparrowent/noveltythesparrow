@@ -112,7 +112,7 @@
                     <p>View and manage all product returns and refunds.</p>
                 </div>
                 <div class="menu-card" onclick="switchTab('negative')">
-                    <i class="fas fa-exclamation-triangle" style="color: #7a0a14;"></i>
+                    <i class="fas fa-exclamation-triangle" style="color: #182888;"></i>
                     <h3>Negative Stock Management</h3>
                     <p>Analyze products sold without stock and manage inventory debt.</p>
                 </div>
@@ -130,7 +130,7 @@
                 </div>
             </div>
             <div style="display: flex; justify-content: flex-end; margin-bottom: 15px; gap: 10px;">
-                <button class="btn-add" onclick="deleteSelectedStock()" style="background-color: #7a0a14;"><i class="fas fa-trash"></i> Delete Selected</button>
+                <button class="btn-add" onclick="deleteSelectedStock()" style="background-color: #182888;"><i class="fas fa-trash"></i> Delete Selected</button>
                 <button class="btn-add" onclick="prepareAddProduct()"><i class="fas fa-plus"></i> Add Product</button>
             </div>
 
@@ -145,7 +145,7 @@
                     <label class="filter-checkbox" style="display: inline-flex; align-items: center; gap: 5px;">
                         <input type="checkbox" id="lowStockFilter" onchange="onStockFilterChange('low')"> Low Stock Only
                     </label>
-                    <label class="filter-checkbox" style="display: inline-flex; align-items: center; gap: 5px; color: #7a0a14;">
+                    <label class="filter-checkbox" style="display: inline-flex; align-items: center; gap: 5px; color: #182888;">
                         <input type="checkbox" id="outOfStockFilter" onchange="onStockFilterChange('out')"> Out of Stock Only
                     </label>
                 </div>
@@ -623,7 +623,7 @@
                 <div class="kpi-card">
                     <div class="kpi-header">
                         <div class="kpi-title">Negative Items</div>
-                        <div class="kpi-icon-wrapper" style="background:#ffebee; color:#7a0a14;"><i class="fas fa-exclamation-circle"></i></div>
+                        <div class="kpi-icon-wrapper" style="background:#ffebee; color:#182888;"><i class="fas fa-exclamation-circle"></i></div>
                     </div>
                     <div class="kpi-value" id="kpi-neg-count">0</div>
                     <div class="kpi-sub">Unique products with stock < 0</div>
@@ -914,12 +914,12 @@
     <!-- Delete Supplier Confirm Modal -->
     <div id="deleteSupplierModal" class="modal">
         <div class="modal-content" style="width: 350px; text-align: center;">
-            <div style="font-size: 48px; color: #7a0a14; margin-bottom: 15px;"><i class="fas fa-exclamation-circle"></i></div>
+            <div style="font-size: 48px; color: #182888; margin-bottom: 15px;"><i class="fas fa-exclamation-circle"></i></div>
             <h3 style="margin-bottom: 10px;">Delete Supplier?</h3>
             <p style="color: #666; font-size: 14px; margin-bottom: 25px;">Are you sure you want to delete this supplier? This action cannot be undone.</p>
             <div class="modal-actions" style="justify-content: center; gap: 10px;">
                 <button type="button" class="btn-cancel" onclick="closeDeleteSupplierModal()" style="flex: 1;">Cancel</button>
-                <button type="button" class="btn-save" style="background: #7a0a14; flex: 1;" onclick="confirmDeleteSupplier()">Delete</button>
+                <button type="button" class="btn-save" style="background: #182888; flex: 1;" onclick="confirmDeleteSupplier()">Delete</button>
             </div>
         </div>
     </div>
@@ -948,12 +948,12 @@
     <!-- Delete Category Confirm Modal -->
     <div id="deleteCategoryModal" class="modal">
         <div class="modal-content" style="width: 350px; text-align: center;">
-            <div style="font-size: 48px; color: #7a0a14; margin-bottom: 15px;"><i class="fas fa-exclamation-circle"></i></div>
+            <div style="font-size: 48px; color: #182888; margin-bottom: 15px;"><i class="fas fa-exclamation-circle"></i></div>
             <h3 style="margin-bottom: 10px;">Delete Category?</h3>
             <p style="color: #666; font-size: 14px; margin-bottom: 25px;">Are you sure you want to delete this category? This action cannot be undone.</p>
             <div class="modal-actions" style="justify-content: center; gap: 10px;">
                 <button type="button" class="btn-cancel" onclick="closeDeleteCategoryModal()" style="flex: 1;">Cancel</button>
-                <button type="button" class="btn-save" style="background: #7a0a14; flex: 1;" onclick="confirmDeleteCategory()">Delete</button>
+                <button type="button" class="btn-save" style="background: #182888; flex: 1;" onclick="confirmDeleteCategory()">Delete</button>
             </div>
         </div>
     </div>
@@ -1259,12 +1259,12 @@
     <!-- Delete Confirmation Modal -->
     <div id="deleteModal" class="modal">
         <div class="modal-content" style="width: 400px; text-align: center;">
-            <div style="font-size: 48px; color: #7a0a14; margin-bottom: 20px;"><i class="fas fa-exclamation-circle"></i></div>
+            <div style="font-size: 48px; color: #182888; margin-bottom: 20px;"><i class="fas fa-exclamation-circle"></i></div>
             <h3 style="margin-bottom: 10px;">Delete Product?</h3>
             <p style="color: #666; margin-bottom: 25px;">Are you sure you want to delete this product?</p>
             <div class="modal-actions" style="justify-content: center;">
                 <button type="button" class="btn-cancel" onclick="closeDeleteModal()">Cancel</button>
-                <button type="button" class="btn-save" onclick="confirmDelete()" style="background: #7a0a14;">Delete</button>
+                <button type="button" class="btn-save" onclick="confirmDelete()" style="background: #182888;">Delete</button>
             </div>
         </div>
     </div>
@@ -1282,9 +1282,7 @@
         </div>
     </div>
 
-    <footer>
-        © 2026 Novelty The Sparrow Ent.
-    </footer>
+    <footer>&copy;&#xFE0F; 2026 Footprint. All rights reserved. Developed with &#x2764;&#xFE0F; by <a href="https://www.whitsun.io" target="_blank" rel="noopener">Whitsun Systems</a></footer>
 <script src="shell.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js" crossorigin="anonymous"></script>
 

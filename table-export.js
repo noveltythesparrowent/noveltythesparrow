@@ -208,7 +208,7 @@
         const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(h.report)}</title><style>
             @page { margin: 14mm 12mm; }
             body { font: 11px/1.4 "Plus Jakarta Sans", Arial, sans-serif; color: #14161b; margin: 0; }
-            header { border-bottom: 2px solid #7a0a14; padding-bottom: 8px; margin-bottom: 14px; }
+            header { border-bottom: 2px solid #182888; padding-bottom: 8px; margin-bottom: 14px; }
             header b { display: block; font-size: 17px; } header span { color: #5f6470; }
             h2 { font-size: 14px; margin: 18px 0 6px; break-after: avoid; }
             section + section { break-before: page; }
@@ -258,7 +258,7 @@
             doc.autoTable({
                 head: [t.head], body: t.rows.map(r => r.map(v => String(v).replace(/GH₵|₵/g, 'GHS '))), startY: 72, margin: { left: 40, right: 40 },
                 styles: { fontSize: t.head.length > 9 ? 7 : 8.5, cellPadding: 4, overflow: 'linebreak' },
-                headStyles: { fillColor: [122, 10, 20], textColor: 255 },
+                headStyles: { fillColor: [24, 40, 136], textColor: 255 },
                 alternateRowStyles: { fillColor: [247, 247, 249] },
                 columnStyles: Object.fromEntries(num.map((isNum, i) => [i, isNum ? { halign: 'right' } : {}]))
             });
@@ -314,15 +314,15 @@
         .tx-formats label { position: relative; }
         .tx-formats input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
         .tx-formats span { display: flex; align-items: center; justify-content: center; min-height: 42px; border: 1px solid #c9ccd4; border-radius: 10px; font-weight: 700; font-size: 14px; }
-        .tx-formats input:checked + span { background: #7a0a14; border-color: #7a0a14; color: #fff; }
-        .tx-formats input:focus-visible + span { outline: 3px solid #7a0a1466; outline-offset: 2px; }
+        .tx-formats input:checked + span { background: #182888; border-color: #182888; color: #fff; }
+        .tx-formats input:focus-visible + span { outline: 3px solid #18288866; outline-offset: 2px; }
         .tx-hint { margin: 12px 20px 6px; color: #5f6470; font-size: 13px; }
         .tx-tables { overflow-y: auto; padding: 0 20px; flex: 1; min-height: 0; }
         .tx-table { border: 1px solid #e2e4e9; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
         .tx-table.off .tx-body { display: none; }
         .tx-pick { display: flex; align-items: center; gap: 10px; cursor: pointer; min-height: 32px; }
         .tx-pick span { margin-left: auto; color: #5f6470; font-size: 12px; white-space: nowrap; }
-        .tx-dialog input[type=checkbox], .tx-dialog input[type=radio] { width: 18px; height: 18px; accent-color: #7a0a14; flex: none; margin: 0; }
+        .tx-dialog input[type=checkbox], .tx-dialog input[type=radio] { width: 18px; height: 18px; accent-color: #182888; flex: none; margin: 0; }
         .tx-scope { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 4px; font-size: 13px; }
         .tx-scope label, .tx-cols label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
         .tx-colhead { display: flex; align-items: center; gap: 6px; margin: 10px 0 6px; font-size: 12px; font-weight: 700; color: #5f6470; text-transform: uppercase; letter-spacing: .04em; }
@@ -335,7 +335,7 @@
         .tx-status.bad { color: #9b1c1c; font-weight: 700; }
         .tx-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px 18px; border-top: 1px solid #eceef1; margin-top: 8px; }
         .tx-btn { font: inherit; font-weight: 700; min-height: 42px; padding: 0 16px; border-radius: 10px; border: 1px solid #c9ccd4; background: #fff; color: #14161b; cursor: pointer; }
-        .tx-btn.tx-main { background: #7a0a14; border-color: #7a0a14; color: #fff; }
+        .tx-btn.tx-main { background: #182888; border-color: #182888; color: #fff; }
         .tx-btn:disabled { opacity: .5; cursor: default; }
         @media (max-width: 480px) { .tx-formats { grid-template-columns: repeat(2, 1fr); } .tx-cols { grid-template-columns: 1fr 1fr; } }`;
     document.head.appendChild(css);

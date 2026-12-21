@@ -120,8 +120,8 @@
                     datasets: [{
                         label: 'Revenue',
                         data: salesData,
-                        borderColor: '#7a0a14',
-                        backgroundColor: 'rgba(122, 10, 20, 0.08)',
+                        borderColor: '#182888',
+                        backgroundColor: 'rgba(24, 40, 136, 0.08)',
                         fill: true,
                         tension: 0.35,
                         pointRadius: 3
@@ -137,7 +137,7 @@
                     datasets: [{
                         label: 'Revenue',
                         data: topProducts.length ? topProducts.map(p => p[1]) : [1],
-                        backgroundColor: topProducts.length ? ['#7a0a14', '#0d7441', '#1d4ed8', '#8a5200', '#6d28d9'] : ['#e2e4e9']
+                        backgroundColor: topProducts.length ? ['#182888', '#0d7441', '#1d4ed8', '#8a5200', '#6d28d9'] : ['#e2e4e9']
                     }]
                 },
                 options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }

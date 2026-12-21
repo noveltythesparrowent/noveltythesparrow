@@ -444,7 +444,7 @@
             } else {
                 alert.style.display = 'none';
                 btn.disabled = false;
-                btn.style.background = 'linear-gradient(135deg, #7a0a14, #b21f1f)'; // brand gradient
+                btn.style.background = 'linear-gradient(135deg, #182888, #b21f1f)'; // brand gradient
                 btn.textContent = "Confirm & Bill to Credit";
             }
         }
