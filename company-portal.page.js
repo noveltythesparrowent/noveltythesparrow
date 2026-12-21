@@ -329,43 +329,47 @@
             document.getElementById('quickCreditResults').style.display = 'none';
             document.getElementById('quickCreditSearch').value = '';
 
-            // Load Customers if not already loaded
-            try {
-                const token = localStorage.getItem('companyToken');
-                const res = await fetch('/api/company/customers', {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                if (res.ok) {
-                    allCustomers = await res.json();
-                }
-            } catch (e) {
-                console.error('Error loading customers:', e);
-            }
+            // Customers are searched on the server as you type (no full list is loaded)
         }
 
         function closeQuickCreditModal() {
             document.getElementById('quickCreditModal').classList.remove('active');
         }
 
+        let quickCreditTimer = null, quickCreditSeq = 0;
+        const qcEsc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         function searchQuickCreditCustomers() {
-            const query = document.getElementById('quickCreditSearch').value.toLowerCase();
-            const results = document.getElementById('quickCreditResults');
+            clearTimeout(quickCreditTimer);
+            quickCreditTimer = setTimeout(runQuickCreditSearch, 200);
+        }
 
+        async function runQuickCreditSearch() {
+            const query = document.getElementById('quickCreditSearch').value.trim();
+            const results = document.getElementById('quickCreditResults');
             if (query.length < 1) {
                 results.style.display = 'none';
                 return;
             }
-
-            const matches = allCustomers.filter(c =>
-                c.name.toLowerCase().includes(query) ||
-                (c.phone && c.phone.includes(query))
-            );
+            const seq = ++quickCreditSeq;
+            let matches = [];
+            try {
+                const token = localStorage.getItem('companyToken');
+                const res = await fetch(`/api/company/customers?limit=20&page=1&search=${encodeURIComponent(query)}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (!res.ok) throw new Error('Search failed');
+                matches = (await res.json()).rows || [];
+            } catch (e) {
+                console.error('Error searching customers:', e);
+            }
+            if (seq !== quickCreditSeq) return; // a newer search has started
+            allCustomers = matches;
 
             if (matches.length > 0) {
                 results.innerHTML = matches.map(c => `
             <div class="customer-search-item" onclick="selectQuickCreditCustomer(${c.id})">
-                <strong>${c.name}</strong>
-                <span>${c.phone || 'No phone'} | Limit: ${formatCurrency(c.credit_limit)}</span>
+                <strong>${qcEsc(c.name)}</strong>
+                <span>${qcEsc(c.phone || 'No phone')} | Limit: ${formatCurrency(c.credit_limit)}</span>
             </div>
         `).join('');
                 results.style.display = 'block';
