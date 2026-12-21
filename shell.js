@@ -246,12 +246,12 @@
         const sources = {
             inventory: async () => (await get('/api/reports-centre/stock')).kpis.map(k => [k.label, k.type === 'money' ? amount(k.value) : whole(k.value)]),
             'credit-customers': async () => {
-                const c = await get('/api/insights/customers');
+                const { summary: c } = await get('/api/insights/customers?limit=1');
                 return [
-                    ['Total owed to us', amount(c.reduce((s, x) => s + Number(x.current_balance || 0), 0))],
-                    ['Credit customers', whole(c.length)],
-                    ['With active balance', whole(c.filter(x => Number(x.current_balance) > 0).length)],
-                    ['Approved credit limit', amount(c.reduce((s, x) => s + Number(x.credit_limit || 0), 0))]
+                    ['Total owed to us', amount(c.owed)],
+                    ['Credit customers', whole(c.count)],
+                    ['With active balance', whole(c.withBalance)],
+                    ['Approved credit limit', amount(c.limitTotal)]
                 ];
             },
             'pos-register': async () => {

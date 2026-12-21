@@ -120,15 +120,41 @@ async function report(db, user, from, to, rawBranch) {
 }
 
 function register(app, { pool, authenticateToken }) {
+    // Customers with their visits and spending. limit=all: the whole list (for the CSV). limit=N: one page,
+    // searched by name or phone, with the totals for every customer in summary. No limit: the whole list.
     app.get('/api/insights/customers', authenticateToken, async (req, res) => {
         try {
-            res.json((await pool.query(
-                `SELECT c.id, c.name, c.phone, c.email, c.credit_limit, c.current_balance, c.created_at,
+            const tenant = req.user.tenant_id || 1;
+            const base = `SELECT c.id, c.name, c.phone, c.email, c.credit_limit, c.current_balance, c.created_at,
                     COUNT(t.id) FILTER (WHERE NOT COALESCE(t.is_return, FALSE))::int AS visits,
                     COALESCE(SUM(t.total_amount), 0) AS spent, MAX(t.created_at) AS last_visit
                  FROM customers c LEFT JOIN transactions t ON t.customer_id = c.id AND t.status = 'completed'
                  WHERE c.deleted_at IS NULL AND COALESCE(c.tenant_id, 1) = $1
-                 GROUP BY c.id ORDER BY spent DESC, c.name`, [req.user.tenant_id || 1])).rows);
+                 GROUP BY c.id`;
+            if (req.query.limit === undefined || req.query.limit === 'all') {
+                const all = (await pool.query(`SELECT * FROM (${base}) x ORDER BY spent DESC, name`, [tenant])).rows;
+                return res.json(all);
+            }
+            const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 25, 1), 100);
+            const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+            const q = String(req.query.search || '').trim().slice(0, 80).toLowerCase().replace(/[%_\\]/g, c => '\\' + c);
+            const params = [tenant];
+            let filter = '';
+            if (q) { params.push(`%${q}%`); filter = ` WHERE (LOWER(name) LIKE $2 OR phone LIKE $2)`; }
+            const total = (await pool.query(`SELECT COUNT(*)::int AS n FROM (${base}) x${filter}`, params)).rows[0].n;
+            const rows = (await pool.query(
+                `SELECT * FROM (${base}) x${filter} ORDER BY spent DESC, name LIMIT ${limit} OFFSET ${(page - 1) * limit}`, params)).rows;
+            const sum = (await pool.query(
+                `SELECT COUNT(*)::int AS count, COUNT(*) FILTER (WHERE visits >= 2)::int AS repeat,
+                        COALESCE(SUM(spent), 0) AS spent, COALESCE(SUM(current_balance), 0) AS owed,
+                        COUNT(*) FILTER (WHERE COALESCE(current_balance, 0) > 0)::int AS with_balance,
+                        COALESCE(SUM(credit_limit), 0) AS limit_total
+                 FROM (${base}) x`, [tenant])).rows[0];
+            res.json({
+                rows, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)),
+                summary: { count: sum.count, repeat: sum.repeat, spent: Number(sum.spent), owed: Number(sum.owed),
+                    withBalance: sum.with_balance, limitTotal: Number(sum.limit_total) }
+            });
         } catch (err) { console.error('Customer list:', err.message); res.status(500).json({ message: 'Server error' }); }
     });
     app.get('/api/insights/day', authenticateToken, async (req, res) => {
