@@ -287,6 +287,25 @@ function register(app, { pool, authenticateToken, inTransaction, logActivity }) 
         } catch (err) { fail(res, err); }
     });
 
+    // Paged list: with ?limit=N returns { rows, total, page, limit, pages } and filters by ?search=;
+    // without a limit (or limit=all) returns the plain array, as before.
+    const listPage = async (db, req, build, params, searchCols, order) => {
+        const q = String(req.query.search || '').trim().slice(0, 100);
+        const args = [...params];
+        let where = '';
+        if (q) {
+            args.push(`%${q}%`);
+            where = ` AND (${searchCols.map(c => `${c}::text ILIKE $${args.length}`).join(' OR ')})`;
+        }
+        const base = build(where);
+        if (req.query.limit === undefined || req.query.limit === 'all') return (await db.query(`${base} ORDER BY ${order}`, args)).rows;
+        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 25, 1), 200);
+        const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+        const total = (await db.query(`SELECT COUNT(*)::int AS n FROM (${base}) x`, args)).rows[0].n;
+        const rows = (await db.query(`${base} ORDER BY ${order} LIMIT ${limit} OFFSET ${(page - 1) * limit}`, args)).rows;
+        return { rows, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) };
+    };
+
     // ---- the company's own portal ----
     get('/api/company/dashboard', dashboard);
     get('/api/company/settings', settingsFor);
@@ -297,15 +316,15 @@ function register(app, { pool, authenticateToken, inTransaction, logActivity }) 
             `INSERT INTO company_settings (company_user_id, data) VALUES ($1, $2)
              ON CONFLICT (company_user_id) DO UPDATE SET data = company_settings.data || $2`, [user.id, JSON.stringify(data)]);
     });
-    get('/api/company/customers', async (db, user) => (await db.query(
-        `SELECT id, name, phone, email, status, credit_limit, current_balance, account_number FROM customers
-         WHERE company_user_id = $1 AND deleted_at IS NULL ORDER BY name`, [user.id])).rows);
+    get('/api/company/customers', (db, user, req) => listPage(db, req,
+        w => `SELECT id, name, phone, email, status, credit_limit, current_balance, account_number FROM customers
+         WHERE company_user_id = $1 AND deleted_at IS NULL${w}`, [user.id], ['name', 'phone', 'email'], 'name'));
     for (const [path, table, items, key] of [
         ['proforma-invoices', 'proforma_invoices', 'proforma_invoice_items', 'proforma_id'],
         ['sales-invoices', 'sales_invoices', 'sales_invoice_items', 'invoice_id']
     ]) {
-        get(`/api/company/${path}`, async (db, user) =>
-            (await db.query(`SELECT * FROM ${table} WHERE created_by = $1 ORDER BY issue_date DESC`, [user.id])).rows);
+        get(`/api/company/${path}`, (db, user, req) => listPage(db, req,
+            w => `SELECT * FROM ${table} WHERE created_by = $1${w}`, [user.id], ['invoice_number'], 'issue_date DESC'));
         get(`/api/company/${path}/:id`, async (db, user, req) => {
             const row = (await db.query(`SELECT * FROM ${table} WHERE id = $1 AND created_by = $2`, [id(req.params.id), user.id])).rows[0];
             if (!row) throw new CompanyError('Not found', 404);
@@ -313,9 +332,9 @@ function register(app, { pool, authenticateToken, inTransaction, logActivity }) 
             return row;
         });
     }
-    get('/api/company/transactions', async (db, user) => (await db.query(
-        `SELECT ct.*, si.invoice_number FROM company_transactions ct LEFT JOIN sales_invoices si ON ct.invoice_id = si.id
-         WHERE ct.created_by = $1 ORDER BY ct.created_at DESC`, [user.id])).rows);
+    get('/api/company/transactions', (db, user, req) => listPage(db, req,
+        w => `SELECT ct.*, si.invoice_number FROM company_transactions ct LEFT JOIN sales_invoices si ON ct.invoice_id = si.id
+         WHERE ct.created_by = $1${w}`, [user.id], ['ct.transaction_type', 'ct.amount', 'si.invoice_number'], 'ct.created_at DESC'));
     change('post', '/api/company/quick-sale', 'COMPANY_QUICK_SALE', (db, user, req) => quickSale(db, user, req.body));
     change('post', '/api/company/proforma-invoices/:id/send', 'COMPANY_PROFORMA_SENT', async (db, user, req) => {
         const quote = await ownProforma(db, user, req.params.id, 'FOR UPDATE');
