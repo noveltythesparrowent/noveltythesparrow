@@ -572,7 +572,7 @@ tr:hover {
     flex: 1;
     padding: 0 !important;
     height: 52px;
-    background: linear-gradient(135deg, #182888 0%, #b21f1f 60%, #9a5b00 100%);
+    background: linear-gradient(135deg, #182888 0%, #384898 60%, #F8A808 100%);
     color: white;
     border: none;
     border-radius: 14px !important;
@@ -635,7 +635,7 @@ tr:hover {
     flex: 1;
     padding: 0 !important;
     height: 52px;
-    background: linear-gradient(135deg, #182888, #b21f1f);
+    background: linear-gradient(135deg, #182888, #384898);
     color: white;
     border: none;
     border-radius: 14px !important;
@@ -1131,7 +1131,7 @@ tr:hover {
 }
 
 .summary-row.total {
-    background: linear-gradient(135deg, #182888, #b21f1f);
+    background: linear-gradient(135deg, #182888, #384898);
     color: white;
     border-radius: 12px;
     padding: 12px 14px;
