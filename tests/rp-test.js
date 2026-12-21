@@ -22,6 +22,19 @@ const call = async (t, path, method = 'GET', body) => { const r = await fetch(B 
   r = await call(m, '/api/expenses', 'POST', { date: new Date().toISOString().slice(0, 10), category: 'Rent', amount: 5, note: '=1+1' }); ok(r.s === 200, 'expense ' + r.s + JSON.stringify(r.d));
   ok((await call(m, '/api/expenses', 'POST', { date: 'x', category: 'Rent', amount: -1 })).s === 400, 'bad expense');
   ok((await call(cash, '/api/expenses', 'POST', { date: '2026-01-01', category: 'x', amount: 1 })).s === 403, 'cashier expense');
+  // server-side sales analytics used by the dashboard and profitability pages
+  const an = await call(ceo, '/api/sales/analytics?exclude_returns=1');
+  ok(an.s === 200, 'analytics ' + an.s + JSON.stringify(an.d));
+  if (an.s === 200) {
+    ok(an.d.count >= 1 && an.d.revenue >= 38, 'analytics totals ' + JSON.stringify({ c: an.d.count, r: an.d.revenue }));
+    ok(Array.isArray(an.d.daily) && Array.isArray(an.d.products) && Array.isArray(an.d.payments) && Array.isArray(an.d.cashiers) && Array.isArray(an.d.stores) && Array.isArray(an.d.missingCost), 'analytics shape');
+    ok(an.d.products.some(x => Number(x.qty) >= 4), 'analytics product qty');
+    const withRet = await call(ceo, '/api/sales/analytics');
+    ok(withRet.s === 200 && withRet.d.count >= an.d.count, 'analytics returns included');
+  }
+  ok((await call(cash, '/api/sales/analytics')).s === 403, 'analytics cashier forbidden');
+  ok((await call(m, '/api/sales/analytics?from=2026-01-01&to=2026-12-31')).s === 200, 'analytics manager ok');
+  ok((await call(ceo, '/api/sales/analytics?from=bad&to=2026-12-31')).s === 200, 'analytics ignores bad dates');
   const list = (await call(ceo, '/api/reports-centre')).d;
   console.log('ceo reports', list.length, 'manager reports', (await call(m, '/api/reports-centre')).d.length);
   for (const { key } of list) {
