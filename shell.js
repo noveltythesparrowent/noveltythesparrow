@@ -244,7 +244,9 @@
         };
 
         const sources = {
-            inventory: async () => (await get('/api/reports-centre/stock')).kpis.map(k => [k.label, k.type === 'money' ? amount(k.value) : whole(k.value)]),
+            inventory: async () => (await get('/api/reports-centre/stock')).kpis
+                .filter(k => k.label !== 'Out' && k.label !== 'Low')
+                .map(k => [k.label, k.type === 'money' ? amount(k.value) : whole(k.value)]),
             'credit-customers': async () => {
                 const { summary: c } = await get('/api/insights/customers?limit=1');
                 return [
