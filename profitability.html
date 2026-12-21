@@ -204,43 +204,23 @@
             return `?from=${iso(from)}&to=${iso(now)}`;
         }
 
+        // Totals, cost, product/cashier/store breakdowns and daily series are calculated on the server
         async function loadData() {
             const token = localStorage.getItem('authToken');
-            let transactions = [];
-
-            // 1. Fetch all transactions
+            let agg = null;
             try {
-                const res = await fetch('/transactions/all' + profitPeriodQuery(), {
+                const res = await fetch('/api/sales/analytics' + profitPeriodQuery(), {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
-                if (res.ok) transactions = await res.json();
+                if (res.ok) agg = await res.json();
+                else console.error('Analytics request failed:', res.status);
             } catch (e) {
-                console.error("Error loading transactions:", e);
+                console.error("Error loading analytics:", e);
             }
-            if (transactions.length === 0) transactions = JSON.parse(localStorage.getItem('transactions')) || [];
+            agg = agg || { revenue: 0, cost: 0, count: 0, missingCost: [], daily: [], products: [], cashiers: [], stores: [] };
 
-            // 2. Calculate Revenue
-            const totalRevenue = transactions.reduce((sum, t) => sum + parseFloat(t.total_amount || t.total || 0), 0);
-
-            // 3. Calculate REAL COGS directly from cost_price stored on each transaction item
-            let totalCost = 0;
-            let missingCostProducts = new Set();
-
-            transactions.forEach(t => {
-                let items = t.items;
-                if (typeof items === 'string') {
-                    try { items = JSON.parse(items); } catch(e) { items = []; }
-                }
-                if (!Array.isArray(items)) return;
-
-                items.forEach(item => {
-                    const qty = parseFloat(item.qty) || 1;
-                    const costPrice = parseFloat(item.cost_price) || 0;
-                    if (costPrice === 0) missingCostProducts.add(item.name || item.barcode || 'Unknown');
-                    totalCost += costPrice * qty;
-                });
-            });
-
+            const totalRevenue = Number(agg.revenue || 0);
+            const totalCost = Number(agg.cost || 0);
             const netProfit = totalRevenue - totalCost;
             const actualCostRatio = totalRevenue > 0 ? ((totalCost / totalRevenue) * 100).toFixed(1) : '0.0';
 
@@ -251,87 +231,33 @@
             const revSub = document.getElementById('revSub');
             if (revSub) revSub.textContent = `Cost ratio: ${actualCostRatio}%`;
 
+            const missingCount = (agg.missingCost || []).length;
             const alertBox = document.getElementById('missingCostAlert');
-            if (alertBox && missingCostProducts.size > 0) {
+            if (alertBox && missingCount > 0) {
                 alertBox.style.display = 'block';
                 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-                alertBox.innerHTML = `<strong>${missingCostProducts.size} sold item(s) have no unit cost recorded</strong> — add their cost price in <a href="inventory" style="color:#7a0a14;font-weight:700;">Inventory</a> for exact margins: <strong>${[...missingCostProducts].slice(0, 8).map(esc).join(', ')}</strong>`;
+                alertBox.innerHTML = `<strong>${missingCount} sold item(s) have no unit cost recorded</strong> — add their cost price in <a href="inventory" style="color:#7a0a14;font-weight:700;">Inventory</a> for exact margins: <strong>${(agg.missingCost || []).slice(0, 8).map(esc).join(', ')}</strong>`;
             } else if (alertBox) {
                 alertBox.style.display = 'none';
             }
 
-            // --- Performance Insights Calculation ---
-            const productSales = {};
-            const cashierSales = {};
-            const storeSales = {};
+            // Best product by units sold
+            const bestProduct = [...(agg.products || [])].sort((x, y) => Number(y.qty) - Number(x.qty))[0];
+            document.getElementById('bestProduct').textContent = bestProduct ? bestProduct.name : 'None';
 
-            transactions.forEach(t => {
-                const amount = parseFloat(t.total_amount || t.total || 0);
-                // Cashier Stats
-                const cashier = t.cashier_name || t.cashier || 'Unknown';
-                if (!cashierSales[cashier]) cashierSales[cashier] = { count: 0, total: 0 };
-                cashierSales[cashier].count++;
-                cashierSales[cashier].total += amount;
+            // Top cashier and store by revenue
+            const topCashier = [...(agg.cashiers || [])].sort((x, y) => Number(y.total) - Number(x.total))[0];
+            document.getElementById('topCashier').textContent = topCashier ? topCashier.name : 'None';
 
-                // Store Stats
-                const store = t.store_location || t.storeLocation || 'Accra Main Branch'; // Default if missing
-                if (!storeSales[store]) storeSales[store] = 0;
-                storeSales[store] += amount;
-
-                // Product Stats
-                if (t.items) {
-                    t.items.forEach(item => {
-                        if (!productSales[item.name]) productSales[item.name] = 0;
-                        productSales[item.name] += item.qty;
-                    });
-                }
-            });
-
-            // Find Best Product
-            const bestProduct = Object.entries(productSales).sort((a,b) => b[1] - a[1])[0];
-            document.getElementById('bestProduct').textContent = bestProduct ? bestProduct[0] : 'None';
-
-            // Find Top Cashier
-            const topCashier = Object.entries(cashierSales).sort((a,b) => b[1].total - a[1].total)[0];
-            document.getElementById('topCashier').textContent = topCashier ? topCashier[0] : 'None';
-
-            // Find Top Store
-            const topStore = Object.entries(storeSales).sort((a,b) => b[1] - a[1])[0];
-            const topStoreName = topStore ? topStore[0] : 'None';
-
-            // Gross Margin
             const margin = totalRevenue > 0 ? ((totalRevenue - totalCost) / totalRevenue) * 100 : 0;
             document.getElementById('grossMargin').textContent = `${margin.toFixed(1)}%`;
 
-            // Prepare Chart Data (Last 5 Transactions for simplicity or grouped by day)
-            // Grouping by day for better chart
-            const dailyStats = {};
-            transactions.forEach(t => {
-                const date = new Date(t.created_at || t.date).toLocaleDateString();
-                if (!dailyStats[date]) dailyStats[date] = { rev: 0, cost: 0, profit: 0 };
-
-                const rev = parseFloat(t.total_amount || t.total || 0);
-
-                // Use cost_price stored directly on each item
-                let realCost = 0;
-                let items = t.items;
-                if (typeof items === 'string') { try { items = JSON.parse(items); } catch(e) { items = []; } }
-                if (Array.isArray(items)) {
-                    items.forEach(item => {
-                        const qty = parseFloat(item.qty) || 1;
-                        realCost += (parseFloat(item.cost_price) || 0) * qty;
-                    });
-                }
-
-                dailyStats[date].rev += rev;
-                dailyStats[date].cost += realCost;
-                dailyStats[date].profit += (rev - realCost);
-            });
-
-            const labels = Object.keys(dailyStats).slice(-7); // Last 7 days
-            const revData = labels.map(d => dailyStats[d].rev);
-            const costData = labels.map(d => dailyStats[d].cost);
-            const profitData = labels.map(d => dailyStats[d].profit);
+            // Last 7 days, oldest first
+            const daily = (agg.daily || []).slice(-7);
+            const labels = daily.map(d => new Date(String(d.day).slice(0, 10) + 'T00:00:00').toLocaleDateString());
+            const revData = daily.map(d => Number(d.revenue || 0));
+            const costData = daily.map(d => Number(d.cost || 0));
+            const profitData = daily.map(d => Number(d.revenue || 0) - Number(d.cost || 0));
 
             new Chart(document.getElementById('profitChart'), {
                 type: 'bar',
