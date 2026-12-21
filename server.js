@@ -202,6 +202,9 @@ async function logActivity(req, action, details = {}) {
 }
 
 // Helper to resolve stock for a branch with exact, case-insensitive, and fuzzy alias matching (consistent with CEO portal)
+// Dashboard low / out of stock counts, kept 30 seconds per tenant and shop (they read every product)
+const lowStockCache = new Map();
+
 function resolveBranchStockFromLevels(levels, candidates) {
     if (!levels) return 0;
     let levelsObj = levels;
@@ -671,6 +674,9 @@ app.get('/api/dashboard', authenticateToken, async (req, res) => {
                 queryParams
             ),
             (async () => {
+                const cacheKey = `${req.user.tenant_id}|${storeLocation || ''}`;
+                const hit = lowStockCache.get(cacheKey);
+                if (hit && Date.now() - hit.at < 30000) return hit.value;
                 let lowStockCount = 0;
                 let outOfStockCount = 0;
                 if (storeLocation) {
@@ -707,7 +713,9 @@ app.get('/api/dashboard', authenticateToken, async (req, res) => {
                     outOfStockCount = parseInt(stockRes.rows[0].out_of_stock || 0);
                     lowStockCount = parseInt(stockRes.rows[0].low_stock || 0);
                 }
-                return { lowStockCount, outOfStockCount };
+                const value = { lowStockCount, outOfStockCount };
+                lowStockCache.set(cacheKey, { at: Date.now(), value });
+                return value;
             })(),
             pool.query(
                 `SELECT t.*, 
