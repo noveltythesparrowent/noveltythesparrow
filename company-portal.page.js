@@ -651,16 +651,16 @@
         async function transferToQuickCart(id) {
             const token = localStorage.getItem('companyToken');
             try {
-                // Ensure inventory data is loaded to enable metadata recovery (barcodes, IDs)
-                if (!products || products.length === 0) {
-                    await loadQuickSaleProducts();
-                }
-
                 const res = await fetch(`/api/company/proforma-invoices/${id}`, {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
                 if (res.ok) {
                     const data = await res.json();
+
+                    // Look up only the items that lack a barcode or product id
+                    await Promise.all(data.items
+                        .filter(i => !i.barcode || i.barcode === 'N/A' || i.barcode === 'undefined' || !i.product_id)
+                        .map(i => searchCompanyProducts(i.product_name, 5).catch(() => [])));
 
                     // Clear existing cart to prevent mixing orders
                     quickCart = [];
@@ -673,7 +673,7 @@
 
                         // Robust recovery: If the stored item lacks metadata, look it up in active inventory
                         if (!bc || bc === 'N/A' || bc === 'undefined' || !pid) {
-                            const p = products.find(prod =>
+                            const p = [...productCache.values()].find(prod =>
                                 (item.product_id && prod.id == item.product_id) ||
                                 (prod.name.trim().toLowerCase() === item.product_name.trim().toLowerCase())
                             );
@@ -944,12 +944,33 @@
         let quickCart = [];
         let products = [];
         let scannerActive = false;
+        // Products seen so far (grid, suggestions, scans). Only what the page needs is downloaded.
+        const productCache = new Map();
+        let suggestSeq = 0;
+        let suggestTimer = null;
 
-        // Load products for quick sale
+        function rememberProducts(list) {
+            list.forEach(p => productCache.set(String(p.id), p));
+            return list;
+        }
+
+        // Asks the server for the products matching a name, barcode or category: a few rows, not the whole list
+        async function searchCompanyProducts(q, limit = 8) {
+            const token = localStorage.getItem('companyToken');
+            const res = await fetch(`/api/products/full?limit=${limit}&page=1&search=${encodeURIComponent(q)}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (res.status === 401) throw new Error('session');
+            if (!res.ok) throw new Error('Search failed (' + res.status + ')');
+            const list = await res.json();
+            return rememberProducts(Array.isArray(list) ? list : (list.products || list.data || []));
+        }
+
+        // Load the first page of products for the quick sale grid
         async function loadQuickSaleProducts() {
             const token = localStorage.getItem('companyToken');
             try {
-                const response = await fetch('/api/products/full?limit=all&t=' + new Date().getTime(), {
+                const response = await fetch('/api/products/full?limit=12&page=1', {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
 
@@ -960,7 +981,7 @@
                 }
                 if (!response.ok) throw new Error('Products could not be loaded (' + response.status + ')');
                 const list = await response.json();
-                products = Array.isArray(list) ? list : (list.products || list.data || []);
+                products = rememberProducts(Array.isArray(list) ? list : (list.products || list.data || []));
                 displayProductsGrid();
             } catch (error) {
                 console.error('Error loading products:', error);
@@ -993,18 +1014,24 @@
         }
 
         // Manual scan (like pos.html)
-        function manualScan() {
+        async function manualScan() {
             const query = document.getElementById('barcodeInput').value.trim();
             if (!query) return;
 
             const scanResult = document.getElementById('scanResult');
             scanResult.innerHTML = `🔍 Searching for: <strong>${query}</strong>`;
 
-            // Find product by barcode or name
-            const product = products.find(p =>
-                p.barcode === query ||
-                p.name.toLowerCase().includes(query.toLowerCase())
-            );
+            // Find product by barcode or name: the server searches, an exact barcode wins
+            let product = null;
+            try {
+                const found = await searchCompanyProducts(query, 8);
+                product = found.find(p => p.barcode === query)
+                    || found.find(p => (p.name || '').toLowerCase().includes(query.toLowerCase()))
+                    || null;
+            } catch (e) {
+                scanResult.innerHTML = `❌ Could not search: <strong>${query}</strong>`;
+                return;
+            }
 
             if (product) {
                 addToQuickCart(product);
@@ -1023,7 +1050,8 @@
         }
 
         // Show search suggestions
-        function showSuggestions(query) {
+        async function showSuggestions(query) {
+            const seq = ++suggestSeq;
             const suggestionsDropdown = document.getElementById('searchSuggestions');
 
             if (!query || query.length < 2) {
@@ -1031,11 +1059,13 @@
                 return;
             }
 
-            const matches = products.filter(p => {
-                const name = (p.name || '').toLowerCase();
-                const barcode = (p.barcode || '').toLowerCase();
-                return name.includes(query.toLowerCase()) || barcode.includes(query.toLowerCase());
-            }).slice(0, 8); // Limit to 8 suggestions
+            // Wait briefly so typing does not send a request for every key
+            clearTimeout(suggestTimer);
+            await new Promise(resolve => { suggestTimer = setTimeout(resolve, 200); });
+            if (seq !== suggestSeq) return;
+
+            const matches = await searchCompanyProducts(query, 8).catch(() => []);
+            if (seq !== suggestSeq) return;
 
             if (matches.length === 0) {
                 closeSuggestions();
@@ -1063,7 +1093,7 @@
         }
 
         function selectSuggestionById(id) {
-            const product = products.find(p => p.id == id);
+            const product = productCache.get(String(id));
             if (product) selectSuggestion(product);
         }
 
