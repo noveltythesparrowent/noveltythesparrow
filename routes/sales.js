@@ -226,6 +226,76 @@ app.get('/api/promotions/validate/:code', authenticateToken, async (req, res) =>
 });
 
 // Transactions Endpoint
+// Sales analytics for the dashboard and profitability pages: the totals, daily series and product,
+// payment, cashier and branch breakdowns are worked out in the database for the chosen period.
+// Same access rules as /transactions/all. The number rules follow the pages they replace.
+const NUM = x => `(CASE WHEN ${x} ~ '^\\s*-?[0-9]+(\\.[0-9]+)?\\s*$' THEN (${x})::numeric END)`;
+app.get('/api/sales/analytics', authenticateToken, async (req, res) => {
+    if (!req.user || (req.user.role !== 'admin' && req.user.role !== 'manager' && req.user.role !== 'ceo')) {
+        return res.status(403).json({ message: 'Unauthorized' });
+    }
+    try {
+        const DAY = /^\d{4}-\d{2}-\d{2}$/;
+        const params = [], where = ["t.status = 'completed'"];
+        const arg = v => { params.push(v); return `$${params.length}`; };
+        if (req.user.role !== 'ceo') where.push(`t.store_location = ${arg(req.user.store_location)}`);
+        if (DAY.test(req.query.from || '')) where.push(`t.created_at >= ${arg(req.query.from)}::date`);
+        if (DAY.test(req.query.to || '')) where.push(`t.created_at < (${arg(req.query.to)}::date + 1)`);
+        if (req.query.exclude_returns === '1') where.push('NOT COALESCE(t.is_return, FALSE)');
+        const sql = `
+            WITH tx AS (
+                SELECT t.id, t.created_at, t.total_amount, t.payment_method, t.items,
+                       t.store_location, u.name AS cashier_name
+                FROM transactions t LEFT JOIN users u ON t.user_id = u.id
+                WHERE ${where.join(' AND ')}
+            ),
+            lines AS (
+                SELECT tx.id, tx.created_at, tx.total_amount,
+                       COALESCE(NULLIF(e->>'name', ''), NULLIF(e->>'barcode', ''), 'Unknown') AS ident,
+                       COALESCE(NULLIF(e->>'name', ''), 'Item') AS name,
+                       COALESCE(NULLIF(${NUM("e->>'qty'")}, 0), 1) AS qty,
+                       COALESCE(${NUM("e->>'price'")}, 0) AS price,
+                       COALESCE(${NUM("e->>'cost_price'")}, 0) AS cost
+                FROM tx, LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(tx.items) = 'array' THEN tx.items ELSE '[]'::jsonb END) e
+            ),
+            subs AS (SELECT id, SUM(price * qty) AS sub FROM lines GROUP BY id)
+            SELECT
+                (SELECT COUNT(*)::int FROM tx) AS count,
+                (SELECT COALESCE(SUM(total_amount), 0) FROM tx) AS revenue,
+                (SELECT COALESCE(SUM(cost * qty), 0) FROM lines) AS cost,
+                (SELECT COALESCE(json_agg(DISTINCT ident), '[]'::json) FROM lines WHERE cost = 0) AS missing_cost,
+                (SELECT COALESCE(json_agg(d ORDER BY d.day), '[]'::json) FROM (
+                    SELECT r.day, r.revenue, COALESCE(c.cost, 0) AS cost
+                    FROM (SELECT created_at::date AS day, SUM(total_amount) AS revenue FROM tx GROUP BY 1) r
+                    LEFT JOIN (SELECT created_at::date AS day, SUM(cost * qty) AS cost FROM lines GROUP BY 1) c ON c.day = r.day) d) AS daily,
+                (SELECT COALESCE(json_agg(p), '[]'::json) FROM (
+                    SELECT l.name, SUM(l.qty) AS qty,
+                           SUM(l.price * l.qty * CASE WHEN s.sub > 0 AND l.total_amount > 0 THEN l.total_amount / s.sub ELSE 1 END) AS revenue
+                    FROM lines l JOIN subs s ON s.id = l.id GROUP BY l.name) p) AS products,
+                (SELECT COALESCE(json_agg(m), '[]'::json) FROM (
+                    SELECT payment_method AS method, COUNT(*)::int AS count FROM tx GROUP BY payment_method) m) AS payments,
+                (SELECT COALESCE(json_agg(c), '[]'::json) FROM (
+                    SELECT COALESCE(cashier_name, 'Unknown') AS name, COUNT(*)::int AS count, SUM(total_amount) AS total
+                    FROM tx GROUP BY 1) c) AS cashiers,
+                (SELECT COALESCE(json_agg(b), '[]'::json) FROM (
+                    SELECT COALESCE(store_location, 'Accra Main Branch') AS name, SUM(total_amount) AS total
+                    FROM tx GROUP BY 1) b) AS stores`;
+        const row = (await pool.query(sql, params)).rows[0];
+        res.json({
+            count: row.count, revenue: Number(row.revenue), cost: Number(row.cost),
+            missingCost: row.missing_cost,
+            daily: row.daily.map(d => ({ day: d.day, revenue: Number(d.revenue), cost: Number(d.cost) })),
+            products: row.products.map(p => ({ name: p.name, qty: Number(p.qty), revenue: Number(p.revenue) })),
+            payments: row.payments.map(m => ({ method: m.method, count: m.count })),
+            cashiers: row.cashiers.map(c => ({ name: c.name, count: c.count, total: Number(c.total) })),
+            stores: row.stores.map(b => ({ name: b.name, total: Number(b.total) }))
+        });
+    } catch (err) {
+        console.error('Sales analytics error:', err);
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
 app.get('/transactions/all', authenticateToken, async (req, res) => {
     if (!req.user || (req.user.role !== 'admin' && req.user.role !== 'manager' && req.user.role !== 'ceo')) {
         return res.status(403).json({ message: 'Unauthorized' });
