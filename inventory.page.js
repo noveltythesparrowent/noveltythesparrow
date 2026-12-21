@@ -23,7 +23,7 @@
             return parts.flat();
         }
         let productToDelete = null;
-        let allPurchaseOrders = [];
+        let allPurchaseOrders = []; let poTotal = 0; let poSearchTimer = null;
         let currentUser = null; // Add current user tracking
 
         // Pagination Globals
@@ -31,7 +31,7 @@
         let filteredSuppliers = []; let supPage = 1; let supRows = 10;
         let filteredStock = []; let stockPage = 1; let stockRows = 10;
         let filteredPOs = []; let poPage = 1; let poRows = 10;
-        let filteredReceiving = []; let recvPage = 1; let recvRows = 10;
+        let filteredReceiving = []; let recvPage = 1; let recvRows = 10; let recvTotal = 0;
         let transfers = []; let filteredTransfers = []; let transPage = 1; let transRows = 10; let transTotal = 0;
         let filteredAnalytics = []; let analPage = 1; let analRows = 10;
         let filteredBarcodes = []; let barPage = 1; let barRows = 10;
@@ -67,8 +67,8 @@
         function changeStockPage(d) { stockPage += d; loadInventory(); }
         function changeStockRows() { stockRows = parseInt(document.getElementById('stockRowsPerPage').value); stockPage = 1; loadInventory(); }
         
-        function changePoPage(d) { poPage += d; renderPOTable(); }
-        function changePoRows() { poRows = parseInt(document.getElementById('poRowsPerPage').value); poPage = 1; renderPOTable(); }
+        function changePoPage(d) { poPage += d; loadPOs(); }
+        function changePoRows() { poRows = parseInt(document.getElementById('poRowsPerPage').value); poPage = 1; loadPOs(); }
         
         function changeRecvPage(d) { recvPage += d; renderReceivingTable(); }
         function changeRecvRows() { recvRows = parseInt(document.getElementById('recvRowsPerPage').value); recvPage = 1; renderReceivingTable(); }
@@ -1264,28 +1264,25 @@
         }
 
         function filterPOs() {
-            const input = document.getElementById('poSearch');
-            const filter = input.value.toLowerCase();
-            
-            filteredPOs = allPurchaseOrders.filter(p => {
-                const poId = (p.PO_ID || p.id).toString().toLowerCase();
-                const supplier = (p.supplier_name || '').toLowerCase();
-                return poId.includes(filter) || supplier.includes(filter);
-            });
-            
-            poPage = 1;
-            renderPOTable();
+            clearTimeout(poSearchTimer);
+            poSearchTimer = setTimeout(() => { poPage = 1; loadPOs(); }, 250);
         }
 
         // --- PROCUREMENT FUNCTIONS ---
         async function loadPOs() {
             try {
                 const token = localStorage.getItem('authToken');
-                const res = await fetch('/api/purchase-orders', {
+                const search = document.getElementById('poSearch')?.value.trim() || '';
+                const res = await fetch(`/api/purchase-orders?page=${poPage}&limit=${poRows}&search=${encodeURIComponent(search)}`, {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
-                if (res.ok) allPurchaseOrders = await res.json();
-                filteredPOs = [...allPurchaseOrders];
+                if (res.ok) {
+                    const data = await res.json();
+                    allPurchaseOrders = data.rows;
+                    poTotal = data.total;
+                    poPage = data.page;
+                }
+                filteredPOs = allPurchaseOrders;
             } catch (e) { console.error(e); }
 
             renderPOTable();
@@ -1294,9 +1291,7 @@
 
         function renderPOTable() {
             const tbody = document.getElementById('poTable');
-            const start = (poPage - 1) * poRows;
-            const end = start + poRows;
-            const pageData = filteredPOs.slice(start, end);
+            const pageData = filteredPOs;
             
             tbody.innerHTML = pageData.length ? pageData.map(p => {
                 // Map new schema fields
@@ -1319,28 +1314,36 @@
                     </tr>
                 `;
             }).join('') : '<tr><td colspan="5" style="text-align:center;">No POs found</td></tr>';
-            updatePagination('po', filteredPOs.length, poPage, poRows);
+            updatePagination('po', poTotal, poPage, poRows);
         }
 
+        // Receiving: asks the server for one page of the chosen status and search (debounced)
+        let recvTimer = null;
         function renderReceivingTable() {
+            clearTimeout(recvTimer);
+            recvTimer = setTimeout(loadReceiving, 200);
+        }
+
+        async function loadReceiving() {
+            const token = localStorage.getItem('authToken');
+            const status = document.getElementById('receivingStatusFilter').value;
+            const search = (document.getElementById('receivingSearch').value || '').trim();
+            try {
+                const res = await fetch(`/api/purchase-orders?status=${encodeURIComponent(status)}&search=${encodeURIComponent(search)}&page=${recvPage}&limit=${recvRows}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (!res.ok) throw new Error('Could not load orders');
+                const data = await res.json();
+                filteredReceiving = data.rows;
+                recvTotal = data.total;
+                recvPage = data.page;
+            } catch (e) { console.error(e); }
+            drawReceivingTable();
+        }
+
+        function drawReceivingTable() {
             const recvList = document.getElementById('receivingList');
-            const filterStatus = document.getElementById('receivingStatusFilter').value;
-            const searchText = (document.getElementById('receivingSearch').value || '').toLowerCase();
-
-            filteredReceiving = allPurchaseOrders.filter(p => {
-                const status = p.Status || p.status;
-                const matchesStatus = filterStatus === 'all' ? true : (filterStatus === 'Received' ? status !== 'Pending' : status === 'Pending');
-                
-                const poId = (p.PO_ID || p.id).toString().toLowerCase();
-                const supplier = (p.supplier_name || '').toLowerCase();
-                const matchesSearch = poId.includes(searchText) || supplier.includes(searchText);
-                
-                return matchesStatus && matchesSearch;
-            });
-
-            const start = (recvPage - 1) * recvRows;
-            const end = start + recvRows;
-            const pageData = filteredReceiving.slice(start, end);
+            const pageData = filteredReceiving;
 
             recvList.innerHTML = pageData.length ? pageData.map(p => {
                 const id = p.PO_ID || p.id;
@@ -1366,7 +1369,7 @@
                     </tr>
                 `;
             }).join('') : '<tr><td colspan="6" style="text-align:center; padding:20px; color:#5f6470;">No orders found matching criteria.</td></tr>';
-            updatePagination('recv', filteredReceiving.length, recvPage, recvRows);
+            updatePagination('recv', recvTotal, recvPage, recvRows);
         }
 
         function openPOModal() {
@@ -2278,12 +2281,12 @@
             // 3. POs
             let pendingPOs = 0;
             try {
-                const res = await fetch('/api/purchase-orders', {
+                const res = await fetch('/api/purchase-orders?status=Pending&limit=1', {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
                 if(res.ok) {
                     const pos = await res.json();
-                    pendingPOs = pos.filter(p => (p.Status || p.status) === 'Pending').length;
+                    pendingPOs = pos.total;
                 }
             } catch(e){}
 

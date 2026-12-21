@@ -91,25 +91,41 @@ app.delete('/api/suppliers/:id', authenticateToken, async (req, res) => {
 // --- PROCUREMENT (Purchase Orders) ---
 app.get('/api/purchase-orders', authenticateToken, async (req, res) => {
     try {
-        let query = `
-            SELECT po.*, s.name as supplier_name, b.name as branch_name
-            FROM purchase_orders po 
-            LEFT JOIN suppliers s ON po.supplier_id = s.id 
-            LEFT JOIN branches b ON po.branch_id = b.id
-        `;
-        let params = [];
-
+        const where = [];
+        const params = [];
         if (req.user.role !== 'admin' && req.user.role !== 'ceo' && req.user.store_id) {
-            query += ' WHERE po.branch_id = $1';
             params.push(req.user.store_id);
+            where.push(`po.branch_id = $${params.length}`);
         }
+        // status: Pending, Received (anything not pending) or all
+        const status = String(req.query.status || 'all');
+        if (status === 'Pending') where.push(`po.status = 'Pending'`);
+        else if (status === 'Received') where.push(`po.status IS DISTINCT FROM 'Pending'`);
+        const q = String(req.query.search || '').trim().slice(0, 80).replace(/[%_\\]/g, c => '\\' + c);
+        if (q) {
+            params.push(`%${q}%`);
+            where.push(`(po.id::text ILIKE $${params.length} OR s.name ILIKE $${params.length})`);
+        }
+        const W = where.length ? 'WHERE ' + where.join(' AND ') : '';
+        const FROM = `FROM purchase_orders po
+            LEFT JOIN suppliers s ON po.supplier_id = s.id
+            LEFT JOIN branches b ON po.branch_id = b.id`;
+        const SELECT = `SELECT po.*, s.name as supplier_name, b.name as branch_name`;
 
-        query += ' ORDER BY po.created_at DESC';
-
-        const result = await pool.query(query, params);
-        res.json(result.rows);
+        // Without limit: the whole list, as before
+        if (req.query.limit === undefined) {
+            const result = await pool.query(`${SELECT} ${FROM} ${W} ORDER BY po.created_at DESC`, params);
+            return res.json(result.rows);
+        }
+        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 100);
+        const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+        const total = (await pool.query(`SELECT COUNT(*)::int AS n ${FROM} ${W}`, params)).rows[0].n;
+        const rows = (await pool.query(
+            `${SELECT} ${FROM} ${W} ORDER BY po.created_at DESC LIMIT ${limit} OFFSET ${(page - 1) * limit}`, params)).rows;
+        res.json({ rows, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) });
     } catch (err) { res.status(500).json({ message: 'Server error' }); }
 });
+
 
 app.get('/api/purchase-orders/:id', authenticateToken, async (req, res) => {
     const { id } = req.params;
