@@ -1985,7 +1985,7 @@
                         badge.textContent = profile.status || 'Inactive';
                         badge.style.background = 'rgba(231,76,60,0.2)';
                         badge.style.borderColor = 'rgba(231,76,60,0.4)';
-                        badge.style.color = '#e74c3c';
+                        badge.style.color = '#384898';
                     }
 
                     // Contact form
@@ -2009,9 +2009,9 @@
                         statusDisplay.style.color = '#166534';
                     } else {
                         statusDisplay.innerHTML = '<i class="fas fa-times-circle" style="margin-right: 6px;"></i> ' + (profile.status || 'Inactive');
-                        statusDisplay.style.background = '#fef2f2';
+                        statusDisplay.style.background = '#EEF0FA';
                         statusDisplay.style.borderColor = '#fecaca';
-                        statusDisplay.style.color = '#991b1b';
+                        statusDisplay.style.color = '#182888';
                     }
                 }
             } catch (error) {

@@ -87,11 +87,11 @@
                         statusDiv.innerHTML += '<br><br><strong>Row issues:</strong><br>' + data.results.errors.map(esc).join('<br>');
                     }
                 } else {
-                    statusDiv.style.cssText = 'display:block;margin-top:16px;padding:14px 16px;border-radius:12px;background:#fde7e7;color:#98191c;border:1px solid #f5c2c4';
+                    statusDiv.style.cssText = 'display:block;margin-top:16px;padding:14px 16px;border-radius:12px;background:#EEF0FA;color:#182888;border:1px solid #C7CEEE';
                     statusDiv.textContent = data.message || 'Upload failed';
                 }
             } catch (err) {
-                statusDiv.style.cssText = 'display:block;margin-top:16px;padding:14px 16px;border-radius:12px;background:#fde7e7;color:#98191c;border:1px solid #f5c2c4';
+                statusDiv.style.cssText = 'display:block;margin-top:16px;padding:14px 16px;border-radius:12px;background:#EEF0FA;color:#182888;border:1px solid #C7CEEE';
                 statusDiv.textContent = 'Connection error: ' + err.message;
             } finally {
                 btn.disabled = false;

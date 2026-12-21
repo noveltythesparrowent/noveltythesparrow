@@ -15,8 +15,8 @@
     --ok-tint: #e5f5ec;
     --warn: #8a5200;
     --warn-tint: #fff3dc;
-    --bad: #98191c;
-    --bad-tint: #fde7e7;
+    --bad: #182888;
+    --bad-tint: #EEF0FA;
 }
 
 ::selection { background: var(--wine-tint); color: var(--wine); }

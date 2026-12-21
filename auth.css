@@ -39,7 +39,7 @@ input, button { font: inherit; color: inherit; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .alert-box { display: none; gap: 10px; align-items: flex-start; margin-top: 16px; padding: 12px 14px; border-radius: 12px; font-size: 14px; font-weight: 600; background: #f2f3f5; }
 .alert-box.error, .alert-box.success { display: flex; }
-.alert-box.error { background: #fdeceb; color: #9e180a; } .alert-box.success { background: #e5f5ec; color: #095c33; }
+.alert-box.error { background: #EEF0FA; color: #182888; } .alert-box.success { background: #e5f5ec; color: #095c33; }
 .alert-icon { display: flex; flex: none; margin-top: 2px; }
 .back-link-wrapper { margin-top: 22px; text-align: center; }
 .back-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }

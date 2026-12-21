@@ -9,7 +9,7 @@
     --sidebar-width: 260px;
     --success-color: #108043;
     --warning-color: #b45309;
-    --danger-color: #c42b1c;
+    --danger-color: #182888;
     --border-color: #e1e3e5;
     --transition: all 0.2s ease;
     --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.05);
@@ -250,7 +250,7 @@ header {
 }
 
 .logout-btn:hover {
-    background: #c0392b;
+    background: #384898;
 }
 
 /* Dashboard V3: Data Analytic Professional Grid */
@@ -1109,7 +1109,7 @@ tr:hover {
 }
 
 .delete-btn:hover {
-    color: #c0392b;
+    color: #384898;
 }
 
 .cart-summary {
@@ -1489,7 +1489,7 @@ footer {
 .status-inactive,
 .status-failed {
     background: #fee2e2;
-    color: #991b1b;
+    color: #182888;
 }
 
 .status-unknown {
@@ -1958,7 +1958,7 @@ footer {
 
 .credit-alert {
     background: #fff1f2;
-    color: #be123c;
+    color: #182888;
     padding: 10px;
     border-radius: 6px;
     font-size: 13px;

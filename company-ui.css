@@ -259,7 +259,7 @@ body .main-content #quick-sale :is(.btn-proforma, .btn-invoice):hover {
     cursor: pointer;
 }
 .btn-tax-act:hover { border-color: #182888; color: #182888; }
-.btn-tax-act.danger:hover { border-color: #98191c; background: #fde7e7; color: #98191c; }
+.btn-tax-act.danger:hover { border-color: #182888; background: #EEF0FA; color: #182888; }
 
 /* Tables & Forms */
 body .main-content table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }

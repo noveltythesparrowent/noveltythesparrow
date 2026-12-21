@@ -28,9 +28,9 @@
 }
 
 .message.error {
-    background-color: #fff4f4;
-    color: #c42b1c;
-    border: 1px solid #ffd2cf;
+    background-color: #EEF0FA;
+    color: #182888;
+    border: 1px solid #C7CEEE;
 }
 
 .message.success {

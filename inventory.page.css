@@ -35,7 +35,7 @@
     .stock-badge { padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 600; }
     .stock-ok { background: #e8f5e9; color: #0d7441; }
     .stock-low { background: #fff3e0; color: #e65100; }
-    .stock-negative { background: #ffebee; color: #0f1a5c; border: 1px solid #ef9a9a; }
+    .stock-negative { background: #ffebee; color: #0f1a5c; border: 1px solid #C7CEEE; }
     
     /* Modal */
     .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; z-index: 1000; }
@@ -111,13 +111,13 @@
     }
     
     .btn-export-pdf {
-        color: #b3261e;
+        color: #182888;
         border-color: #ffcdd2;
         background: #fff;
     }
     .btn-export-pdf:hover {
         background: #ffebee;
-        border-color: #ef9a9a;
+        border-color: #C7CEEE;
         color: #0f1a5c;
     }
 

@@ -9,8 +9,8 @@
     --login-accent: #182888;
     --login-accent-hover: #384898;
     --login-focus: rgba(24, 40, 136, 0.18);
-    --login-error-bg: #fdecec;
-    --login-error-text: #a4261b;
+    --login-error-bg: #EEF0FA;
+    --login-error-text: #182888;
     --login-success-bg: #e8f5ee;
     --login-success-text: #106b3b;
 }
@@ -25,8 +25,8 @@
         --login-accent: #384898;
         --login-accent-hover: #182888;
         --login-focus: rgba(56, 72, 152, 0.35);
-        --login-error-bg: #3a1716;
-        --login-error-text: #ffb4ab;
+        --login-error-bg: #1A2352;
+        --login-error-text: #F8A808;
         --login-success-bg: #123324;
         --login-success-text: #9be3b9;
     }
@@ -41,8 +41,8 @@
     --login-accent: #384898;
     --login-accent-hover: #182888;
     --login-focus: rgba(56, 72, 152, 0.35);
-    --login-error-bg: #3a1716;
-    --login-error-text: #ffb4ab;
+    --login-error-bg: #1A2352;
+    --login-error-text: #F8A808;
     --login-success-bg: #123324;
     --login-success-text: #9be3b9;
 }
@@ -73,8 +73,10 @@ body {
     gap: 10px;
     color: var(--login-text);
     text-decoration: none;
-    font-weight: 600;
+    font-weight: 700;
     font-size: 16px;
+    padding-bottom: 6px;
+    border-bottom: 3px solid #F8A808;
 }
 .brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--login-accent); }
 .brand-mark img { display: block; }
@@ -84,6 +86,7 @@ body {
     max-width: 400px;
     background: var(--login-card);
     border: 1px solid var(--login-border);
+    border-top: 4px solid #F8A808;
     border-radius: 16px;
     padding: 32px;
     box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 8px 24px rgba(16, 24, 40, 0.06);

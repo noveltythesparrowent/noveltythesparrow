@@ -155,7 +155,7 @@
             $(kind + 'Rows').innerHTML = lines[kind].map((l, i) => {
                 const before = running[l.id] ?? Number(l.warehouse ?? 0);
                 const after = running[l.id] = before + sign * l.qty;
-                const counts = `<td class="num">${before}</td><td class="num"${after < 0 ? ' style="color:#b3261e;font-weight:700"' : ''}>${after}</td>`;
+                const counts = `<td class="num">${before}</td><td class="num"${after < 0 ? ' style="color:#182888;font-weight:700"' : ''}>${after}</td>`;
                 return `<tr><td>${esc(l.name)}</td><td class="num">${l.qty}</td>${kind === 'receive'
                     ? `<td>${esc(l.batch || '')}</td><td>${esc(l.expiry || '')}</td>${counts}`
                     : `${counts}<td class="num">${l.at?.[$('sShop').value] ?? 0}</td>`}<td style="text-align:right"><button type="button" class="btn small" data-remove="${kind}" data-i="${i}">Remove</button></td></tr>`;

@@ -3195,7 +3195,7 @@
                 return `
                     <tr>
                         <td data-label="Receipt #" style="padding: 15px;">
-                            <strong style="color: #f44336;">${r.receipt_number}</strong>
+                            <strong style="color: #384898;">${r.receipt_number}</strong>
                         </td>
                         <td data-label="Date" style="padding: 15px;">${date}</td>
                         <td data-label="Customer" style="padding: 15px;">${r.customer_name || 'Walk-in'}</td>
@@ -3205,7 +3205,7 @@
                                 ${itemsList.length > 100 ? itemsList.substring(0, 100) + '...' : itemsList}
                             </div>
                         </td>
-                        <td data-label="Return Amount" style="padding: 15px; text-align: right; font-weight: 600; color: #f44336;">
+                        <td data-label="Return Amount" style="padding: 15px; text-align: right; font-weight: 600; color: #384898;">
                             ${formatCurrency(r.total_amount || 0)}
                         </td>
                         <td data-label="Original Sale" style="padding: 15px;">

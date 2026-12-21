@@ -332,7 +332,7 @@
         .tx-cols label { min-height: 30px; }
         .tx-empty { color: #5f6470; }
         .tx-status { margin: 8px 20px 0; font-size: 13px; color: #5f6470; min-height: 18px; }
-        .tx-status.bad { color: #9b1c1c; font-weight: 700; }
+        .tx-status.bad { color: #182888; font-weight: 700; }
         .tx-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px 18px; border-top: 1px solid #eceef1; margin-top: 8px; }
         .tx-btn { font: inherit; font-weight: 700; min-height: 42px; padding: 0 16px; border-radius: 10px; border: 1px solid #c9ccd4; background: #fff; color: #14161b; cursor: pointer; }
         .tx-btn.tx-main { background: #182888; border-color: #182888; color: #fff; }

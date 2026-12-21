@@ -4,7 +4,7 @@
 /* Shared brand layer for pages that keep their own layout */
 :root { --p-sidebar-bg: #182888 !important; --p-sidebar-surface: #0f1a5c; --p-sidebar-active: #182888; --p-sidebar-border: #384898; --p-sidebar-text: #FFFFFF; --p-sidebar-text-muted: #E2E8F8; --p-sidebar-text-subdued: #CBD5EE; --p-color-primary: #182888; --p-color-primary-hover: #0f1a5c; --p-font-family: 'Jakarta', system-ui, sans-serif; }
 body, button, input, select, textarea, * { font-family: 'Jakarta', system-ui, -apple-system, 'Segoe UI', sans-serif; }
-body > header, .showcase-brand, .mobile-brand-header, .header-brand, .sidebar .brand { background: linear-gradient(180deg, #182888, #0f1a5c) !important; }
+body > header, .showcase-brand, .mobile-brand-header, .header-brand, .sidebar .brand { background: linear-gradient(180deg, #182888, #0f1a5c) !important; border-bottom: 3px solid #F8A808 !important; }
 body > header { color: #fff !important; }
 body > header :is(.user-menu, #dateTime, .nav-link) { color: #FFFFFF !important; }
 .showcase-brand, .mobile-brand-header, .header-brand { padding: 12px 18px !important; border-radius: 12px; }

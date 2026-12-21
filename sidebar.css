@@ -532,7 +532,7 @@ table .status-cancelled,
 table .status-outstock,
 table .status-failed,
 table .badge-outstock {
-    background-color: #fde8e8 !important;
+    background-color: #EEF0FA !important;
     color: #182888 !important;
     border: 1px solid transparent !important;
 }
