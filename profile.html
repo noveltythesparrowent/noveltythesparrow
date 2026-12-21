@@ -364,31 +364,37 @@
     <footer>&copy;&#xFE0F; 2026 Footprint. All rights reserved. Developed with &#x2764;&#xFE0F; by <a href="https://www.whitsun.io" target="_blank" rel="noopener">Whitsun Systems</a></footer>
 
     <script>
-        const userStr = localStorage.getItem('currentUser');
-        if (!userStr) window.location.href = '/';
+        const userStr = localStorage.getItem('currentUser') || localStorage.getItem('companyUser');
+        if (!userStr) {
+            window.location.replace('/login');
+            throw new Error('No active user');
+        }
         const user = JSON.parse(userStr);
+        const role = String(user.role || user.type || (user.company_id ? 'company' : '')).toLowerCase().trim();
+        const ALLOWED_PROFILE_ROLES = ['warehouse', 'ceo', 'admin', 'manager', 'store_manager', 'cashier', 'teller', 'company', 'business_client'];
 
-        // Handle role-based redirection if needed
-        if (user.role === 'admin') {
-            // Admin can stay on profile page
-        } else if (user.role === 'cashier' || user.role === 'teller') {
-            // Cashiers/tellers can stay on profile page
-        } else {
-            // Unknown role, redirect to login
-            window.location.href = 'login';
+        if (!ALLOWED_PROFILE_ROLES.includes(role)) {
+            window.location.replace('/login');
+            throw new Error('Unauthorized role');
         }
 
-        document.getElementById('displayName').textContent = user.name;
-        document.getElementById('displayRole').textContent = user.role;
-        document.getElementById('displayEmail').textContent = user.email;
-        document.getElementById('displayStore').textContent = user.store_location || 'Not Assigned';
+        document.getElementById('displayName').textContent = user.name || user.company_name || user.email || 'User';
+        document.getElementById('displayRole').textContent = role.replace(/_/g, ' ');
+        document.getElementById('displayEmail').textContent = user.email || '—';
+        document.getElementById('displayStore').textContent = user.store_location || (role === 'ceo' ? 'All Locations' : role === 'warehouse' ? 'Warehouse' : 'Not Assigned');
 
         async function goBack() {
-            const token = localStorage.getItem('authToken');
-            if (user.role === 'admin' || user.role === 'manager') {
+            const token = localStorage.getItem('authToken') || localStorage.getItem('companyToken');
+            if (role === 'ceo') {
+                window.location.href = 'ceo-portal';
+            } else if (role === 'warehouse') {
+                window.location.href = 'warehouse';
+            } else if (role === 'company' || role === 'business_client') {
+                window.location.href = 'company-portal';
+            } else if (role === 'admin' || role === 'manager' || role === 'store_manager') {
                 window.location.href = 'dashboard';
             } else {
-                // For cashiers, check if a shift is active
+                // For cashiers/tellers, check if a shift is active
                 try {
                     const res = await fetch('/api/shifts/active', {
                         headers: { 'Authorization': `Bearer ${token}` }
