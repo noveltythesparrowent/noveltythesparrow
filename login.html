@@ -20,129 +20,56 @@
 
 <body>
 
-<div class="auth-split-layout">
-    <!-- LEFT HALF: Professional Enterprise Retail Showcase -->
-    <div class="auth-showcase-panel">
-        <div></div>
-        <div class="showcase-brand"><img src="logo-mark.png" alt=""><span>Novelty The Sparrow</span></div>
-        <div class="showcase-hero">
-            <img src="logo-mark.png" alt="Novelty The Sparrow">
-            <p>Sales, stock and shifts for the shop, in one place.</p>
-            <ul class="showcase-points">
-                <li><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>Take sales at the till</li>
-                <li><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></span>Keep stock right across shops</li>
-                <li><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Open and close your shift</li>
-            </ul>
-        </div>
-        <div class="showcase-footer">
-            <nav><a href="help">Help</a><a href="privacy">Privacy</a><a href="terms">Terms</a></nav>
-            <span>&copy; 2026 Novelty The Sparrow</span>
-        </div>
-    </div>
+<main class="login-shell">
+    <a class="login-brand" href="/login" aria-label="Novelty The Sparrow">
+        <span class="brand-mark"><img src="logo-mark.png" alt="" width="22" height="22"></span>
+        <span>Novelty The Sparrow</span>
+    </a>
 
-    <!-- RIGHT HALF: Shopify Polaris Login Form Panel -->
-    <div class="auth-form-panel">
-        <div class="auth-form-container">
-            <!-- Mobile Brand Header -->
-            <div class="mobile-brand-header">
-                <img src="logo-mark.png" alt="Novelty The Sparrow">
-            </div>
+    <section class="login-card" aria-labelledby="loginTitle">
+        <h1 id="loginTitle">Sign in</h1>
+        <p class="login-sub">Enter your details to open your workspace.</p>
 
-            <!-- Main Auth Card -->
-            <div class="auth-card">
-                <h1 class="auth-title">Sign in</h1>
-                <p class="auth-subtitle">Use your staff email or username and your password.</p>
-
-                <!-- Login Form -->
-                <form id="loginForm" onsubmit="return false;">
-                    <!-- Email Field -->
-                    <div class="form-group">
-                        <div class="form-label-row">
-                            <label for="email" class="form-label">Email or username</label>
-                        </div>
-                        <div class="input-wrapper">
-                            <span class="input-icon">
-                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <rect x="2" y="4" width="20" height="16" rx="2"></rect>
-                                    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
-                                </svg>
-                            </span>
-                            <input 
-                                id="email" 
-                                type="text" 
-                                class="form-input" 
-                                placeholder="name@noveltythesparrow.com or username" 
-                                autocomplete="username" 
-                                autocapitalize="none" 
-                                spellcheck="false" 
-                                required 
-                                autofocus
-                            >
-                        </div>
-                    </div>
-
-                    <!-- Password Field -->
-                    <div class="form-group">
-                        <div class="form-label-row">
-                            <label for="password" class="form-label">Password</label>
-                            <a href="forgot-password" class="forgot-link">Forgot password?</a>
-                        </div>
-                        <div class="input-wrapper">
-                            <span class="input-icon">
-                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                                </svg>
-                            </span>
-                            <input 
-                                id="password" 
-                                type="password" 
-                                class="form-input password-input" 
-                                placeholder="••••••••••••" 
-                                autocomplete="current-password" 
-                                required
-                            >
-                            <button 
-                                type="button" 
-                                id="togglePasswordBtn" 
-                                class="toggle-password-btn" 
-                                onclick="toggleVisibility('password')" 
-                                aria-label="Toggle password visibility"
-                            >
-                                <!-- Eye icon -->
-                                <svg id="eyeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
-                                    <circle cx="12" cy="12" r="3"></circle>
-                                </svg>
-                                <!-- Eye-off icon (hidden by default) -->
-                                <svg id="eyeOffIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;">
-                                    <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path>
-                                    <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path>
-                                    <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path>
-                                    <line x1="2" y1="2" x2="22" y2="22"></line>
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Submit Button -->
-                    <button type="submit" id="loginBtn" class="submit-btn">
-                        <span class="btn-spinner" id="btnSpinner"></span>
-                        <span id="btnText">Sign in</span>
-                    </button>
-                </form>
-
-                <!-- Status Alert Box -->
-                <div id="msg" class="alert-box" role="alert">
-                    <span class="alert-icon" id="alertIcon"></span>
-                    <span id="alertText"></span>
+        <form id="loginForm" novalidate>
+            <div class="field">
+                <label for="email">Email or username</label>
+                <div class="control">
+                    <svg class="lead" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>
+                    <input id="email" type="text" placeholder="you@noveltythesparrow.com" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus>
                 </div>
-
-                <p class="auth-help">Can't get in? Ask your manager to reset your password.</p>
             </div>
+
+            <div class="field">
+                <label for="password">Password</label>
+                <div class="control">
+                    <svg class="lead" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                    <input id="password" type="password" class="password-input" placeholder="Enter your password" autocomplete="current-password">
+                    <button type="button" id="togglePasswordBtn" class="toggle-password-btn" onclick="toggleVisibility('password')" aria-label="Show or hide password">
+                        <svg id="eyeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                        <svg id="eyeOffIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path><line x1="2" y1="2" x2="22" y2="22"></line></svg>
+                    </button>
+                </div>
+            </div>
+
+            <button type="submit" id="loginBtn" class="submit-btn">
+                <span class="btn-spinner" id="btnSpinner"></span>
+                <span id="btnText">Sign in</span>
+            </button>
+        </form>
+
+        <div id="msg" class="alert-box" role="alert">
+            <span class="alert-icon" id="alertIcon"></span>
+            <span id="alertText"></span>
         </div>
-    </div>
-</div>
+
+        <p class="login-help">Can't get in? Ask your manager to reset your password.</p>
+    </section>
+
+    <footer class="login-foot">
+        <nav><a href="help">Help</a><a href="privacy">Privacy</a><a href="terms">Terms</a></nav>
+        <span>&copy; 2026 Novelty The Sparrow</span>
+    </footer>
+</main>
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {

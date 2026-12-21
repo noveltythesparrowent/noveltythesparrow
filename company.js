@@ -287,6 +287,85 @@ function register(app, { pool, authenticateToken, inTransaction, logActivity }) 
         } catch (err) { fail(res, err); }
     });
 
+    // Proforma and transaction lists: filters, sort and paging run in the database. The totals
+    // (KPI cards) and the filter choices always cover all of the company's rows, not just the page.
+    const TAB = {
+        proforma: {
+            from: 'proforma_invoices p', cols: 'p.*', owner: 'p.created_by', date: 'p.issue_date', choice: 'p.status',
+            search: ['p.invoice_number', 'p.client_name', 'p.notes'],
+            sort: { invoice_number: 'p.invoice_number', client_name: 'p.client_name', issue_date: 'p.issue_date', expiry_date: 'p.expiry_date', total_amount: 'p.total_amount', status: 'p.status' },
+            order: 'p.issue_date DESC, p.id DESC'
+        },
+        transactions: {
+            from: 'company_transactions ct LEFT JOIN sales_invoices si ON ct.invoice_id = si.id', cols: 'ct.*, si.invoice_number', owner: 'ct.created_by', date: 'ct.created_at', choice: 'ct.transaction_type',
+            search: ['si.invoice_number', 'ct.transaction_type', 'ct.amount'],
+            sort: { created_at: 'ct.created_at', invoice_number: 'si.invoice_number', transaction_type: 'ct.transaction_type', amount: 'ct.amount' },
+            order: 'ct.created_at DESC, ct.id DESC'
+        }
+    };
+    const DAY = /^\d{4}-\d{2}-\d{2}$/;
+    const tabTotals = async (db, userId, kind) => {
+        if (kind === 'proforma') {
+            const summary = (await db.query(
+                `SELECT COUNT(*)::int AS count, COALESCE(SUM(total_amount), 0) AS value,
+                 COALESCE(SUM(total_amount) FILTER (WHERE status = 'Completed'), 0) AS converted,
+                 COUNT(*) FILTER (WHERE expiry_date < CURRENT_DATE AND status <> 'Completed')::int AS expired
+                 FROM proforma_invoices WHERE created_by = $1`, [userId])).rows[0];
+            const choices = (await db.query(
+                'SELECT DISTINCT status FROM proforma_invoices WHERE created_by = $1 AND status IS NOT NULL ORDER BY status', [userId])).rows.map(r => r.status);
+            return { summary, choices };
+        }
+        const summary = (await db.query(
+            `SELECT COUNT(*)::int AS count, COALESCE(SUM(amount), 0) AS total,
+             COALESCE(SUM(amount) FILTER (WHERE created_at >= date_trunc('month', CURRENT_DATE)), 0) AS month
+             FROM company_transactions WHERE created_by = $1`, [userId])).rows[0];
+        const choices = (await db.query(
+            'SELECT DISTINCT transaction_type FROM company_transactions WHERE created_by = $1 AND transaction_type IS NOT NULL ORDER BY transaction_type', [userId])).rows.map(r => r.transaction_type);
+        return { summary, choices };
+    };
+    const pagedTab = async (db, user, req, kind) => {
+        const t = TAB[kind], q = req.query, args = [user.id], where = [`${t.owner} = $1`];
+        const arg = v => { args.push(v); return `$${args.length}`; };
+        const choice = String(q.status ?? q.type ?? '').trim().slice(0, 60);
+        if (choice) {
+            if (kind === 'proforma' && choice === 'Expired') where.push("p.expiry_date < CURRENT_DATE AND p.status <> 'Completed'");
+            else where.push(`${t.choice} = ${arg(choice)}`);
+        }
+        if (DAY.test(q.from || '')) where.push(`${t.date}::date >= ${arg(q.from)}::date`);
+        if (DAY.test(q.to || '')) where.push(`${t.date}::date <= ${arg(q.to)}::date`);
+        const search = String(q.search || '').trim().slice(0, 100);
+        if (search) { const p = arg(`%${search}%`); where.push(`(${t.search.map(c => `${c}::text ILIKE ${p}`).join(' OR ')})`); }
+        const sortCol = t.sort[q.key];
+        const order = sortCol ? `${sortCol} ${q.dir === 'asc' ? 'ASC' : 'DESC'} NULLS LAST, ${t.order}` : t.order;
+        const base = `FROM ${t.from} WHERE ${where.join(' AND ')}`;
+        if (q.limit === undefined || q.limit === 'all') return (await db.query(`SELECT ${t.cols} ${base} ORDER BY ${order}`, args)).rows;
+        const limit = Math.min(Math.max(parseInt(q.limit, 10) || 10, 1), 200);
+        const page = Math.max(parseInt(q.page, 10) || 1, 1);
+        const total = (await db.query(`SELECT COUNT(*)::int AS n ${base}`, args)).rows[0].n;
+        const rows = (await db.query(`SELECT ${t.cols} ${base} ORDER BY ${order} LIMIT ${limit} OFFSET ${(page - 1) * limit}`, args)).rows;
+        const { summary, choices } = await tabTotals(db, user.id, kind);
+        return { rows, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)), summary, choices };
+    };
+
+    // Paged list: with ?limit=N returns { rows, total, page, limit, pages } and filters by ?search=;
+    // without a limit (or limit=all) returns the plain array, as before.
+    const listPage = async (db, req, build, params, searchCols, order) => {
+        const q = String(req.query.search || '').trim().slice(0, 100);
+        const args = [...params];
+        let where = '';
+        if (q) {
+            args.push(`%${q}%`);
+            where = ` AND (${searchCols.map(c => `${c}::text ILIKE $${args.length}`).join(' OR ')})`;
+        }
+        const base = build(where);
+        if (req.query.limit === undefined || req.query.limit === 'all') return (await db.query(`${base} ORDER BY ${order}`, args)).rows;
+        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 25, 1), 200);
+        const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+        const total = (await db.query(`SELECT COUNT(*)::int AS n FROM (${base}) x`, args)).rows[0].n;
+        const rows = (await db.query(`${base} ORDER BY ${order} LIMIT ${limit} OFFSET ${(page - 1) * limit}`, args)).rows;
+        return { rows, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) };
+    };
+
     // ---- the company's own portal ----
     get('/api/company/dashboard', dashboard);
     get('/api/company/settings', settingsFor);
@@ -297,15 +376,16 @@ function register(app, { pool, authenticateToken, inTransaction, logActivity }) 
             `INSERT INTO company_settings (company_user_id, data) VALUES ($1, $2)
              ON CONFLICT (company_user_id) DO UPDATE SET data = company_settings.data || $2`, [user.id, JSON.stringify(data)]);
     });
-    get('/api/company/customers', async (db, user) => (await db.query(
-        `SELECT id, name, phone, email, status, credit_limit, current_balance, account_number FROM customers
-         WHERE company_user_id = $1 AND deleted_at IS NULL ORDER BY name`, [user.id])).rows);
+    get('/api/company/customers', (db, user, req) => listPage(db, req,
+        w => `SELECT id, name, phone, email, status, credit_limit, current_balance, account_number FROM customers
+         WHERE company_user_id = $1 AND deleted_at IS NULL${w}`, [user.id], ['name', 'phone', 'email'], 'name'));
     for (const [path, table, items, key] of [
         ['proforma-invoices', 'proforma_invoices', 'proforma_invoice_items', 'proforma_id'],
         ['sales-invoices', 'sales_invoices', 'sales_invoice_items', 'invoice_id']
     ]) {
-        get(`/api/company/${path}`, async (db, user) =>
-            (await db.query(`SELECT * FROM ${table} WHERE created_by = $1 ORDER BY issue_date DESC`, [user.id])).rows);
+        get(`/api/company/${path}`, path === 'proforma-invoices'
+            ? (db, user, req) => pagedTab(db, user, req, 'proforma')
+            : (db, user, req) => listPage(db, req, w => `SELECT * FROM ${table} WHERE created_by = $1${w}`, [user.id], ['invoice_number'], 'issue_date DESC'));
         get(`/api/company/${path}/:id`, async (db, user, req) => {
             const row = (await db.query(`SELECT * FROM ${table} WHERE id = $1 AND created_by = $2`, [id(req.params.id), user.id])).rows[0];
             if (!row) throw new CompanyError('Not found', 404);
@@ -313,9 +393,7 @@ function register(app, { pool, authenticateToken, inTransaction, logActivity }) 
             return row;
         });
     }
-    get('/api/company/transactions', async (db, user) => (await db.query(
-        `SELECT ct.*, si.invoice_number FROM company_transactions ct LEFT JOIN sales_invoices si ON ct.invoice_id = si.id
-         WHERE ct.created_by = $1 ORDER BY ct.created_at DESC`, [user.id])).rows);
+    get('/api/company/transactions', (db, user, req) => pagedTab(db, user, req, 'transactions'));
     change('post', '/api/company/quick-sale', 'COMPANY_QUICK_SALE', (db, user, req) => quickSale(db, user, req.body));
     change('post', '/api/company/proforma-invoices/:id/send', 'COMPANY_PROFORMA_SENT', async (db, user, req) => {
         const quote = await ownProforma(db, user, req.params.id, 'FOR UPDATE');

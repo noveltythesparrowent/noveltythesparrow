@@ -15,9 +15,10 @@
     if (typeof window === 'undefined') return;
 
     const DB_NAME = 'footprint_pos_offline_db';
-    const DB_VERSION = 2; // 2: products saved by id, so products that share a barcode are all kept
+    const DB_VERSION = 3; // 2: products saved by id, so products that share a barcode are all kept; 3: customer cache
     const TX_STORE = 'offline_transactions';
     const CATALOG_STORE = 'cached_catalog';
+    const CUSTOMER_STORE = 'cached_customers';
 
     let dbPromise = null;
 
@@ -46,6 +47,7 @@
                     catStore.createIndex('barcode', 'barcode', { unique: false });
                     catStore.createIndex('name', 'name', { unique: false });
                 }
+                if (!db.objectStoreNames.contains(CUSTOMER_STORE)) db.createObjectStore(CUSTOMER_STORE, { keyPath: 'id' });
             };
 
             req.onsuccess = function(e) {
@@ -267,6 +269,33 @@
         });
     }
 
+    /**
+     * Customer list kept on the till, so the customer picker opens at once and still works offline
+     */
+    async function cacheCustomers(customers) {
+        if (!Array.isArray(customers)) return;
+        try {
+            const db = await openDb();
+            const tx = db.transaction(CUSTOMER_STORE, 'readwrite');
+            const store = tx.objectStore(CUSTOMER_STORE);
+            store.clear();
+            for (const c of customers) {
+                if (c && c.id !== undefined && c.id !== null) store.put(c);
+            }
+        } catch (e) {
+            console.warn('Could not cache customers in IndexedDB:', e);
+        }
+    }
+
+    async function getCachedCustomers() {
+        const db = await openDb();
+        return new Promise((resolve, reject) => {
+            const req = db.transaction(CUSTOMER_STORE, 'readonly').objectStore(CUSTOMER_STORE).getAll();
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = (e) => reject(e.target.error);
+        });
+    }
+
     // Auto-sync on connection recovery
     window.addEventListener('online', () => {
         setTimeout(() => syncOfflineQueue(), 1200);
@@ -285,6 +314,8 @@
         cacheProducts,
         getCachedProduct,
         getCachedProducts,
+        cacheCustomers,
+        getCachedCustomers,
         generateUUID
     };
 

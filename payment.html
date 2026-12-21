@@ -401,9 +401,6 @@
                     // Load customer info if attached
                     if (data.customer_id) {
                         loadCustomer(data.customer_id);
-                    } else {
-                        // If no customer attached, load all for search
-                        loadAllCustomers();
                     }
                 })
                 .catch(err => {
@@ -424,14 +421,36 @@
                 });
         }
 
-        function loadAllCustomers() {
-            const token = localStorage.getItem('authToken');
-            fetch('/api/customers', { headers: { 'Authorization': `Bearer ${token}` } })
-                .then(res => res.json())
-                .then(data => {
-                    allCreditCustomers = data;
-                })
-                .catch(e => console.error("Error loading customers", e));
+        // Credit customers are searched on the server as the cashier types (only matches are downloaded)
+        let creditSearchTimer = null, creditSearchSeq = 0;
+        function searchCreditCustomers() {
+            clearTimeout(creditSearchTimer);
+            creditSearchTimer = setTimeout(runCreditCustomerSearch, 200);
+        }
+        async function runCreditCustomerSearch() {
+            const query = document.getElementById('creditSearchInput').value.trim();
+            const list = document.getElementById('creditSearchResults');
+            if (query.length < 1) {
+                list.style.display = 'none';
+                return;
+            }
+            const seq = ++creditSearchSeq;
+            let matches = [];
+            try {
+                const token = localStorage.getItem('authToken');
+                const res = await fetch(`/api/customers/page?limit=20&page=1&q=${encodeURIComponent(query)}`, { headers: { 'Authorization': `Bearer ${token}` } });
+                if (!res.ok) throw new Error('Search failed');
+                matches = ((await res.json()).rows || []).filter(c => c.status === 'Active' || !c.status);
+            } catch (e) { console.error('Error searching customers', e); }
+            if (seq !== creditSearchSeq) return; // a newer search has started
+            allCreditCustomers = matches;
+            list.innerHTML = matches.map(c => `
+                <div class="customer-item" onclick="selectCreditCustomer(${Number(c.id)})">
+                    <strong>${String(c.name ?? '').replace(/[<>]/g, '')}</strong>
+                    <span>${String(c.phone ?? '').replace(/[<>]/g, '')}</span>
+                </div>
+            `).join('');
+            list.style.display = matches.length ? 'block' : 'none';
         }
 
         let selectedMethod = 'cash';
@@ -442,9 +461,6 @@
                 return;
             }
             
-            if (method === 'credit' && allCreditCustomers.length === 0) {
-                loadAllCustomers();
-            }
 
             selectedMethod = method;
             console.log(`🏪 Payment method selected: ${method.toUpperCase()}`);
@@ -507,31 +523,6 @@
                     }
                 }
             }
-        }
-
-        function searchCreditCustomers() {
-            const query = document.getElementById('creditSearchInput').value.toLowerCase();
-            const list = document.getElementById('creditSearchResults');
-            
-            if (query.length < 1) {
-                list.style.display = 'none';
-                return;
-            }
-            
-            const matches = allCreditCustomers.filter(c => 
-                (c.name.toLowerCase().includes(query) || 
-                (c.phone && c.phone.includes(query))) &&
-                (c.status === 'Active' || !c.status)
-            );
-            
-            list.innerHTML = matches.map(c => `
-                <div class="customer-item" onclick="selectCreditCustomer(${c.id})">
-                    <strong>${c.name}</strong>
-                    <span>${c.phone || ''}</span>
-                </div>
-            `).join('');
-            
-            list.style.display = matches.length ? 'block' : 'none';
         }
 
         function selectCreditCustomer(id) {

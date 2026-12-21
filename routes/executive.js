@@ -220,11 +220,27 @@ app.get('/api/ceo/approvals/credit-customers', authenticateToken, async (req, re
     }
 });
 
-// 5b. Credit Approval History
+// 5b. Credit Approval History: the newest 200 (the totals come from /summary, which covers every account)
+const CREDIT_HISTORY_SQL = "FROM customers WHERE status IN ('Active', 'Rejected') AND deleted_at IS NULL";
+app.get('/api/ceo/approvals/summary', authenticateToken, async (req, res) => {
+    if (req.user.role !== 'admin' && req.user.role !== 'ceo') return res.status(403).json({ message: 'Unauthorized' });
+    try {
+        const result = await pool.query(`
+            SELECT COUNT(*)::int AS total,
+                   COUNT(*) FILTER (WHERE status = 'Active')::int AS active,
+                   COALESCE(SUM(credit_limit) FILTER (WHERE status = 'Active'), 0) AS approved_limit,
+                   COALESCE(SUM(current_balance), 0) AS owed
+            ${CREDIT_HISTORY_SQL}`);
+        res.json(result.rows[0]);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: "Server error" });
+    }
+});
 app.get('/api/ceo/approvals/history', authenticateToken, async (req, res) => {
     if (req.user.role !== 'admin' && req.user.role !== 'ceo') return res.status(403).json({ message: 'Unauthorized' });
     try {
-        const result = await pool.query("SELECT * FROM customers WHERE status IN ('Active', 'Rejected') AND deleted_at IS NULL ORDER BY created_at DESC");
+        const result = await pool.query(`SELECT * ${CREDIT_HISTORY_SQL} ORDER BY created_at DESC LIMIT 200`);
         await logActivity(req, 'VIEW_CEO_APPROVALS_HISTORY');
         res.json(result.rows);
     } catch (err) {

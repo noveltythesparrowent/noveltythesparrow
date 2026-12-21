@@ -42,38 +42,30 @@
         }
         let salesRangeBound = false;
 
+        // The page's totals, series and breakdowns are worked out on the server for the chosen period
+        let salesAgg = null;
         async function loadSalesData() {
-            let transactions = [];
             try {
                 const token = localStorage.getItem('authToken');
-                const res = await fetch('/transactions/all' + salesRangeQuery(document.getElementById('salesRange')?.value || '30'), {
+                const query = salesRangeQuery(document.getElementById('salesRange')?.value || '30');
+                const res = await fetch('/api/sales/analytics' + (query ? query + '&' : '?') + 'exclude_returns=1', {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
-                if (res.ok) transactions = await res.json();
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                salesAgg = await res.json();
             } catch (e) {
-                console.error("Error loading transactions:", e);
+                console.error("Error loading sales analytics:", e);
+                salesAgg = null;
             }
-            if (transactions.length === 0) transactions = JSON.parse(localStorage.getItem('transactions')) || [];
-            allSalesTxns = transactions.filter(t => !t.is_return);
             renderSalesAnalytics();
             if (!salesRangeBound) { salesRangeBound = true; document.getElementById('salesRange')?.addEventListener('change', loadSalesData); }
         }
 
         function renderSalesAnalytics() {
             const mode = document.getElementById('salesRange')?.value || '30';
-            const now = new Date();
-            const cutoff = new Date(now);
-            if (mode === '7') cutoff.setDate(now.getDate() - 6);
-            else if (mode === '30') cutoff.setDate(now.getDate() - 29);
-            else if (mode === 'month') cutoff.setDate(1);
-            cutoff.setHours(0, 0, 0, 0);
-
-            const transactions = mode === 'all'
-                ? allSalesTxns
-                : allSalesTxns.filter(t => new Date(t.created_at || t.date) >= cutoff);
-
-            const totalRev = transactions.reduce((s, t) => s + (parseFloat(t.total_amount || t.total || 0) || 0), 0);
-            const count = transactions.length;
+            const agg = salesAgg || { count: 0, revenue: 0, daily: [], products: [], payments: [] };
+            const totalRev = Number(agg.revenue || 0);
+            const count = Number(agg.count || 0);
             document.getElementById('kRev').textContent = formatCurrency(totalRev);
             document.getElementById('kCount').textContent = count.toLocaleString();
             document.getElementById('kAvg').textContent = formatCurrency(count ? totalRev / count : 0);
@@ -84,44 +76,27 @@
                 d.setDate(d.getDate() - i);
                 return d;
             }).reverse();
-
-            const salesData = daysList.map(d => {
-                const ds = d.toDateString();
-                return allSalesTxns
-                    .filter(t => new Date(t.created_at || t.date).toDateString() === ds)
-                    .reduce((sum, t) => sum + parseFloat(t.total_amount || t.total || 0), 0);
-            });
+            const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            const revenueByDay = Object.fromEntries((agg.daily || []).map(d => [String(d.day).slice(0, 10), Number(d.revenue || 0)]));
+            const salesData = daysList.map(d => revenueByDay[isoDay(d)] || 0);
 
             const productStats = {};
             const productUnits = {};
-            transactions.forEach(t => {
-                let items = t.items;
-                if (typeof items === 'string') { try { items = JSON.parse(items); } catch { items = []; } }
-                if (Array.isArray(items)) {
-                    let txnSubtotal = parseFloat(t.subtotal || 0);
-                    if (txnSubtotal <= 0) txnSubtotal = items.reduce((sum, i) => sum + ((parseFloat(i.price) || 0) * (parseFloat(i.qty) || 1)), 0);
-                    const txnTotal = parseFloat(t.total_amount || 0);
-                    const ratio = (txnSubtotal > 0 && txnTotal > 0) ? (txnTotal / txnSubtotal) : 1;
-                    items.forEach(item => {
-                        const qty = parseFloat(item.qty) || 1;
-                        const itemTotal = ((parseFloat(item.price) || 0) * qty) * ratio;
-                        const name = item.name || 'Item';
-                        productStats[name] = (productStats[name] || 0) + itemTotal;
-                        productUnits[name] = (productUnits[name] || 0) + qty;
-                    });
-                }
+            (agg.products || []).forEach(p => {
+                productStats[p.name] = Number(p.revenue || 0);
+                productUnits[p.name] = Number(p.qty || 0);
             });
-
             const sortedProducts = Object.entries(productStats).sort((a, b) => b[1] - a[1]);
             const topProducts = sortedProducts.slice(0, 5);
 
             const payments = { 'Cash': 0, 'MoMo': 0, 'Card': 0, 'Credit': 0 };
-            transactions.flatMap(t => Array.isArray(t.payments) && t.payments.length ? t.payments : [{ method: t.payment_method || t.paymentMethod }]).forEach(part => {
+            (agg.payments || []).forEach(part => {
                 const method = String(part.method || 'Cash').toLowerCase();
-                if (method === 'momo' || method.includes('mobile')) payments['MoMo']++;
-                else if (method === 'card') payments['Card']++;
-                else if (method === 'credit') payments['Credit']++;
-                else payments['Cash']++;
+                const n = Number(part.count || 0);
+                if (method === 'momo' || method.includes('mobile')) payments['MoMo'] += n;
+                else if (method === 'card') payments['Card'] += n;
+                else if (method === 'credit') payments['Credit'] += n;
+                else payments['Cash'] += n;
             });
 
             const topMethod = Object.entries(payments).sort((a, b) => b[1] - a[1])[0];

@@ -129,6 +129,11 @@
                 </thead>
                 <tbody id="customerRows"><tr><td colspan="7">Loading customers…</td></tr></tbody>
             </table>
+            <div style="display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap">
+                <button type="button" id="custPrev" disabled style="min-height:40px;padding:0 14px;border:1px solid #c9ccd4;border-radius:10px;background:#fff;font-weight:700">Previous</button>
+                <span id="custPageInfo" style="font-size:13px;color:#5b606c">Page 1 of 1</span>
+                <button type="button" id="custNext" disabled style="min-height:40px;padding:0 14px;border:1px solid #c9ccd4;border-radius:10px;background:#fff;font-weight:700">Next</button>
+            </div>
         </div>
     </div>
 
@@ -227,39 +232,55 @@
     const money = v => esc(typeof formatCurrency === 'function' ? formatCurrency(Number(v) || 0) : Number(v || 0).toFixed(2));
     const message = text => { body.innerHTML = `<tr><td colspan="7">${text}</td></tr>`; };
     const day = v => v ? new Date(v).toLocaleDateString() : '-';
-    let list = [];
-    const shown = () => {
-        const q = document.getElementById('customerSearch').value.trim().toLowerCase();
-        return list.filter(c => !q || `${c.name} ${c.phone || ''}`.toLowerCase().includes(q));
-    };
+    const token = () => localStorage.getItem('authToken');
+    let list = [], page = 1, pages = 1, total = 0, summary = null, seq = 0, searchTimer = null;
+    const shown = () => list;
     const draw = () => {
-        const totalSpent = list.reduce((s, c) => s + (Number(c.spent) || 0), 0);
-        const totalOwed = list.reduce((s, c) => s + (Number(c.current_balance) || 0), 0);
-        const repeats = list.filter(c => Number(c.visits) >= 2).length;
-        document.getElementById('cTotalSpent').textContent = typeof formatCurrency === 'function' ? formatCurrency(totalSpent) : totalSpent.toFixed(2);
-        document.getElementById('cCount').textContent = list.length.toLocaleString();
-        document.getElementById('cRepeat').textContent = repeats.toLocaleString();
-        document.getElementById('cOwed').textContent = typeof formatCurrency === 'function' ? formatCurrency(totalOwed) : totalOwed.toFixed(2);
+        if (summary) {
+            document.getElementById('cTotalSpent').textContent = typeof formatCurrency === 'function' ? formatCurrency(summary.spent) : summary.spent.toFixed(2);
+            document.getElementById('cCount').textContent = summary.count.toLocaleString();
+            document.getElementById('cRepeat').textContent = summary.repeat.toLocaleString();
+            document.getElementById('cOwed').textContent = typeof formatCurrency === 'function' ? formatCurrency(summary.owed) : summary.owed.toFixed(2);
+        }
+        document.getElementById('custPageInfo').textContent = `Page ${page} of ${pages}`;
+        document.getElementById('custPrev').disabled = page <= 1;
+        document.getElementById('custNext').disabled = page >= pages;
 
         body.innerHTML = shown().map(c => `<tr><td style="font-weight:700">${esc(c.name)}</td><td>${esc(c.phone || '-')}</td><td style="text-align:right">${Number(c.visits || 0).toLocaleString()}</td><td style="text-align:right">${money(c.spent)}</td><td>${day(c.last_visit)}</td><td style="text-align:right">${money(c.credit_limit)}</td><td style="text-align:right;font-weight:${Number(c.current_balance) > 0 ? '800;color:#7a0a14' : '500'}">${money(c.current_balance)}</td></tr>`).join('')
             || '<tr><td colspan="7">No customers found.</td></tr>';
     };
-    document.getElementById('customerSearch').addEventListener('input', draw);
-    document.getElementById('customerCsv').addEventListener('click', () => {
+    // One page of customers for the current search; the totals come with it
+    const loadPage = async () => {
+        const my = ++seq;
+        const q = document.getElementById('customerSearch').value.trim();
+        const res = await fetch(`/api/insights/customers?limit=25&page=${page}&search=${encodeURIComponent(q)}`, { headers: { Authorization: `Bearer ${token()}` } });
+        if (my !== seq) return;
+        if (!res.ok) return message('Could not load customers. Refresh to try again.');
+        const data = await res.json();
+        list = data.rows; total = data.total; pages = data.pages; page = data.page; summary = data.summary;
+        if (!summary.count) return message('No customers yet.');
+        draw();
+    };
+    document.getElementById('customerSearch').addEventListener('input', () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => { page = 1; loadPage().catch(() => message('Could not load customers. Check your connection.')); }, 250);
+    });
+    document.getElementById('custPrev').addEventListener('click', () => { if (page > 1) { page--; loadPage(); } });
+    document.getElementById('custNext').addEventListener('click', () => { if (page < pages) { page++; loadPage(); } });
+    document.getElementById('customerCsv').addEventListener('click', async () => {
         // A leading =, +, - or @ would run as a formula in a spreadsheet
         const cell = v => `"${String(v ?? '').replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`;
-        const rows = [['Name', 'Phone', 'Visits', 'Total bought', 'Last visit']].concat(shown().map(c => [c.name, c.phone, c.visits, Number(c.spent).toFixed(2), day(c.last_visit)]));
+        const q = document.getElementById('customerSearch').value.trim().toLowerCase();
+        const all = await fetch('/api/insights/customers?limit=all', { headers: { Authorization: `Bearer ${token()}` } }).then(r => r.ok ? r.json() : []).catch(() => []);
+        const matching = all.filter(c => !q || `${c.name} ${c.phone || ''}`.toLowerCase().includes(q));
+        const rows = [['Name', 'Phone', 'Visits', 'Total bought', 'Last visit']].concat(matching.map(c => [c.name, c.phone, c.visits, Number(c.spent).toFixed(2), day(c.last_visit)]));
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }));
         a.download = 'customers.csv';
         a.click();
     });
     try {
-        const res = await fetch('/api/insights/customers', { headers: { Authorization: `Bearer ${localStorage.getItem('authToken')}` } });
-        if (!res.ok) return message('Could not load customers. Refresh to try again.');
-        list = await res.json();
-        if (!list.length) return message('No customers yet.');
-        draw();
+        await loadPage();
     } catch (e) { message('Could not load customers. Check your connection.'); }
 })();
 </script>

@@ -102,17 +102,17 @@
             credit: {
                 title: 'Store credit', sub: 'Approve or reject customer credit limit requests and monitor total receivables.',
                 async draw() {
-                    const [waiting, history] = await Promise.all([api('/api/ceo/approvals/credit-customers'), api('/api/ceo/approvals/history')]);
+                    const [waiting, history, sums] = await Promise.all([api('/api/ceo/approvals/credit-customers'), api('/api/ceo/approvals/history'), api('/api/ceo/approvals/summary')]);
                     const rows = waiting.map(r => ({ ...r, kind: r.pending_credit_limit !== null ? 'Limit change' : 'New account', asked: r.pending_credit_limit ?? r.credit_limit }));
-                    const totalLimit = history.filter(h => h.status === 'Active').reduce((s, h) => s + Number(h.credit_limit || 0), 0);
-                    const totalOwed = history.reduce((s, h) => s + Number(h.current_balance || 0), 0);
+                    const totalLimit = Number(sums.approved_limit || 0);
+                    const totalOwed = Number(sums.owed || 0);
                     return () => {
                         $('view').innerHTML = kpiCards([
                             { label: 'Total owed to us', value: totalOwed, type: 'money', sub: totalLimit > 0 ? `${((totalOwed / totalLimit) * 100).toFixed(1)}% of approved limit` : 'Across credit accounts' },
                             { label: 'Pending approvals', value: rows.length, type: 'number', tone: rows.length ? 'warn' : '' },
                             { label: 'Requested credit', value: rows.reduce((s, r) => s + Number(r.asked || 0), 0), type: 'money' },
-                            { label: 'Active credit accounts', value: history.filter(h => h.status === 'Active').length, type: 'number' }])
-                            + card('Awaiting approval', 'waiting') + card('Credit account directory', 'history');
+                            { label: 'Active credit accounts', value: Number(sums.active || 0), type: 'number' }])
+                            + card('Awaiting approval', 'waiting') + card(sums.total > history.length ? `Credit account directory (newest ${history.length} of ${sums.total})` : 'Credit account directory', 'history');
                         table('waiting', [c('name', 'Customer'), c('kind', 'Request', 'text', true), c('asked', 'Requested limit', 'money'), c('current_balance', 'Current balance', 'money'), c('created_by_name', 'Requested by', 'text', true), c('branch', 'Branch', 'text', true), c('created_at', 'Date', 'date')], rows,
                             { empty: 'No credit requests awaiting approval.', actions: r => button('approve', r.id, 'Approve', true) + button('reject', r.id, 'Reject') });
                         table('history', [c('name', 'Customer'), c('phone', 'Phone'), c('credit_limit', 'Approved limit', 'money'), c('current_balance', 'Balance owed', 'money'), c('status', 'Status', 'text', true, r => tag(r.status, r.status === 'Active' ? 'good' : 'bad')), c('created_at', 'Opened', 'date')], history);

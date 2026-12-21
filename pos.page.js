@@ -1123,16 +1123,36 @@
             document.querySelector('#customerBtn span').textContent = c ? `${c.name} (${c.phone || 'no phone'})` : 'Add customer';
         }
 
+        // Customers: the cached list is used at once; the server copy is fetched in the background and cached again
+        let customersRefresh = null;
+        async function refreshTillCustomers() {
+            if (customersRefresh) return customersRefresh;
+            customersRefresh = (async () => {
+                try {
+                    const res = await fetch('/api/customers', { headers: authHeaders() });
+                    if (!res.ok) return null;
+                    const list = await res.json();
+                    window.OfflineQueue?.cacheCustomers(list);
+                    return list;
+                } catch { return null; } finally { customersRefresh = null; }
+            })();
+            return customersRefresh;
+        }
+        async function cachedTillCustomers() {
+            return (await window.OfflineQueue?.getCachedCustomers().catch(() => [])) || [];
+        }
+
         async function openCustomer() {
             for (const id of ['custSearch', 'custName', 'custPhone']) document.getElementById(id).value = '';
             document.getElementById('custMatches').innerHTML = '';
             document.getElementById('custNew').open = false;
             openModal('customerModal');
             document.getElementById('custSearch').focus();
-            try {
-                const res = await fetch('/api/customers', { headers: authHeaders() });
-                if (res.ok) customerList = await res.json();
-            } catch { notify('Offline: customers cannot be looked up', 'warning'); }
+            customerList = await cachedTillCustomers();
+            refreshTillCustomers().then(fresh => {
+                if (fresh) { customerList = fresh; findCustomer(); }
+                else if (!customerList.length) notify('Offline: customers cannot be looked up', 'warning');
+            });
         }
 
         function findCustomer() {
@@ -1744,14 +1764,9 @@
             document.getElementById('creditSaleModal').classList.add('active');
             document.getElementById('creditCustomerSearch').focus();
 
-            // Load Customers
-            try {
-                const token = localStorage.getItem('authToken');
-                const res = await fetch('/api/customers', { headers: { 'Authorization': `Bearer ${token}` } });
-                if (res.ok) {
-                    allCreditCustomers = await res.json();
-                }
-            } catch (e) { console.error(e); }
+            // Customers: cached list at once, server copy in the background
+            allCreditCustomers = await cachedTillCustomers();
+            refreshTillCustomers().then(fresh => { if (fresh) allCreditCustomers = fresh; });
         }
 
         function closeCreditSaleModal() {

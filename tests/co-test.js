@@ -23,6 +23,8 @@ const login=async e=>(await req(null,'POST','/login',{email:e,password:'secret12
  for (const [m,path,body] of [['GET',`/api/company/sales-invoices/${inv}`],['GET',`/api/company/proforma-invoices/${q}`],['POST',`/api/company/proforma-invoices/${q}/send`,{}],['POST',`/api/company/sales-invoices/${inv}/payment`,{amount:1}]]) { r=await req(y,m,path,body); ok('other company blocked: '+m+' '+path,r.s===404,r.s+JSON.stringify(r.j)); }
  r=await sale(y,{total:20,proforma_id:q}); ok('other company cannot use the quote',r.s===404,r.s);
  for (const path of ['sales-invoices','proforma-invoices','transactions']) { r=await req(y,'GET','/api/company/'+path); ok('other company list is empty: '+path,r.s===200&&r.j.length===0,JSON.stringify(r)); }
+r=await req(y,'GET','/api/company/proforma-invoices?limit=5&page=1&status=Expired&search=x&from=2026-01-01&to=2026-12-31&key=total_amount&dir=asc'); ok('paged proforma list with filters, sort and totals', r.s===200&&r.j.total===0&&Array.isArray(r.j.rows)&&r.j.summary&&Array.isArray(r.j.choices));
+r=await req(y,'GET','/api/company/transactions?limit=5&page=1&type=x&key=amount&dir=desc'); ok('paged transactions list with totals', r.s===200&&r.j.total===0&&Array.isArray(r.j.rows)&&r.j.summary&&Array.isArray(r.j.choices));
  r=await req(x,'GET','/api/company/sales-invoices/'+inv); ok('name has no markup',!/[<>]/.test(r.j.client_name),r.j.client_name);
  r=await req(x,'GET','/api/customers'); ok('shop customer list closed to companies',r.s===403,r.s);
  r=await req(x,'GET','/api/company/customers'); ok('no linked accounts yet',r.s===200&&r.j.length===0,JSON.stringify(r));

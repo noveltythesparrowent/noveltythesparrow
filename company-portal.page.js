@@ -11,6 +11,10 @@
         let proformaLimit = 10;
         let transactionsPage = 1;
         let transactionsLimit = 10;
+        let proformaTotal = 0;
+        let transactionsTotal = 0;
+        const portalSeq = { proforma: 0, transactions: 0 };
+        const portalSearchTimer = {};
         let activeProformaId = null; // Track if current cart is from a proforma
 
         // Generic Table Rendering with Pagination
@@ -84,6 +88,28 @@
         `;
             }
 
+            // Proforma and transactions arrive as one server page: draw it as it is
+            if (tabType === 'proforma' || tabType === 'transactions') {
+                const total = tabType === 'proforma' ? proformaTotal : transactionsTotal;
+                const curPage = tabType === 'proforma' ? proformaPage : transactionsPage;
+                const perPage = tabType === 'proforma' ? proformaLimit : transactionsLimit;
+                const pages = Math.max(1, Math.ceil(total / perPage));
+                const start = (curPage - 1) * perPage;
+                const end = Math.min(start + data.length, total);
+                const tbodyEl = document.getElementById(tbodyId);
+                if (!tbodyEl) return;
+                if (total === 0) {
+                    const columns = tabType === 'transactions' ? 6 : 7;
+                    tbodyEl.innerHTML = `<tr><td colspan="${columns}" style="text-align: center; padding: 2rem; color: #6c757d;">No results found</td></tr>`;
+                } else {
+                    tbodyEl.innerHTML = data.map(renderRowFn).join('');
+                }
+                document.getElementById(paginationInfoId).textContent = `Showing ${total === 0 ? 0 : start + 1}-${end} of ${total}`;
+                document.getElementById(prevBtnId).disabled = curPage <= 1;
+                document.getElementById(nextBtnId).disabled = curPage >= pages;
+                return;
+            }
+
             // Apply Filter
             const filteredData = data.filter(item => {
                 if (tabType === 'sales') {
@@ -128,16 +154,22 @@
         }
 
         function changePage(tabType, diff) {
+            if (tabType === 'proforma' || tabType === 'transactions') {
+                const current = tabType === 'proforma' ? proformaPage : transactionsPage;
+                loadPortalTab(tabType, Math.max(1, current + diff));
+                return;
+            }
             if (tabType === 'sales') salesPage += diff;
-            else if (tabType === 'proforma') proformaPage += diff;
-            else if (tabType === 'transactions') transactionsPage += diff;
             renderTable(tabType);
         }
 
         function changeLimit(tabType, newLimit) {
+            if (tabType === 'proforma' || tabType === 'transactions') {
+                if (tabType === 'proforma') proformaLimit = parseInt(newLimit, 10); else transactionsLimit = parseInt(newLimit, 10);
+                loadPortalTab(tabType, 1);
+                return;
+            }
             if (tabType === 'sales') { salesLimit = parseInt(newLimit); salesPage = 1; }
-            else if (tabType === 'proforma') { proformaLimit = parseInt(newLimit); proformaPage = 1; }
-            else if (tabType === 'transactions') { transactionsLimit = parseInt(newLimit); transactionsPage = 1; }
             renderTable(tabType);
         }
 
@@ -329,43 +361,47 @@
             document.getElementById('quickCreditResults').style.display = 'none';
             document.getElementById('quickCreditSearch').value = '';
 
-            // Load Customers if not already loaded
-            try {
-                const token = localStorage.getItem('companyToken');
-                const res = await fetch('/api/company/customers', {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                if (res.ok) {
-                    allCustomers = await res.json();
-                }
-            } catch (e) {
-                console.error('Error loading customers:', e);
-            }
+            // Customers are searched on the server as you type (no full list is loaded)
         }
 
         function closeQuickCreditModal() {
             document.getElementById('quickCreditModal').classList.remove('active');
         }
 
+        let quickCreditTimer = null, quickCreditSeq = 0;
+        const qcEsc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         function searchQuickCreditCustomers() {
-            const query = document.getElementById('quickCreditSearch').value.toLowerCase();
-            const results = document.getElementById('quickCreditResults');
+            clearTimeout(quickCreditTimer);
+            quickCreditTimer = setTimeout(runQuickCreditSearch, 200);
+        }
 
+        async function runQuickCreditSearch() {
+            const query = document.getElementById('quickCreditSearch').value.trim();
+            const results = document.getElementById('quickCreditResults');
             if (query.length < 1) {
                 results.style.display = 'none';
                 return;
             }
-
-            const matches = allCustomers.filter(c =>
-                c.name.toLowerCase().includes(query) ||
-                (c.phone && c.phone.includes(query))
-            );
+            const seq = ++quickCreditSeq;
+            let matches = [];
+            try {
+                const token = localStorage.getItem('companyToken');
+                const res = await fetch(`/api/company/customers?limit=20&page=1&search=${encodeURIComponent(query)}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (!res.ok) throw new Error('Search failed');
+                matches = (await res.json()).rows || [];
+            } catch (e) {
+                console.error('Error searching customers:', e);
+            }
+            if (seq !== quickCreditSeq) return; // a newer search has started
+            allCustomers = matches;
 
             if (matches.length > 0) {
                 results.innerHTML = matches.map(c => `
             <div class="customer-search-item" onclick="selectQuickCreditCustomer(${c.id})">
-                <strong>${c.name}</strong>
-                <span>${c.phone || 'No phone'} | Limit: ${formatCurrency(c.credit_limit)}</span>
+                <strong>${qcEsc(c.name)}</strong>
+                <span>${qcEsc(c.phone || 'No phone')} | Limit: ${formatCurrency(c.credit_limit)}</span>
             </div>
         `).join('');
                 results.style.display = 'block';
@@ -426,22 +462,40 @@
         }
 
 
-        // Load Proforma Invoices
-        async function loadProformaInvoices() {
-            const token = localStorage.getItem('companyToken');
+        // Proforma and transaction tabs: one server page at a time, with the search, filters and sort the user picked
+        async function loadPortalTab(name, page) {
+            const isProforma = name === 'proforma';
+            if (page) { if (isProforma) proformaPage = page; else transactionsPage = page; }
+            const limit = isProforma ? proformaLimit : transactionsLimit;
+            const current = isProforma ? proformaPage : transactionsPage;
+            const s = (window.portalState && window.portalState[name]) || {};
+            const search = document.getElementById(isProforma ? 'proformaSearchInput' : 'transactionsSearchInput')?.value.trim() || '';
+            const params = new URLSearchParams({ limit: String(limit), page: String(current), search });
+            if (s.choice) params.set(isProforma ? 'status' : 'type', s.choice);
+            if (s.from) params.set('from', s.from);
+            if (s.to) params.set('to', s.to);
+            if (s.key) { params.set('key', s.key); params.set('dir', s.direction > 0 ? 'asc' : 'desc'); }
+            const seq = ++portalSeq[name];
             try {
-                const response = await fetch('/api/company/proforma-invoices', {
+                const token = localStorage.getItem('companyToken');
+                const response = await fetch(`/api/company/${isProforma ? 'proforma-invoices' : 'transactions'}?${params}`, {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
-                if (response.ok) {
-                    allProforma = await response.json();
-                    proformaPage = 1; // Reset
-                    renderTable('proforma');
-                }
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const data = await response.json();
+                if (seq !== portalSeq[name]) return; // a newer request has started
+                if (isProforma) { allProforma = data.rows; proformaTotal = data.total; proformaPage = data.page; }
+                else { allTransactions = data.rows; transactionsTotal = data.total; transactionsPage = data.page; }
+                if (window.portalPaint) window.portalPaint(name, data.summary, data.choices);
+                renderTable(name);
             } catch (error) {
-                console.error('Proforma invoices load error:', error);
+                console.error(`${name} load error:`, error);
             }
         }
+        window.loadPortalTab = loadPortalTab;
+
+        function loadProformaInvoices() { return loadPortalTab('proforma'); }
+        function loadCompanyTransactions() { return loadPortalTab('transactions'); }
 
         // Proforma Modal Functions
         function openProformaModal() {
@@ -708,22 +762,6 @@
             }
         }
 
-        async function loadCompanyTransactions() {
-            const token = localStorage.getItem('companyToken');
-            try {
-                const response = await fetch('/api/company/transactions', {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                if (response.ok) {
-                    allTransactions = await response.json();
-                    transactionsPage = 1;
-                    renderTable('transactions');
-                }
-            } catch (error) {
-                console.error('Transactions load error:', error);
-            }
-        }
-
         async function recordPayment(id) {
             const amount = prompt("Enter payment amount:");
             if (!amount || isNaN(amount)) return;
@@ -737,7 +775,7 @@
                 });
                 if (res.ok) {
                     showToast('Payment recorded');
-                    loadSalesInvoices();
+                    loadCompanyTransactions();
                 }
             } catch (e) { console.error(e); }
         }
@@ -2122,15 +2160,12 @@
             }
         }
 
-        function filterProformaTable() {
-            proformaPage = 1;
-            renderTable('proforma');
+        function debouncedPortalSearch(name) {
+            clearTimeout(portalSearchTimer[name]);
+            portalSearchTimer[name] = setTimeout(() => loadPortalTab(name, 1), 250);
         }
-
-        function filterTransactionsTable() {
-            transactionsPage = 1;
-            renderTable('transactions');
-        }
+        function filterProformaTable() { debouncedPortalSearch('proforma'); }
+        function filterTransactionsTable() { debouncedPortalSearch('transactions'); }
 
         // Links such as company-portal#quick-sale open that tab; the old settings tab now lives with the profile
         const openLinkedTab = () => {
