@@ -56,7 +56,8 @@
         .tx h1 { font-size: 28px; font-weight: 800; letter-spacing: -.03em; margin: 0 0 4px; }
         .tx-sub { color: #5b606c; margin: 0 0 20px; }
         .tx-facts { display: flex; flex-wrap: wrap; gap: 12px 36px; margin-bottom: 20px; }
-        .tx-facts strong { display: block; font-size: 28px; font-weight: 800; letter-spacing: -.03em; }
+        .tx-facts > div { min-width: 200px; }
+        .tx-facts strong { display: block; font-size: clamp(20px, 2.2vw, 26px); font-weight: 800; letter-spacing: -.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
         .tx-facts span { color: #5b606c; font-size: 13px; }
         .tx-panel { background: #fff; border: 1px solid #e2e4e9; border-radius: 16px; padding: 18px; }
         .tx-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
