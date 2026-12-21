@@ -1,0 +1,77 @@
+/* Sign in page: the shop's wine panel and a calm card. Loads after auth.css. */
+:root {
+  --wine: #7a0a14;
+  --wine-deep: #5e0003;
+  --wine-soft: #f8e9eb;
+  --ink: #14161b;
+  --muted: #5b606c;
+  --line: #e3e5ea;
+  --field: #fbfbfc;
+  --danger-bg: #fdeceb;
+  --danger-ink: #9e180a;
+  --radius-card: 20px;
+  --radius-field: 12px;
+}
+
+body { background: #f6f5f6; }
+
+/* Brand panel */
+.auth-showcase-panel { padding: 44px 56px; gap: 28px; }
+.showcase-brand { display: flex; align-items: center; gap: 12px; font-weight: 800; letter-spacing: .02em; font-size: 15px; color: #fff; }
+.showcase-brand img { width: 40px; height: 40px; object-fit: contain; }
+.showcase-hero { gap: 18px; }
+.showcase-hero img { width: min(100%, 380px); }
+.showcase-hero p { font-size: 26px; font-weight: 700; line-height: 1.3; max-width: 20ch; }
+.showcase-points { list-style: none; display: grid; gap: 12px; margin-top: 8px; max-width: 360px; }
+.showcase-points li { display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 600; color: #fbeeee; }
+.showcase-points li span { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; background: rgb(255 255 255 / .12); }
+.showcase-points svg { width: 16px; height: 16px; }
+
+/* Form side */
+.auth-form-panel { padding: 56px 32px; background: #f6f5f6; }
+.auth-form-container { max-width: 420px; }
+.auth-card { background: #fff; border: 1px solid #ecebee; border-radius: var(--radius-card); padding: 40px 36px 32px; box-shadow: 0 1px 2px rgb(20 22 27 / .04), 0 18px 40px -18px rgb(94 0 3 / .22); }
+.auth-title { font-size: 30px; font-weight: 800; letter-spacing: -.025em; }
+.auth-subtitle { margin: 8px 0 28px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+
+/* Fields */
+.form-group { margin-bottom: 20px; }
+.form-label { font-size: 14px; font-weight: 700; color: var(--ink); }
+.forgot-link { font-size: 13.5px; }
+.form-input { height: 52px; padding: 0 16px 0 46px; font-size: 16px; border: 1.5px solid var(--line); border-radius: var(--radius-field); background: var(--field); }
+.form-input::placeholder { color: #9a9ea9; opacity: 1; }
+.form-input:hover { border-color: #c9ccd4; background: #fff; }
+.form-input:focus { background: #fff; border-color: var(--wine); box-shadow: 0 0 0 4px var(--wine-soft); }
+.input-icon { left: 15px; color: #8a8f9b; }
+.password-input { padding-right: 56px; }
+.toggle-password-btn { right: 6px; top: 6px; width: 40px; height: 40px; border-radius: 10px; }
+.toggle-password-btn:hover { background: var(--wine-soft); color: var(--wine); }
+
+/* Button */
+.submit-btn { height: 54px; margin-top: 10px; border-radius: var(--radius-field); background: var(--wine); font-size: 16px; font-weight: 700; letter-spacing: .01em; box-shadow: 0 8px 18px -10px rgb(122 10 20 / .7); }
+.submit-btn:hover:not(:disabled) { background: var(--wine-deep); }
+
+/* Messages and help */
+.alert-box { border-radius: var(--radius-field); margin-top: 18px; font-weight: 600; }
+.alert-box.error { background: var(--danger-bg); color: var(--danger-ink); }
+.auth-help { margin-top: 22px; padding-top: 18px; border-top: 1px solid #f0eff2; font-size: 13.5px; line-height: 1.5; color: var(--muted); text-align: center; }
+
+/* Footer of the form side */
+.auth-form-panel::after { content: none; }
+
+/* Phones and tablets */
+@media (max-width: 860px) {
+  .auth-showcase-panel { padding: 24px 22px 28px; gap: 16px; }
+  .showcase-brand { display: none; }
+  .showcase-hero { align-items: center; text-align: center; gap: 10px; }
+  .showcase-hero img { width: 180px; }
+  .showcase-hero p { font-size: 18px; max-width: none; }
+  .showcase-points { display: none; }
+  .auth-form-panel { padding: 24px 16px 40px; background: #f6f5f6; }
+  .auth-card { padding: 30px 22px 26px; }
+  .auth-title { font-size: 26px; }
+}
+@media (max-width: 380px) {
+  .auth-card { padding: 26px 18px 22px; border-radius: 16px; }
+  .form-input, .submit-btn { height: 50px; }
+}
