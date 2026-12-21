@@ -62,9 +62,7 @@
                 const short = d.shifts.reduce((s, x) => s + (x.difference || 0), 0);
                 $('kpis').innerHTML = kpiCards([
                     { label: 'Net sales', value: t.net, type: 'money' }, { label: 'Gross profit', value: t.profit, type: 'money' },
-                    { label: 'Sales made', value: t.count, type: 'number' }, { label: 'Average sale', value: t.count ? t.net / t.count : 0, type: 'money' },
-                    { label: 'Returns', value: t.returned, type: 'money' }, { label: 'Discounts', value: t.discounts, type: 'money' },
-                    { label: 'Cash over or short', value: short, type: 'money' }]);
+                    { label: 'Returns', value: t.returned, type: 'money' }, { label: 'Cash over or short', value: short, type: 'money' }]);
                 $('methods').innerHTML = bars(d.methods, 'method', 'amount');
                 $('hours').innerHTML = bars(d.hours.map(h => ({ ...h, hour: String(h.hour).padStart(2, '0') + ':00' })), 'hour', 'amount', 'money', true);
                 table('shifts', [c('name', 'Cashier', 'text', true), c('start_time', 'Opened', 'datetime'), c('end_time', 'Closed', 'datetime'), c('start_cash', 'Float', 'money'), c('cash_sales', 'Cash sales', 'money'), c('expected', 'Expected', 'money'), c('end_cash', 'Counted', 'money'), c('difference', 'Difference', 'money')], d.shifts, 'No shifts in this period.');

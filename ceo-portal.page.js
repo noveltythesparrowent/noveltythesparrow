@@ -81,10 +81,7 @@
                         $('view').innerHTML = kpiCards([
                             { label: 'Net sales revenue', value: rev, type: 'money', sub: `${sales.toLocaleString()} completed sales` },
                             { label: 'Gross profit', value: gp, type: 'money', sub: grossPct, tone: gp >= 0 ? 'good' : 'bad' },
-                            { label: 'Net profit', value: np, type: 'money', sub: netPct, tone: np >= 0 ? 'good' : 'bad' },
-                            { label: 'Operating expenses', value: fin.opex, type: 'money', sub: picked ? picked.name : 'All branches' },
-                            { label: 'Average basket', value: sales ? rev / sales : 0, type: 'money', sub: 'Per completed receipt' },
-                            { label: 'Inventory at cost', value: fin.assetValue, type: 'money', sub: `${slow.rows.length} slow-moving items` }])
+                            { label: 'Net profit', value: np, type: 'money', sub: netPct, tone: np >= 0 ? 'good' : 'bad' }])
                             + `<div class="card"><div class="sv-head" style="margin:0;padding-bottom:10px;border-bottom:0"><div><h2>Monthly revenue target</h2><p class="sv-sub">${target ? `${cash(rev)} of ${cash(target)} (${done.toFixed(1)}% reached)` : 'Set a monthly target to track progress.'}</p></div>${button('target', '', 'Set target')}</div>
                                <div style="height:10px;background:#eceef1;border-radius:99px;overflow:hidden"><div style="height:10px;border-radius:99px;background:var(--wine);width:${done}%"></div></div></div>`
                             + `<div class="card"><h2>Sales by day</h2>${plot([...daily.rows].reverse(), 'day', 'amount', { line: true, W: 1280 })}</div>`
@@ -110,7 +107,6 @@
                         $('view').innerHTML = kpiCards([
                             { label: 'Total owed to us', value: totalOwed, type: 'money', sub: totalLimit > 0 ? `${((totalOwed / totalLimit) * 100).toFixed(1)}% of approved limit` : 'Across credit accounts' },
                             { label: 'Pending approvals', value: rows.length, type: 'number', tone: rows.length ? 'warn' : '' },
-                            { label: 'Requested credit', value: rows.reduce((s, r) => s + Number(r.asked || 0), 0), type: 'money' },
                             { label: 'Active credit accounts', value: Number(sums.active || 0), type: 'number' }])
                             + card('Awaiting approval', 'waiting') + card(sums.total > history.length ? `Credit account directory (newest ${history.length} of ${sums.total})` : 'Credit account directory', 'history');
                         table('waiting', [c('name', 'Customer'), c('kind', 'Request', 'text', true), c('asked', 'Requested limit', 'money'), c('current_balance', 'Current balance', 'money'), c('created_by_name', 'Requested by', 'text', true), c('branch', 'Branch', 'text', true), c('created_at', 'Date', 'date')], rows,
@@ -135,8 +131,7 @@
                         $('view').innerHTML = kpiCards([
                             { label: 'Total branch revenue', value: totalRev, type: 'money', sub: `${range.from} to ${range.to}` },
                             { label: 'Active branches', value: rows.length, type: 'number', sub: `Main: ${mainBranch}` },
-                            { label: 'Completed sales', value: totalSales, type: 'number' },
-                            { label: 'Average basket', value: totalSales ? totalRev / totalSales : 0, type: 'money' }]) + card('All branches', 'list');
+                            { label: 'Completed sales', value: totalSales, type: 'number' }]) + card('All branches', 'list');
                         table('list', [c('name', 'Branch'), c('location', 'Location'), c('role', 'Tier', 'text', true, r => tag(r.role, r.is_main ? 'good' : '')), c('vat_rate', 'VAT %', 'number'), c('sales', 'Sales made', 'number'), c('revenue', 'Revenue', 'money')], rows,
                             { actions: r => button('edit', r.id, 'Edit') + (r.is_main ? '' : button('main', r.id, 'Make main') + button('remove', r.id, 'Delete')) });
                         actions.add = () => ask('Add branch', fields({}), async v => { _branchesAt = 0; return api('/api/branches', 'POST', v); });
@@ -161,8 +156,7 @@
                         $('view').innerHTML = kpiCards([
                             { label: 'Combined revenue', value: total, type: 'money' },
                             { label: 'Leading branch', value: rows[0]?.branch || 'No sales', type: 'text', sub: rows[0] ? `${rows[0].share}% of revenue` : '' },
-                            { label: 'Completed sales', value: totalSales, type: 'number' },
-                            { label: 'Average sale', value: totalSales ? total / totalSales : 0, type: 'money' }])
+                            { label: 'Completed sales', value: totalSales, type: 'number' }])
                             + `<div class="card"><h2>Revenue by branch</h2>${bars(rows, 'branch', 'revenue')}</div>` + card('Branch leaderboard', 'list');
                         table('list', [c('rank', 'Rank', 'number'), c('branch', 'Branch'), c('revenue', 'Revenue', 'money'), c('sales', 'Sales made', 'number'), c('average', 'Average sale', 'money'), c('share', 'Share %', 'number')], rows, { empty: 'No sales in this period.' });
                     };
@@ -181,8 +175,7 @@
                         $('view').innerHTML = kpiCards([
                             { label: 'Items needing action', value: rows.length, type: 'number', sub: picked ? picked.name : 'All branches' },
                             { label: 'Out of stock', value: rows.filter(x => x.state === 'Out').length, type: 'number', tone: rows.some(x => x.state === 'Out') ? 'bad' : '' },
-                            { label: 'Running low', value: rows.filter(x => x.state === 'Low').length, type: 'number', tone: rows.some(x => x.state === 'Low') ? 'warn' : '' },
-                            { label: 'Warehouse can cover', value: rows.filter(x => x.warehouse > 0).length, type: 'number', tone: 'good' }]) + card('Replenishment queue', 'list');
+                            { label: 'Running low', value: rows.filter(x => x.state === 'Low').length, type: 'number', tone: rows.some(x => x.state === 'Low') ? 'warn' : '' }]) + card('Replenishment queue', 'list');
                         table('list', [c('name', 'Item'), c('category', 'Category', 'text', true), c('shop', 'Shop', 'number'), c('warehouse', 'Warehouse', 'number'), c('total', 'Total', 'number'), c('state', 'State', 'text', true, x => tag(x.state, x.state === 'Out' ? 'bad' : 'warn')), c('where', 'Recommended action', 'text', true)], rows, { empty: 'All items are above their reorder threshold.' });
                     };
                 }
@@ -197,8 +190,7 @@
                         $('view').innerHTML = kpiCards([
                             { label: 'Total PO value', value: rows.reduce((s, p) => s + p.total_amount, 0), type: 'money' },
                             { label: 'Purchase orders', value: rows.length, type: 'number' },
-                            { label: 'Awaiting delivery', value: rows.filter(p => !received(p)).length, type: 'number', tone: rows.some(p => !received(p)) ? 'warn' : '' },
-                            { label: 'Open order value', value: rows.filter(p => !received(p)).reduce((s, p) => s + p.total_amount, 0), type: 'money' }]) + card('Purchase orders', 'list');
+                            { label: 'Awaiting delivery', value: rows.filter(p => !received(p)).length, type: 'number', tone: rows.some(p => !received(p)) ? 'warn' : '' }]) + card('Purchase orders', 'list');
                         table('list', [c('id', 'Order #', 'number'), c('supplier_name', 'Supplier', 'text', true), c('branch_name', 'Branch', 'text', true), c('created_at', 'Date', 'date'), c('total_amount', 'Total', 'money'), c('status', 'Status', 'text', true, p => tag(p.status, received(p) ? 'good' : 'warn'))], rows,
                             { empty: 'No purchase orders recorded yet.', actions: p => button('view', p.id, 'View') });
                         actions.view = async id => {
@@ -222,9 +214,7 @@
                     return () => {
                         $('view').innerHTML = kpiCards([
                             { label: 'Active suppliers', value: rows.length, type: 'number' },
-                            { label: 'With phone contact', value: rows.filter(s => s.phone).length, type: 'number' },
-                            { label: 'With email listed', value: rows.filter(s => s.email).length, type: 'number' },
-                            { label: 'With contact person', value: rows.filter(s => s.contact_person).length, type: 'number' }]) + card('Supplier directory', 'list');
+                            { label: 'With phone contact', value: rows.filter(s => s.phone).length, type: 'number' }]) + card('Supplier directory', 'list');
                         table('list', [c('name', 'Supplier'), c('contact_person', 'Contact'), c('phone', 'Phone'), c('email', 'Email'), c('address', 'Address'), c('branch_name', 'Branch', 'text', true)], rows,
                             { empty: 'No suppliers added yet.', actions: s => button('edit', s.id, 'Edit') + button('remove', s.id, 'Delete') });
                         actions.add = () => ask('Add supplier', fields({}), v => api('/api/suppliers', 'POST', v));
@@ -246,8 +236,7 @@
                         $('view').innerHTML = kpiCards([
                             { label: 'Staff accounts', value: rows.length, type: 'number' },
                             { label: 'Active accounts', value: rows.filter(u => u.status === 'Active').length, type: 'number', tone: 'good' },
-                            { label: 'Cashiers & tellers', value: rows.filter(u => u.role === 'cashier' || u.role === 'teller').length, type: 'number' },
-                            { label: 'Managers & warehouse', value: rows.filter(u => /manager|warehouse/.test(u.role)).length, type: 'number' }]) + card('Staff directory', 'list');
+                            { label: 'Cashiers & tellers', value: rows.filter(u => u.role === 'cashier' || u.role === 'teller').length, type: 'number' }]) + card('Staff directory', 'list');
                         table('list', [c('fullName', 'Name'), c('username', 'Username'), c('email', 'Email'), c('role', 'Role', 'text', true), c('store', 'Branch', 'text', true), c('status', 'Status', 'text', true, u => tag(u.status, u.status === 'Active' ? 'good' : 'bad'))], rows,
                             { actions: u => button('edit', u.id, 'Edit') + button('password', u.id, 'Password') + button('toggle', u.id, u.status === 'Active' ? 'Deactivate' : 'Activate') + button('remove', u.id, 'Delete') });
                         actions.add = () => ask('Add user', [...shared({}), ['password', 'Temporary password', 'password']], v => api('/api/users', 'POST', { ...v, employeeId: `EMP-${Date.now()}` }));
@@ -285,8 +274,7 @@
                         $('view').innerHTML = kpiCards([
                             { label: 'Total tax collected', value: rows.reduce((s, r) => s + r.tax, 0), type: 'money', sub: `${range.from} to ${range.to}` },
                             { label: 'Net sales before tax', value: rows.reduce((s, r) => s + r.net, 0), type: 'money' },
-                            { label: 'Combined retail rate', value: `${rates.reduce((s, r) => s + r.rate, 0).toFixed(2)}%`, type: 'text' },
-                            { label: 'Active retail rules', value: rates.length, type: 'number', sub: 'Isolated from B2B accounts' }])
+                            { label: 'Combined retail rate', value: `${rates.reduce((s, r) => s + r.rate, 0).toFixed(2)}%`, type: 'text' }])
                             + card('Active retail tax rules', 'rates') + card('Tax liability by branch', 'report');
                         table('rates', [c('name', 'Tax / Levy'), c('source', 'Category', 'text', true), c('rate', 'Rate %', 'number')], rates, { empty: 'No retail tax rules configured.', actions: r => button('remove', r.id, 'Remove') });
                         table('report', [c('branch', 'Branch'), c('gross', 'Gross sales', 'money'), c('net', 'Net sales', 'money'), c('tax', 'Total tax', 'money'), ...(report.rules || []).map(r => c(`t_${r.name}`, `${r.name} (${r.rate}%)`, 'money'))], rows, { empty: 'No taxable sales in this period.' });
@@ -304,10 +292,8 @@
                     const authEvents = logs.filter(l => /LOGIN|LOGOUT|PASSWORD|REVOKE|AUTH/i.test(l.action || '')).length;
                     return () => {
                         $('view').innerHTML = kpiCards([
-                            { label: 'Tenant RLS isolation', value: 'Enforced', type: 'text', sub: 'PostgreSQL row-level policy' },
                             { label: 'Active staff accounts', value: users.filter(u => u.status === 'Active').length, type: 'number', tone: 'good' },
-                            { label: 'Executive / Admin seats', value: admins, type: 'number' },
-                            { label: 'Recent auth events', value: authEvents, type: 'number', sub: 'In last 200 audit entries' }])
+                            { label: 'Executive / Admin seats', value: admins, type: 'number' }])
                             + `<div class="grid2">
                                 <form class="card" id="password">
                                     <h2>Change your password</h2>
@@ -347,7 +333,6 @@
                         $('view').innerHTML = kpiCards([
                             { label: 'Audit events shown', value: rows.length, type: 'number' },
                             { label: 'Recorded today', value: todayCount, type: 'number' },
-                            { label: 'Distinct actors', value: new Set(rows.map(r => r.user_name)).size, type: 'number' },
                             { label: 'Security & sensitive events', value: secCount, type: 'number' }]) + card('Activity log', 'list');
                         table('list', [c('created_at', 'Timestamp', 'datetime'), c('user_name', 'Actor', 'text', true), c('user_role', 'Role', 'text', true), c('action', 'Action', 'text', true, r => tag(r.action || 'EVENT', toneFor(r.action || ''))), c('info', 'Details'), c('ip_address', 'IP address')], rows);
                     };

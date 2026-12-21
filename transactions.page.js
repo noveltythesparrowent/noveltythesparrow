@@ -11,8 +11,10 @@
         // The totals above the list: the server adds them up over the whole shift
         function drawFacts(summary) {
             const m = summary.methods || {};
+            // Card and Credit appear only when the shift has used them
             const facts = [['Net total', formatCurrency(summary.net)], ['Sales', summary.sales],
-                ['Cash', formatCurrency(m.cash || 0)], ['MoMo', formatCurrency(m.momo || 0)], ['Card', formatCurrency(m.card || 0)], ['Credit', formatCurrency(m.credit || 0)]];
+                ['Cash', formatCurrency(m.cash || 0)], ['MoMo', formatCurrency(m.momo || 0)],
+                ...(m.card ? [['Card', formatCurrency(m.card)]] : []), ...(m.credit ? [['Credit', formatCurrency(m.credit)]] : [])];
             $('facts').innerHTML = facts.map(([k, v]) => `<div><strong>${esc(v)}</strong><span>${k}</span></div>`).join('');
         }
 

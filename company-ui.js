@@ -112,8 +112,7 @@
             cards(first, [
                 ['Combined active tax rate', `${total(active, 'rate').toFixed(2)}%`],
                 ['Active tax rules', active.length],
-                ['Total tax billed', money(total(rep, 'total_tax'))],
-                ['Taxable net sales', money(total(rep, 'net_sales'))]
+                ['Total tax billed', money(total(rep, 'total_tax'))]
             ], 'pkpis-tax');
         } finally {
             taxBusy = false;
@@ -133,8 +132,6 @@
             const currentTotal = (!totalText || totalText === '--') ? money(0) : totalText;
             cards(container, [
                 ['Current sale total', currentTotal],
-                ['Units in cart', cartUnits],
-                ['Catalogue items', catCount, customCount ? `${customCount} custom priced` : 'Standard pricing'],
                 ['Active tax rate', taxRateVal]
             ], 'pkpis-quicksale');
         };
