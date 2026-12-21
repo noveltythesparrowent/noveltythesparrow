@@ -522,21 +522,43 @@ app.get('/transactions/receipt/:receiptNumber', authenticateToken, hideCosts, as
     }
 });
 
-// Get All Return Transactions
+// Get Return Transactions. With ?limit=N: one page plus totals for every return (search, date range
+// and page are applied in the database). Without a limit: all matching returns, as before.
+const RETURN_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const RETURN_QTY = "(CASE WHEN COALESCE(e->>'returned_qty', e->>'qty', e->>'quantity', '0') ~ '^\\s*[0-9]+(\\.[0-9]+)?\\s*$' THEN COALESCE(e->>'returned_qty', e->>'qty', e->>'quantity', '0')::numeric ELSE 0 END)";
 app.get('/api/transactions/returns', authenticateToken, async (req, res) => {
     if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
-
     try {
-        const result = await pool.query(`
-            SELECT t.*, u.name AS cashier_name, u.store_id, c.name AS customer_name, c.current_balance, c.credit_limit
-            FROM transactions t
+        const q = req.query, args = [], where = ["t.is_return = TRUE AND t.status = 'completed'"];
+        const arg = v => { args.push(v); return `$${args.length}`; };
+        if (RETURN_DAY.test(q.from || '')) where.push(`t.created_at::date >= ${arg(q.from)}::date`);
+        if (RETURN_DAY.test(q.to || '')) where.push(`t.created_at::date <= ${arg(q.to)}::date`);
+        const search = String(q.search || '').trim().slice(0, 100);
+        if (search) {
+            const p = arg(`%${search}%`);
+            where.push(`(t.receipt_number::text ILIKE ${p} OR c.name::text ILIKE ${p} OR u.name::text ILIKE ${p} OR t.return_items::text ILIKE ${p})`);
+        }
+        const base = `FROM transactions t
             LEFT JOIN users u ON t.user_id = u.id
             LEFT JOIN customers c ON t.customer_id = c.id
-            WHERE t.is_return = TRUE AND t.status = 'completed'
-            ORDER BY t.created_at DESC
-        `);
-
-        res.json({ returns: result.rows });
+            WHERE ${where.join(' AND ')}`;
+        const cols = 'SELECT t.*, u.name AS cashier_name, u.store_id, c.name AS customer_name, c.current_balance, c.credit_limit';
+        if (q.limit === undefined || q.limit === 'all') {
+            const result = await pool.query(`${cols} ${base} ORDER BY t.created_at DESC`, args);
+            return res.json({ returns: result.rows });
+        }
+        const limit = Math.min(Math.max(parseInt(q.limit, 10) || 10, 1), 200);
+        const page = Math.max(parseInt(q.page, 10) || 1, 1);
+        const total = (await pool.query(`SELECT COUNT(*)::int AS n ${base}`, args)).rows[0].n;
+        const rows = (await pool.query(`${cols} ${base} ORDER BY t.created_at DESC LIMIT ${limit} OFFSET ${(page - 1) * limit}`, args)).rows;
+        const summary = (await pool.query(`
+            SELECT COUNT(*)::int AS count,
+                   COALESCE(SUM(t.total_amount), 0) AS amount,
+                   COUNT(*) FILTER (WHERE t.created_at >= date_trunc('month', CURRENT_DATE))::int AS monthly,
+                   COALESCE(SUM((SELECT COALESCE(SUM(${RETURN_QTY}), 0) FROM jsonb_array_elements(CASE WHEN jsonb_typeof(t.return_items) = 'array' THEN t.return_items ELSE '[]'::jsonb END) e)), 0) AS items
+            FROM transactions t
+            WHERE t.is_return = TRUE AND t.status = 'completed'`)).rows[0];
+        res.json({ returns: rows, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)), summary });
     } catch (err) {
         console.error('Error fetching returns:', err);
         res.status(500).json({ message: 'Server error' });

@@ -3126,28 +3126,40 @@
 
         // --- RETURNS FUNCTIONS ---
         let returnsData = [];
-        let filteredReturns = [];
+        let returnsTotal = 0;
+        let returnsSummary = null;
         let returnsPage = 1;
         let returnsRows = 10;
+        let returnsSeq = 0;
+        let returnsTimer = null;
 
-        async function loadReturns() {
+        // Search and dates are applied on the server; only one page of rows comes back
+        function returnsQuery(extra = {}) {
+            const params = new URLSearchParams(extra);
+            const search = document.getElementById('returnsSearch')?.value.trim();
+            const from = document.getElementById('returnsStartDate')?.value;
+            const to = document.getElementById('returnsEndDate')?.value;
+            if (search) params.set('search', search);
+            if (from) params.set('from', from);
+            if (to) params.set('to', to);
+            return params;
+        }
+
+        async function loadReturns(page = returnsPage) {
+            const seq = ++returnsSeq;
             try {
-                console.log('Loading returns...');
                 const token = localStorage.getItem('authToken');
-                const res = await fetch('/api/transactions/returns', {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-
+                const params = returnsQuery({ limit: String(returnsRows), page: String(page) });
+                const res = await fetch(`/api/transactions/returns?${params}`, { headers: { 'Authorization': `Bearer ${token}` } });
                 if (!res.ok) throw new Error('Failed to load returns');
-                
                 const data = await res.json();
-                console.log('Returns data:', data);
+                if (seq !== returnsSeq) return; // a newer request has started
                 returnsData = data.returns || [];
-                filteredReturns = [...returnsData];
-                
-                renderReturnsTable();
+                returnsTotal = data.total || 0;
+                returnsPage = data.page || 1;
+                returnsSummary = data.summary || null;
                 updateReturnsKPIs();
-                
+                renderReturnsTable();
             } catch (err) {
                 console.error('Error loading returns:', err);
                 document.getElementById('returnsTable').innerHTML = '<tr><td colspan="8" style="text-align:center; color:#7a0a14;">Error loading return data</td></tr>';
@@ -3155,62 +3167,17 @@
         }
 
         function updateReturnsKPIs() {
-            console.log('Updating returns KPIs...');
-            console.log('First return data structure:', returnsData[0]);
-            
-            const totalReturns = returnsData.length;
-            const returnAmount = returnsData.reduce((sum, r) => sum + parseFloat(r.total_amount || 0), 0);
-            const itemsReturned = returnsData.reduce((sum, r) => {
-                console.log('Processing return:', r);
-                console.log('Return items:', r.return_items);
-                console.log('Items field:', r.items);
-                
-                // Try different field names
-                if (r.return_items && r.return_items.length > 0) {
-                    console.log('Return items array:', r.return_items);
-                    r.return_items.forEach((item, index) => {
-                        console.log(`Return item ${index}:`, item);
-                        console.log(`Item fields:`, Object.keys(item));
-                    });
-                    return sum + r.return_items.reduce((s, item) => {
-                        const qty = item.returned_qty || item.qty || item.quantity || 0;
-                        console.log(`Item qty: ${qty}`);
-                        return s + qty;
-                    }, 0);
-                } else if (r.items && r.items.length > 0) {
-                    console.log('Using items field:', r.items);
-                    return sum + r.items.reduce((s, item) => s + (item.qty || 0), 0);
-                }
-                return sum;
-            }, 0);
-            
-            console.log('Returns KPI data:', { totalReturns, returnAmount, itemsReturned });
-            
-            const currentMonth = new Date().getMonth();
-            const currentYear = new Date().getFullYear();
-            const monthlyReturns = returnsData.filter(r => {
-                const date = new Date(r.created_at);
-                return date.getMonth() === currentMonth && date.getFullYear() === currentYear;
-            }).length;
-
+            const sum = returnsSummary || { count: 0, amount: 0, monthly: 0, items: 0 };
+            document.getElementById('kpi-total-returns').textContent = Number(sum.count || 0).toLocaleString();
+            document.getElementById('kpi-return-amount').textContent = formatCurrency(Number(sum.amount || 0));
             const itemsElement = document.getElementById('kpi-items-returned');
-            console.log('Items returned element:', itemsElement);
-            
-            document.getElementById('kpi-total-returns').textContent = totalReturns.toLocaleString();
-            document.getElementById('kpi-return-amount').textContent = formatCurrency(returnAmount);
-            if (itemsElement) {
-                itemsElement.textContent = itemsReturned.toLocaleString();
-            } else {
-                console.error('Element kpi-items-returned not found');
-            }
-            document.getElementById('kpi-monthly-returns').textContent = monthlyReturns.toLocaleString();
+            if (itemsElement) itemsElement.textContent = Number(sum.items || 0).toLocaleString();
+            document.getElementById('kpi-monthly-returns').textContent = Number(sum.monthly || 0).toLocaleString();
         }
 
         function renderReturnsTable() {
             const tbody = document.getElementById('returnsTable');
-            const start = (returnsPage - 1) * returnsRows;
-            const end = start + returnsRows;
-            const pageData = filteredReturns.slice(start, end);
+            const pageData = returnsData;
 
             if (pageData.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:30px; color:#5f6470;">No returns found</td></tr>';
@@ -3253,60 +3220,29 @@
                 `;
             }).join('');
 
-            updatePagination('returns', filteredReturns.length, returnsPage, returnsRows);
+            updatePagination('returns', returnsTotal, returnsPage, returnsRows);
         }
 
         function filterReturns() {
-            const searchTerm = document.getElementById('returnsSearch').value.toLowerCase();
-            const startDate = document.getElementById('returnsStartDate').value;
-            const endDate = document.getElementById('returnsEndDate').value;
-
-            filteredReturns = returnsData.filter(r => {
-                // Search filter
-                if (searchTerm) {
-                    const matchesSearch = 
-                        r.receipt_number.toLowerCase().includes(searchTerm) ||
-                        (r.customer_name && r.customer_name.toLowerCase().includes(searchTerm)) ||
-                        (r.cashier_name && r.cashier_name.toLowerCase().includes(searchTerm)) ||
-                        (r.return_items && r.return_items.some(item => 
-                            item.name.toLowerCase().includes(searchTerm)
-                        ));
-                    if (!matchesSearch) return false;
-                }
-
-                // Date filters
-                const returnDate = new Date(r.created_at);
-                if (startDate && returnDate < new Date(startDate)) return false;
-                if (endDate && returnDate > new Date(endDate + 'T23:59:59')) return false;
-
-                return true;
-            });
-
-            returnsPage = 1;
-            renderReturnsTable();
+            clearTimeout(returnsTimer);
+            returnsTimer = setTimeout(() => loadReturns(1), 250);
         }
 
         function clearReturnFilters() {
             document.getElementById('returnsSearch').value = '';
             document.getElementById('returnsStartDate').value = '';
             document.getElementById('returnsEndDate').value = '';
-            filteredReturns = [...returnsData];
-            returnsPage = 1;
-            renderReturnsTable();
+            loadReturns(1);
         }
 
         function changeReturnsPage(delta) {
-            const totalPages = Math.ceil(filteredReturns.length / returnsRows);
-            returnsPage += delta;
-            if (returnsPage < 1) returnsPage = 1;
-            if (returnsPage > totalPages) returnsPage = totalPages;
-            renderReturnsTable();
+            const pages = Math.max(1, Math.ceil(returnsTotal / returnsRows));
+            loadReturns(Math.min(Math.max(returnsPage + delta, 1), pages));
         }
 
         function changeReturnsRows() {
             returnsRows = parseInt(document.getElementById('returnsRowsPerPage').value);
-            returnsPage = 1;
-            renderReturnsTable();
+            loadReturns(1);
         }
 
         function viewReturnReceipt(receiptNumber) {
@@ -3315,6 +3251,7 @@
 
         async function exportReturns() {
             try {
+                const exportRows = (await (await fetch(`/api/transactions/returns?${returnsQuery()}`, { headers: { 'Authorization': `Bearer ${localStorage.getItem('authToken')}` } })).json()).returns || [];
                 const { jsPDF } = window.jspdf;
                 const doc = new jsPDF();
                 
@@ -3329,8 +3266,8 @@
                 doc.text(`Period: ${startDate || 'All time'} to ${endDate || 'Present'}`, 14, 30);
                 
                 // Add summary
-                const totalReturns = filteredReturns.length;
-                const totalAmount = filteredReturns.reduce((sum, r) => sum + parseFloat(r.total_amount || 0), 0);
+                const totalReturns = exportRows.length;
+                const totalAmount = exportRows.reduce((sum, r) => sum + parseFloat(r.total_amount || 0), 0);
                 doc.text(`Total Returns: ${totalReturns}`, 14, 40);
                 doc.text(`Total Amount: ${formatCurrency(totalAmount)}`, 14, 47);
                 
@@ -3344,7 +3281,7 @@
                 
                 // Add table rows
                 y += 7;
-                filteredReturns.forEach(r => {
+                exportRows.forEach(r => {
                     if (y > 270) {
                         doc.addPage();
                         y = 20;
