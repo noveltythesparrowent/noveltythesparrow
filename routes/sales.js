@@ -255,6 +255,12 @@ app.get('/transactions/all', authenticateToken, async (req, res) => {
             query += ` AND t.created_at < ($${params.length}::date + 1)`;
         }
 
+        // Optional customer: the credit statement asks for one customer's sales only
+        if (/^\d{1,10}$/.test(String(req.query.customer_id || ''))) {
+            params.push(Number(req.query.customer_id));
+            query += ` AND t.customer_id = $${params.length}`;
+        }
+
         query += ` ORDER BY t.created_at DESC`;
 
         const result = await pool.query(query, params);
