@@ -9,6 +9,19 @@
         }
 
         let products = [];
+
+        // Batches for just these products (the page shows one page of them), sent in groups of 200
+        async function fetchBatchesFor(list, token, signal) {
+            const codes = [...new Set((Array.isArray(list) ? list : []).map(p => p.barcode).filter(Boolean))];
+            if (codes.length === 0) return [];
+            const groups = [];
+            for (let i = 0; i < codes.length; i += 200) groups.push(codes.slice(i, i + 200));
+            const parts = await Promise.all(groups.map(g => fetch('/api/batches?barcodes=' + encodeURIComponent(g.join(',')), {
+                headers: { 'Authorization': `Bearer ${token}` }, signal
+            }).then(r => r.ok ? r.json() : null)));
+            if (parts.some(p => p === null)) return null;
+            return parts.flat();
+        }
         let productToDelete = null;
         let allPurchaseOrders = [];
         let currentUser = null; // Add current user tracking
@@ -357,13 +370,9 @@
                 
                 // Fetch batch information for products
                 try {
-                    const batchRes = await fetch('/api/batches', {
-                        headers: { 'Authorization': `Bearer ${token}` },
-                        signal: inventoryAbortController.signal
-                    });
+                    const batches = await fetchBatchesFor(products, token, inventoryAbortController.signal);
                     if (requestId !== currentInventoryRequestId) return;
-                    if (batchRes.ok) {
-                        const batches = await batchRes.json();
+                    if (batches) {
                         const batchMap = {};
                         batches.forEach(b => {
                             if (!batchMap[b.product_barcode] || new Date(b.created_at) > new Date(batchMap[b.product_barcode].created_at)) {

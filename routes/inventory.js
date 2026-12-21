@@ -1611,12 +1611,20 @@ app.get('/api/shelf/inventory/:branch_id', authenticateToken, hideCosts, async (
 
 app.get('/api/batches', authenticateToken, hideCosts, async (req, res) => {
     try {
+        // Optional barcodes=a,b,c: only the batches of those products (at most 200 at a time)
+        const params = [];
+        let where = '';
+        if (req.query.barcodes !== undefined) {
+            params.push(String(req.query.barcodes).split(',').map(s => s.trim()).filter(Boolean).slice(0, 200));
+            where = 'WHERE b.product_barcode = ANY($1::text[])';
+        }
         const result = await pool.query(`
             SELECT b.*, p.name 
             FROM product_batches b 
             JOIN products p ON b.product_barcode = p.barcode 
+            ${where}
             ORDER BY b.created_at DESC
-        `);
+        `, params);
         res.json(result.rows || []);
     } catch (err) {
         console.error(err);
