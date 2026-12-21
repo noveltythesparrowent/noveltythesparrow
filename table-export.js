@@ -258,7 +258,7 @@
             doc.autoTable({
                 head: [t.head], body: t.rows.map(r => r.map(v => String(v).replace(/GH₵|₵/g, 'GHS '))), startY: 72, margin: { left: 40, right: 40 },
                 styles: { fontSize: t.head.length > 9 ? 7 : 8.5, cellPadding: 4, overflow: 'linebreak' },
-                headStyles: { fillColor: [122, 10, 20], textColor: 255 },
+                headStyles: { fillColor: [24, 40, 136], textColor: 255 },
                 alternateRowStyles: { fillColor: [247, 247, 249] },
                 columnStyles: Object.fromEntries(num.map((isNum, i) => [i, isNum ? { halign: 'right' } : {}]))
             });
