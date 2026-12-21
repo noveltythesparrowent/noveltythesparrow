@@ -23,7 +23,8 @@ exports.securityHeaders = helmet({
                 'https://cdn.jsdelivr.net', 
                 'https://cdnjs.cloudflare.com', 
                 'https://unpkg.com', 
-                'https://cdn.sheetjs.com'
+                'https://cdn.sheetjs.com',
+                'https://static.cloudflareinsights.com'
             ],
             scriptSrcAttr: ["'unsafe-inline'"],
             styleSrc: [
@@ -38,7 +39,9 @@ exports.securityHeaders = helmet({
                 "'self'", 
                 'https://cdn.jsdelivr.net', 
                 'https://cdnjs.cloudflare.com',
-                'https://cdn.sheetjs.com'
+                'https://cdn.sheetjs.com',
+                'https://static.cloudflareinsights.com',
+                'https://cloudflareinsights.com'
             ],
             fontSrc: [
                 "'self'", 

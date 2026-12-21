@@ -14,15 +14,31 @@
         ['Expenses', [['expenses', 'wallet', 'Record expense'], ['analytics?r=expenses', 'file-alt', 'Expense report']]],
         ['Administration', [['ceo-portal#users', 'users-cog', 'Users'], ['ceo-portal#taxes', 'percentage', 'Taxes'], ['ceo-portal#security', 'shield-alt', 'Security'], ['ceo-portal#audit', 'history', 'Audit trail']]]
     ];
+    // Shared blocks, so the manager menu and the admin's shop section stay identical
+    const TOP_LINKS = [['dashboard', 'home', 'Dashboard'], ['pos', 'cash-register', 'Point of sale'], ['transactions', 'receipt', 'Transactions'], ['analytics', 'file-alt', 'Reports'], ['day-report', 'calendar-check', 'End of day']];
+    const SALES_GROUP = ['Sales', [['sales-dashboard', 'chart-line', 'Sales report'], ['profitability', 'coins', 'Profitability'], ['promotions', 'tags', 'Promotions']]];
+    const EXPENSES_GROUP = ['Expenses', [['expenses', 'wallet', 'Record expense'], ['analytics?r=expenses', 'file-alt', 'Expense report']]];
+    const STOCK_GROUP = ['Stock', [['inventory', 'warehouse', 'Inventory'], ['warehouse', 'boxes', 'Warehouse'], ['categories', 'tags', 'Categories'], ['suppliers', 'truck', 'Suppliers'],
+        ['purchase-orders', 'file-invoice', 'Purchase orders'], ['bulk-upload', 'upload', 'Bulk upload'], ['negative-stock', 'exclamation-triangle', 'Negative stock']]];
+    const TEAM_GROUP = ['Team', [['pos-register', 'user-plus', 'Staff'], ['settings', 'cog', 'Settings']]];
     const MANAGER = [
-        ['', [['dashboard', 'home', 'Dashboard'], ['analytics', 'file-alt', 'Reports'], ['day-report', 'calendar-check', 'End of day']]],
-        ['Sales and finance', [['sales-dashboard', 'receipt', 'Sales'], ['profitability', 'coins', 'Profitability'], ['promotions', 'tags', 'Promotions'], ['credit-customers', 'address-book', 'Credit'], ['customers', 'user-friends', 'Customers'], ['company-pricing', 'briefcase', 'Company accounts']]],
-        ['Expenses', [['expenses', 'wallet', 'Record expense'], ['analytics?r=expenses', 'file-alt', 'Expense report']]],
-        ['Operations', [['inventory', 'warehouse', 'Inventory'], ['warehouse', 'boxes', 'Warehouse'], ['pos-register', 'user-plus', 'Staff'], ['settings', 'cog', 'Settings']]]
+        ['', TOP_LINKS],
+        SALES_GROUP,
+        ['Customers', [['credit-customers', 'address-book', 'Credit'], ['customers', 'user-friends', 'Customers'], ['company-pricing', 'briefcase', 'Company accounts']]],
+        EXPENSES_GROUP,
+        STOCK_GROUP,
+        TEAM_GROUP
+    ];
+    // Admin runs the whole business: the executive groups above, then the shop floor groups
+    const SHOP = [
+        ['Shop', [['dashboard', 'home', 'Dashboard'], ['pos', 'cash-register', 'Point of sale'], ['transactions', 'receipt', 'Transactions']]],
+        SALES_GROUP,
+        ['Customers', [['credit-customers', 'address-book', 'Credit'], ['customers', 'user-friends', 'Customers']]],
+        STOCK_GROUP,
+        TEAM_GROUP
     ];
     const TILL = [['', [['pos', 'cash-register', 'Till'], ['transactions', 'receipt', 'Transactions']]]];
-    const SHOP = ['Shop', [['dashboard', 'home', 'Dashboard'], ...MANAGER[1][1].slice(0, 5), ...MANAGER[2][1].filter(l => l[0] !== 'warehouse')]];
-    const MENUS = { cashier: TILL, ceo: EXEC, admin: [...EXEC, SHOP], manager: MANAGER, store_manager: MANAGER, warehouse: [['', [['warehouse', 'boxes', 'Warehouse']]]] };
+    const MENUS = { cashier: TILL, ceo: EXEC, admin: [...EXEC, ...SHOP], manager: MANAGER, store_manager: MANAGER, warehouse: [['', [['warehouse', 'boxes', 'Warehouse']]]] };
 
     let reports = [];
     // The report list is remembered between visits so the menu is right on the first paint; it is refreshed quietly in the background
