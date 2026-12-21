@@ -54,7 +54,7 @@ const REPORTS = {
                 ['Sales', num(s.gross)], ['Less returns', -num(s.returns)], ['Less tax collected', -num(tax.tax)],
                 ['Less cost of goods sold', -num(c.cost)], ['Gross profit', gross], ['Less expenses', -num(e.n)], ['Net profit', gross - num(e.n)]
             ].map(([line, amount]) => ({ line, amount: Math.round(amount * 100) / 100, strong: /profit/.test(line) }));
-            return { rows, kpis: [money('Net sales', net), money('Gross profit', gross), money('Expenses', num(e.n)), money('Net profit', gross - num(e.n))], note: `Discounts already taken off sales: ${num(s.discounts).toFixed(2)}` };
+            return { rows, kpis: [money('Net sales', net), money('Gross profit', gross), money('Net profit', gross - num(e.n))], note: `Discounts already taken off sales: ${num(s.discounts).toFixed(2)}` };
         }
     },
     'purchase-sale': {
@@ -71,7 +71,7 @@ const REPORTS = {
         sql: `SELECT x->>'name' AS tax, t.created_at::date AS day, SUM((x->>'amount')::numeric) AS amount FROM transactions t
               CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(t.tax_breakdown::jsonb) = 'array' THEN t.tax_breakdown::jsonb ELSE '[]'::jsonb END) x
               WHERE COALESCE(t.tenant_id, 1) = $TENANT AND t.status = 'completed' AND ${inRange('t.created_at')} AND ${TX_BRANCH} GROUP BY 1, 2 ORDER BY 2 DESC, 1`,
-        kpis: r => [money('Total tax', sum(r, 'amount')), ...[...new Set(r.map(x => x.tax))].slice(0, 4).map(n => money(n, sum(r.filter(x => x.tax === n), 'amount')))]
+        kpis: r => [money('Total tax', sum(r, 'amount')), ...[...new Set(r.map(x => x.tax))].slice(0, 2).map(n => money(n, sum(r.filter(x => x.tax === n), 'amount')))]
     },
     'expenses': {
         title: 'Expenses', group: 'Money', form: 'expense',
@@ -100,7 +100,7 @@ const REPORTS = {
         columns: [col('day', 'When', 'datetime'), col('receipt', 'Receipt'), col('method', 'Method', 'text', true), col('staff', 'Cashier', 'text', true), col('amount', 'Amount', 'money')],
         sql: `SELECT t.created_at AS day, t.receipt_number AS receipt, p.method, ${STAFF('t.user_id')} AS staff, p.amount
               FROM transactions t ${PAID_PARTS} WHERE COALESCE(t.tenant_id, 1) = $TENANT AND t.status = 'completed' AND ${inRange('t.created_at')} AND ${TX_BRANCH} ORDER BY t.created_at DESC LIMIT 5000`,
-        kpis: r => [money('Received', sum(r, 'amount')), ...['cash', 'momo', 'card', 'credit'].map(m => money(m === 'momo' ? 'MoMo' : m[0].toUpperCase() + m.slice(1), sum(r.filter(x => x.method === m), 'amount')))]
+        kpis: r => [money('Received', sum(r, 'amount')), ...['cash', 'momo'].map(m => money(m === 'momo' ? 'MoMo' : m[0].toUpperCase() + m.slice(1), sum(r.filter(x => x.method === m), 'amount')))]
     },
 
     'transactions': {

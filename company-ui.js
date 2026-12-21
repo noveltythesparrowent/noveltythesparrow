@@ -27,7 +27,6 @@
             date: 'issue_date', choice: 'status', choiceLabel: 'Status', extraChoices: ['Expired'],
             kpis: t => [
                 ['Quoted value', money(t.value)],
-                ['Proforma quotes', t.count],
                 ['Converted to sales', money(t.converted)],
                 ['Expired quotes', t.expired]
             ]
@@ -38,8 +37,7 @@
             kpis: t => [
                 ['Total transaction value', money(t.total)],
                 ['Transactions', t.count],
-                ['This month', money(t.month)],
-                ['Average value', money(t.count ? Number(t.total) / t.count : 0)]
+                ['This month', money(t.month)]
             ]
         }
     };
@@ -112,8 +110,7 @@
             cards(first, [
                 ['Combined active tax rate', `${total(active, 'rate').toFixed(2)}%`],
                 ['Active tax rules', active.length],
-                ['Total tax billed', money(total(rep, 'total_tax'))],
-                ['Taxable net sales', money(total(rep, 'net_sales'))]
+                ['Total tax billed', money(total(rep, 'total_tax'))]
             ], 'pkpis-tax');
         } finally {
             taxBusy = false;
@@ -133,8 +130,6 @@
             const currentTotal = (!totalText || totalText === '--') ? money(0) : totalText;
             cards(container, [
                 ['Current sale total', currentTotal],
-                ['Units in cart', cartUnits],
-                ['Catalogue items', catCount, customCount ? `${customCount} custom priced` : 'Standard pricing'],
                 ['Active tax rate', taxRateVal]
             ], 'pkpis-quicksale');
         };
@@ -155,7 +150,6 @@
                 const email = $('profileEmail')?.textContent?.trim() || '—';
                 cards(profHero, [
                     ['Account status', status],
-                    ['Tax ID / TIN', tin],
                     ['Primary phone', phone],
                     ['Login email', email]
                 ], 'pkpis-profile');
@@ -168,7 +162,6 @@
                 cards(setCard, [
                     ['Invoice bank', bank],
                     ['Mobile Money', momo],
-                    ['Tax ID / TIN', tin],
                     ['Revenue target', target > 0 ? money(target) : 'Not set']
                 ], 'pkpis-settings');
             }
@@ -195,8 +188,7 @@
                 cards(panel, [
                     ['Catalogue items', items.length],
                     ['Custom company prices', own.length],
-                    ['Below shop price', own.filter(p => Number(p.company_price) < Number(p.shop_price)).length],
-                    ['Above shop price', own.filter(p => Number(p.company_price) > Number(p.shop_price)).length]
+                    ['Below shop price', own.filter(p => Number(p.company_price) < Number(p.shop_price)).length]
                 ], 'pkpis-prices');
             };
             const box = document.createElement('label');
@@ -219,7 +211,6 @@
                 cards(staffTop, [
                     ['Outstanding balance', money(Math.max(0, billed - paid))],
                     ['Business accounts', accountCount],
-                    ['Total invoiced', money(billed)],
                     ['Collected', money(paid)]
                 ], 'pkpis-company-admin');
             };

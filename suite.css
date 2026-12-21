@@ -109,7 +109,7 @@ body {
 /* KPI Strip */
 .kpis {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(236px, 1fr));
     gap: 12px;
     margin-bottom: 18px;
 }
@@ -126,15 +126,17 @@ body {
 .kpi strong {
     display: block;
     margin-top: 8px;
-    font-size: clamp(20px, 1.75vw, 24px);
+    font-size: clamp(18px, 1.5vw, 22px);
     font-weight: 800;
-    letter-spacing: -.03em;
+    letter-spacing: -.02em;
     line-height: 1.15;
     font-variant-numeric: tabular-nums;
-    overflow-wrap: break-word;
+    white-space: nowrap;
+    overflow-wrap: anywhere;
+    min-width: 0;
 }
 .kpis:has(> :nth-child(5):last-child) .kpi strong {
-    font-size: clamp(18px, 1.45vw, 21px);
+    font-size: clamp(17px, 1.35vw, 20px);
 }
 .kpi em {
     display: block;
