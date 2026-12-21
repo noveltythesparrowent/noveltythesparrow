@@ -57,36 +57,33 @@
         let rowsPerPage = 10;
         let currentVatRate = 0.125; // Default VAT rate, will be updated from settings
 
+        let totalCustomers = 0;
+        let loadSeq = 0;
+        let searchTimer = null;
+
+        // Loads one page of credit clients from the server, for the current search, filter and page
         async function loadCustomers() {
+            const seq = ++loadSeq;
             const token = localStorage.getItem('authToken');
+            const q = document.getElementById('clientSearch')?.value.trim() || '';
+            const filter = document.getElementById('clientFilter')?.value || 'all';
+            const qs = new URLSearchParams({ q, filter, page: currentPage, limit: rowsPerPage });
             try {
-                const res = await fetch('/api/customers', { headers: { 'Authorization': `Bearer ${token}` } });
-                allCustomers = await res.json();
-                filterCustomers();
+                const res = await fetch('/api/customers/page?' + qs.toString(), { headers: { 'Authorization': `Bearer ${token}` } });
+                if (!res.ok) throw new Error('Could not load clients');
+                const data = await res.json();
+                if (seq !== loadSeq) return; // a newer search has started
+                allCustomers = data.rows;
+                totalCustomers = data.total;
+                currentPage = data.page;
+                renderTable();
             } catch(e) { console.error(e); }
         }
 
+        // A new search or filter starts again from page 1; typing waits briefly so each key does not fire a request
         function filterCustomers() {
-            const searchInput = document.getElementById('clientSearch');
-            const filterInput = document.getElementById('clientFilter');
-            if (!searchInput || !filterInput) return;
-
-            const search = searchInput.value.toLowerCase();
-            const filter = filterInput.value;
-
-            filteredCustomers = allCustomers.filter(c => {
-                const matchesSearch = c.name.toLowerCase().includes(search) || (c.phone && c.phone.includes(search));
-                const debt = parseFloat(c.current_balance);
-                
-                let matchesFilter = true;
-                if (filter === 'debt') matchesFilter = debt > 0;
-                if (filter === 'nodebt') matchesFilter = debt <= 0;
-
-                return matchesSearch && matchesFilter;
-            });
-
-            currentPage = 1;
-            renderTable();
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => { currentPage = 1; loadCustomers(); }, 250);
         }
 
         function renderTable() {
@@ -94,7 +91,7 @@
             
             const start = (currentPage - 1) * rowsPerPage;
             const end = start + rowsPerPage;
-            const paginatedCustomers = filteredCustomers.slice(start, end);
+            const paginatedCustomers = allCustomers;
 
             if(paginatedCustomers.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px;">No credit clients found.</td></tr>';
@@ -137,21 +134,21 @@
         function changeRowsPerPage() {
             rowsPerPage = parseInt(document.getElementById('rowsPerPage').value);
             currentPage = 1;
-            renderTable();
+            loadCustomers();
         }
 
         function changePage(delta) {
-            currentPage += delta;
-            renderTable();
+            currentPage = Math.max(1, currentPage + delta);
+            loadCustomers();
         }
 
         function updatePaginationControls() {
-            const totalItems = filteredCustomers.length;
+            const totalItems = totalCustomers;
             const totalPages = Math.ceil(totalItems / rowsPerPage) || 1;
             
             document.getElementById('pageInfo').textContent = `Page ${currentPage} of ${totalPages}`;
             document.getElementById('btnPrev').disabled = currentPage === 1;
-            document.getElementById('btnNext').disabled = currentPage === totalPages;
+            document.getElementById('btnNext').disabled = currentPage >= totalPages;
         }
 
         function openAddModal() { document.getElementById('addModal').classList.add('active'); }
