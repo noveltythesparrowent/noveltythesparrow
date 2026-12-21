@@ -1601,13 +1601,28 @@ app.get('/api/batches/product/:barcode', authenticateToken, hideCosts, async (re
 app.get('/api/shelf/inventory/:branch_id', authenticateToken, hideCosts, async (req, res) => {
     try {
         const { branch_id } = req.params;
-        const result = await pool.query(`
-            SELECT b.*, p.name, p.selling_unit, p.stock_levels 
-            FROM product_batches b 
-            JOIN products p ON b.product_barcode = p.barcode 
-            WHERE b.branch_id = $1 OR b.branch_id IS NULL OR b.branch_id = 1
-            ORDER BY b.created_at DESC
-        `, [branch_id]);
+        const where = ['(b.branch_id = $1 OR b.branch_id IS NULL OR b.branch_id = 1)'];
+        const params = [branch_id];
+        const q = String(req.query.search || '').trim().slice(0, 80).replace(/[%_\\]/g, c => '\\' + c);
+        if (q) {
+            params.push(`%${q}%`);
+            where.push(`(p.name ILIKE $${params.length} OR b.batch_number ILIKE $${params.length})`);
+        }
+        // expired / soon (within 30 days) / good; no expiry counts as good
+        const f = String(req.query.filter || 'all');
+        if (f === 'expired') where.push('b.expiry_date < CURRENT_DATE');
+        else if (f === 'soon') where.push('b.expiry_date >= CURRENT_DATE AND b.expiry_date < CURRENT_DATE + 30');
+        else if (f === 'good') where.push('(b.expiry_date IS NULL OR b.expiry_date >= CURRENT_DATE + 30)');
+        const FROM = `FROM product_batches b JOIN products p ON b.product_barcode = p.barcode WHERE ${where.join(' AND ')}`;
+
+        // Without limit: the whole list, as before
+        const paged = req.query.limit !== undefined;
+        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 25, 1), 100);
+        const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+        const total = paged ? (await pool.query(`SELECT COUNT(*)::int AS n ${FROM}`, params)).rows[0].n : null;
+        const result = await pool.query(
+            `SELECT b.*, p.name, p.selling_unit, p.stock_levels ${FROM} ORDER BY b.created_at DESC`
+            + (paged ? ` LIMIT ${limit} OFFSET ${(page - 1) * limit}` : ''), params);
 
         // Get exact branch name for stock map
         const branchRes = await pool.query('SELECT name FROM branches WHERE id = $1', [branch_id]);
@@ -1631,7 +1646,8 @@ app.get('/api/shelf/inventory/:branch_id', authenticateToken, hideCosts, async (
             return row;
         });
 
-        res.json(rows);
+        if (!paged) return res.json(rows);
+        res.json({ rows, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) });
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Error fetching shelf inventory' });

@@ -79,8 +79,8 @@
         function changeTakePage(d) { takePage += d; renderStockTakeTable(); }
         function changeTakeRows() { takeRows = parseInt(document.getElementById('takeRowsPerPage').value); takePage = 1; renderStockTakeTable(); }
         
-        function changeShelfPage(d) { shelfPage += d; renderBatchTable(); }
-        function changeShelfRows() { shelfRows = parseInt(document.getElementById('shelfRowsPerPage').value); shelfPage = 1; renderBatchTable(); }
+        function changeShelfPage(d) { shelfPage += d; loadShelfData(); }
+        function changeShelfRows() { shelfRows = parseInt(document.getElementById('shelfRowsPerPage').value); shelfPage = 1; loadShelfData(); }
         
         function changeNegPage(d) { negPage += d; renderNegativeTable(); }
         function changeNegRows() { negRows = parseInt(document.getElementById('negRowsPerPage').value); negPage = 1; renderNegativeTable(); }
@@ -2592,12 +2592,18 @@
             try {
                 const token = localStorage.getItem('authToken');
                 const branchId = (currentUser && currentUser.store_id) ? currentUser.store_id : 1;
-                const res = await fetch(`/api/shelf/inventory/${branchId}`, {
+                // One page of shelf batches, with the search and expiry filter applied on the server
+                const search = document.getElementById('batchSearch')?.value.trim() || '';
+                const filter = document.getElementById('batchFilter')?.value || 'all';
+                const res = await fetch(`/api/shelf/inventory/${branchId}?page=${shelfPage}&limit=${shelfRows}&search=${encodeURIComponent(search)}&filter=${encodeURIComponent(filter)}`, {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
                 if (res.ok) {
-                    shelfItems = await res.json();
-                    renderBatchTable();
+                    const data = await res.json();
+                    shelfItems = data.rows;
+                    shelfTotal = data.total;
+                    shelfPage = data.page;
+                    drawBatchTable();
                 }
             } catch (e) { console.error(e); }
         }
@@ -2614,32 +2620,17 @@
             return 'color: green;';
         }
 
+        // Search and filter: asks the server for the first page again (waits briefly while typing)
+        let shelfTimer = null; let shelfTotal = 0;
         function renderBatchTable() {
+            clearTimeout(shelfTimer);
+            shelfTimer = setTimeout(() => { shelfPage = 1; loadShelfData(); }, 250);
+        }
+
+        function drawBatchTable() {
             const tbody = document.getElementById('shelfTable');
-            const searchText = (document.getElementById('batchSearch').value || '').toLowerCase();
-            const filterType = document.getElementById('batchFilter').value;
-
-            const filtered = shelfItems.filter(i => {
-                // Text Search
-                const matchText = (i.name || '').toLowerCase().includes(searchText) || 
-                                  (i.batch_number || '').toLowerCase().includes(searchText);
-                
-                if (!matchText) return false;
-
-                // Status Filter
-                if (filterType === 'all') return true;
-                if (!i.expiry_date) return filterType === 'good';
-
-                const date = new Date(i.expiry_date);
-                const now = new Date();
-                const diffTime = date - now;
-                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-                if (filterType === 'expired') return diffDays < 0;
-                if (filterType === 'soon') return diffDays >= 0 && diffDays < 30;
-                if (filterType === 'good') return diffDays >= 30;
-                return true;
-            });
+            const filtered = shelfItems;
+            updatePagination('shelf', shelfTotal, shelfPage, shelfRows);
 
             tbody.innerHTML = filtered.length ? filtered.map(i => {
                 let status = 'Good';
