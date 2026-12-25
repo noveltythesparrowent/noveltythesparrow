@@ -19,21 +19,55 @@
         }
 
         function draw() {
-            $('historyTable').innerHTML = sales.map(s => {
+            $('historyTable').innerHTML = sales.map((s, idx) => {
                 const items = itemsOf(s);
                 const tags = s.payments
                     ? partsOf(s).map(p => `<span class="tag ${esc(p.method)}">${NAMES[p.method] || esc(p.method)} ${formatCurrency(Math.abs(p.amount))}</span>`).join(' ')
                     : `<span class="tag ${esc(s.payment_method)}">${NAMES[s.payment_method] || esc(s.payment_method)}</span>`;
-                return `<tr><td>${new Date(s.created_at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+                return `<tr data-sale-idx="${idx}" title="Double-click to view items"><td>${new Date(s.created_at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
                     <td>${esc(s.receipt_number)}${s.customer_name ? `<br><span style="color:#5b606c">${esc(s.customer_name)}</span>` : ''}</td>
                     <td><details><summary>${items.length} ${items.length === 1 ? 'item' : 'items'}</summary>${items.map(i => `<div>${esc(i.qty)} × ${esc(i.name)}</div>`).join('')}</details></td>
                     <td>${s.is_return ? '<span class="tag return">Return</span> ' : ''}${tags}</td>
                     <td class="num">${formatCurrency(s.total_amount)}</td>
-                    <td style="text-align:right"><button type="button" data-receipt="${esc(s.receipt_number || s.id)}"><i class="fas fa-print"></i> Reprint</button></td></tr>`;
+                    <td style="text-align:right"><span class="tx-actions"><button type="button" data-view="${idx}"><i class="fas fa-list"></i> Items</button><button type="button" data-receipt="${esc(s.receipt_number || s.id)}"><i class="fas fa-print"></i> Reprint</button></span></td></tr>`;
             }).join('') || `<tr><td colspan="6">${$('search').value || $('method').value ? 'No sales match.' : 'No sales yet on this shift.'}</td></tr>`;
             $('pageInfo').textContent = `Page ${page} of ${pages}`;
             $('btnPrev').disabled = page <= 1;
             $('btnNext').disabled = page >= pages;
+        }
+
+        function openSaleDetail(idx) {
+            const s = sales[idx];
+            if (!s) return;
+            const items = itemsOf(s);
+            const modal = $('saleDetailModal');
+            if (!modal) return;
+            $('saleDetailTitle').textContent = `Receipt ${s.receipt_number || '#' + s.id}`;
+            $('saleDetailMeta').innerHTML = `
+                <span><strong>Date:</strong> ${esc(new Date(s.created_at).toLocaleString())}</span>
+                ${s.customer_name ? `<span><strong>Customer:</strong> ${esc(s.customer_name)}</span>` : ''}
+                <span><strong>Payment:</strong> ${s.payments ? partsOf(s).map(p => `${NAMES[p.method] || esc(p.method)} ${formatCurrency(Math.abs(p.amount))}`).join(' + ') : (NAMES[s.payment_method] || esc(s.payment_method))}</span>
+            `;
+            $('saleDetailItems').innerHTML = items.map(i => {
+                const qty = Number(i.qty || 0);
+                const price = Number(i.price || 0);
+                const lineTotal = (price * qty) - Number(i.discount || 0);
+                return `<tr>
+                    <td>${esc(i.name)}</td>
+                    <td class="num">${esc(qty)}</td>
+                    <td class="num">${formatCurrency(price)}</td>
+                    <td class="num">${formatCurrency(lineTotal)}</td>
+                </tr>`;
+            }).join('') || '<tr><td colspan="4">No item details recorded.</td></tr>';
+            $('saleDetailTotal').textContent = `Total: ${formatCurrency(s.total_amount)}`;
+            $('saleDetailPrintBtn').onclick = () => {
+                window.location.href = `receipt?id=${encodeURIComponent(s.receipt_number || s.id)}`;
+            };
+            modal.classList.add('show');
+        }
+
+        function closeSaleDetail() {
+            $('saleDetailModal')?.classList.remove('show');
         }
 
         // Loads one page of the user's sales for the current search, payment filter and page
@@ -63,8 +97,23 @@
         $('btnPrev').addEventListener('click', () => { if (page > 1) { page--; load(); } });
         $('btnNext').addEventListener('click', () => { if (page < pages) { page++; load(); } });
         $('historyTable').addEventListener('click', e => {
+            const v = e.target.closest('[data-view]');
+            if (v) { openSaleDetail(Number(v.dataset.view)); return; }
             const b = e.target.closest('[data-receipt]');
             if (b) window.location.href = `receipt?id=${encodeURIComponent(b.dataset.receipt)}`;
+        });
+        $('historyTable').addEventListener('dblclick', e => {
+            if (e.target.closest('button, summary, details')) return;
+            const tr = e.target.closest('tr[data-sale-idx]');
+            if (tr) openSaleDetail(Number(tr.dataset.saleIdx));
+        });
+        $('saleDetailClose')?.addEventListener('click', closeSaleDetail);
+        $('saleDetailCloseBtn')?.addEventListener('click', closeSaleDetail);
+        $('saleDetailModal')?.addEventListener('click', e => {
+            if (e.target === $('saleDetailModal')) closeSaleDetail();
+        });
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') closeSaleDetail();
         });
 
         (async () => {
