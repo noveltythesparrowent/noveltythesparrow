@@ -8,10 +8,7 @@
     <link rel="icon" type="image/png" href="logo.png">
     <!-- Add JsBarcode library -->
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsrsasign/11.1.0/jsrsasign-all-min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/qz-tray@2.2.5/qz-tray.js"></script>
-    <script src="qz-keys.js"></script>
-    <script src="receipt-print.js?v=94"></script>
+    <script src="receipt-print.js?v=97"></script>
     <style>
         body {
             font-family: 'Courier New', Courier, monospace;
@@ -242,45 +239,21 @@
         }
 
         @media print {
-            body {
-                background: white;
-                padding: 0;
-                margin: 0;
-                display: block;
-                font-weight: bold;
-            }
+            @page { size: 80mm auto; margin: 1mm; }
+            * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            html, body { width: 100%; margin: 0; padding: 0; background: #fff; color: #000; display: block; }
+            body { font-size: 10.5px; line-height: 1.25; }
             .receipt-container {
-                box-shadow: none;
+                box-shadow: none !important;
                 width: 100% !important;
-                max-width: 100% !important;
-                margin: 0 !important;
-                padding: 2mm 4mm 3mm 2mm !important;
+                max-width: 68mm !important;
+                margin: 0 auto !important;
+                padding: 1mm !important;
                 border: none !important;
                 border-top: none !important;
+                overflow: hidden !important;
+                color: #000 !important;
             }
-            .actions { display: none; }
-            @page {
-                margin: 0;
-                size: auto;
-            }
-            .barcode-section,
-            .txn-details,
-            .totals-section {
-                background: white;
-            }
-        }
-    </style>
-    <style>
-        /* Fit full width of the configured paper roll without leaving blank side margins */
-        .receipt-container, .receipt-container * { box-sizing: border-box; }
-        .barcode-section { text-align: center; overflow: hidden; }
-        #barcode { display: block; width: 100%; max-width: 100%; height: 34px; margin: 0 auto; }
-        #barcodeText { overflow-wrap: anywhere; }
-        @media print {
-            @page { size: auto; margin: 0; }
-            html, body { width: 100%; margin: 0; padding: 0; background: #fff; color: #000; }
-            body { font-size: 10.5px; line-height: 1.25; }
-            .receipt-container { width: 100% !important; max-width: 100% !important; padding: 2mm 4mm 3mm 2mm !important; margin: 0 !important; overflow: hidden !important; color: #000 !important; }
             .receipt-container * { color: #000 !important; border-color: #000 !important; }
             .receipt-container img { max-width: 30mm !important; }
             .receipt-container h1, .receipt-container h2, .receipt-container h3 { font-size: 12px !important; margin: 2px 0 !important; }
@@ -293,7 +266,8 @@
             .receipt-container hr { margin: 3px 0 !important; }
             #barcode { width: 100% !important; max-width: 100% !important; height: 11mm !important; }
             #barcodeText { font-size: 9.5px !important; }
-            .barcode-section, .txn-details, .totals-section { padding: 2px 0 !important; }
+            .barcode-section, .txn-details, .totals-section { padding: 2px 0 !important; background: white !important; }
+            .actions { display: none !important; }
         }
         /* 58mm rolls */
         @media (max-width: 260px) { .receipt-container table th, .receipt-container table td { padding: 4px 2px !important; font-size: 12px !important; letter-spacing: 0 !important; } .receipt-container { padding: 8px !important; } }
@@ -576,10 +550,8 @@
             window.addEventListener('afterprint', done, { once: true });
             const ready = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
             ready.then(() => setTimeout(() => {
-                Promise.resolve(printReceipt()).then(() => {
-                    if (embedded) done();
-                });
-            }, 150));
+                printReceipt();
+            }, 400));
         }
     </script>
 

@@ -61,7 +61,41 @@
             }).join('') || '<tr><td colspan="4">No item details recorded.</td></tr>';
             $('saleDetailTotal').textContent = `Total: ${formatCurrency(s.total_amount)}`;
             $('saleDetailPrintBtn').onclick = () => {
-                window.location.href = `receipt?id=${encodeURIComponent(s.receipt_number || s.id)}`;
+                const receiptId = s.receipt_number || s.id;
+                if (typeof printHtml === 'function') {
+                    const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+                        @page { size: 80mm auto; margin: 1mm; }
+                        * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                        body { font-family: 'Courier New', Courier, monospace; font-weight: bold; margin: 0; padding: 0; color: #000; background: #fff; font-size: 10.5px; line-height: 1.25; }
+                        .slip { width: 100%; max-width: 68mm; margin: 0 auto; padding: 1mm; }
+                        h3 { margin: 0 0 4px; text-align: center; font-size: 13px; text-transform: uppercase; }
+                        .meta { font-size: 10px; margin-bottom: 6px; border-bottom: 1px dashed #000; padding-bottom: 5px; }
+                        .meta div { display: flex; justify-content: space-between; gap: 6px; }
+                        table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 9.5px; }
+                        th { text-align: left; border-bottom: 1.5px solid #000; padding: 2px 0 4px; text-transform: uppercase; }
+                        td { padding: 2px 0; border-bottom: 1px dotted #999; vertical-align: top; }
+                        .item { width: 58%; overflow-wrap: anywhere; word-break: break-word; padding-right: 4px; }
+                        .qty { width: 14%; text-align: center; }
+                        .tot { width: 28%; text-align: right; overflow-wrap: anywhere; }
+                        .grand { display: flex; justify-content: space-between; font-size: 13px; border-top: 1.5px solid #000; margin-top: 6px; padding-top: 5px; }
+                        .foot { text-align: center; font-size: 9.5px; margin-top: 8px; border-top: 1px dashed #000; padding-top: 6px; }
+                    </style></head><body><div class="slip">
+                        <h3>Receipt</h3>
+                        <div class="meta">
+                            <div><span>Receipt #:</span><span>${esc(receiptId)}</span></div>
+                            <div><span>Date:</span><span>${esc(new Date(s.created_at).toLocaleString())}</span></div>
+                            ${s.customer_name ? `<div><span>Customer:</span><span>${esc(s.customer_name)}</span></div>` : ''}
+                            <div><span>Payment:</span><span>${s.payments ? partsOf(s).map(p => `${NAMES[p.method] || esc(p.method)} ${formatCurrency(Math.abs(p.amount))}`).join(' + ') : (NAMES[s.payment_method] || esc(s.payment_method))}</span></div>
+                        </div>
+                        <table><thead><tr><th class="item">Item</th><th class="qty">Qty</th><th class="tot">Total</th></tr></thead>
+                        <tbody>${items.map(i => `<tr><td class="item">${esc(i.name)}</td><td class="qty">${esc(i.qty)}</td><td class="tot">${formatCurrency((Number(i.price || 0) * Number(i.qty || 0)) - Number(i.discount || 0))}</td></tr>`).join('')}</tbody></table>
+                        <div class="grand"><span>TOTAL</span><span>${formatCurrency(s.total_amount)}</span></div>
+                        <div class="foot">Thank you for shopping with us</div>
+                    </div></body></html>`;
+                    printHtml(html);
+                } else {
+                    window.open(`receipt?id=${encodeURIComponent(receiptId)}&as=receipt&print=1`, '_blank', 'noopener');
+                }
             };
             modal.classList.add('show');
         }
