@@ -10,7 +10,7 @@ function qzConnect() {
         if (!window.qz || !window.qz.websocket) throw new Error('QZ Tray not loaded');
         qz.security.setCertificatePromise(() => Promise.resolve(QZ_CERT_PEM));
         qz.security.setSignatureAlgorithm('SHA512');
-        qz.security.setSignaturePromise(toSign => () => {
+        qz.security.setSignaturePromise(toSign => (resolve, reject) => {
             try {
                 const pk = KEYUTIL.getKey(QZ_PRIVATE_KEY_PEM);
                 const sig = new KJUR.crypto.Signature({ alg: 'SHA512withRSA' });
@@ -34,13 +34,14 @@ function receiptPrintHtml() {
     const styles = [...document.querySelectorAll('style')].map(s => s.textContent).join('\n');
     return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' + styles + '</style>' +
         '<style>' +
-        'html, body { width: 58mm; margin: 0; padding: 0; background: #fff; }' +
-        'body { font-size: 10px; line-height: 1.25; }' +
-        '.receipt-container { width: 100% !important; max-width: 100% !important; margin: 0 !important; padding: 2mm 2mm 3mm !important; box-shadow: none !important; border: none !important; border-top: none !important; }' +
-        '.receipt-container img { max-width: 30mm !important; }' +
-        '.receipt-container table th, .receipt-container table td { padding: 1px 0 !important; font-size: 9.5px !important; line-height: 1.2 !important; }' +
+        '@page { margin: 0; }' +
+        'html, body { width: 100%; margin: 0; padding: 0; background: #fff; }' +
+        'body { font-size: 11px; line-height: 1.3; }' +
+        '.receipt-container { width: 100% !important; max-width: 100% !important; margin: 0 !important; padding: 2mm 3mm !important; box-shadow: none !important; border: none !important; border-top: none !important; }' +
+        '.receipt-container img { max-width: 34mm !important; }' +
+        '.receipt-container table th, .receipt-container table td { padding: 2px 0 !important; font-size: 10.5px !important; line-height: 1.25 !important; }' +
         '.receipt-container table { width: 100% !important; }' +
-        '#barcode { max-width: 44mm !important; height: 12mm !important; }' +
+        '#barcode { width: 100% !important; max-width: 100% !important; height: 12mm !important; }' +
         '.actions { display: none !important; }' +
         '</style></head><body>' + container.outerHTML + '</body></html>';
 }
@@ -54,11 +55,10 @@ async function printViaQz() {
     if (!printer) throw new Error('No default printer');
     const config = qz.configs.create(printer, {
         units: 'mm',
-        size: { width: 58 },
         margins: { top: 0, right: 0, bottom: 0, left: 0 },
         copies: 1,
         orientation: 'portrait',
-        scaleContent: false,
+        scaleContent: true,
         rasterize: true,
         encoding: 'UTF-8'
     });
@@ -68,5 +68,7 @@ async function printViaQz() {
 
 // Single entry point for every print action on the receipt page.
 function printReceipt() {
-    printViaQz().catch(() => window.print());
+    return printViaQz().catch(() => {
+        window.print();
+    });
 }

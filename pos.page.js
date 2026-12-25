@@ -1736,16 +1736,67 @@
 
         let lastTransactionId = null;
         let creditOverrideCode = null;
-        // After a sale: the receipt prints straight away and the till is ready for the next customer.
-        // The receipt loads in a hidden frame, so the till is not reloaded after every sale.
+        // After a sale: ask the user if they want a receipt; if yes, print straight away via QZ Tray.
         function handlePostPayment(id, isReturn = false) {
             lastTransactionId = id;
             notify(isReturn ? "Return Processed Successfully!" : "Transaction Completed Successfully!", "success");
             applySoldLocally(cart.map(i => ({ id: i.id, qty: i.qty })), isReturn ? 1 : -1);
             clearCart();
-            printReceipt(id);
             setPayButtons(true);
-            document.getElementById('barcodeInput')?.focus();
+            promptPrintReceipt(id, isReturn);
+        }
+
+        function promptPrintReceipt(id, isReturn = false) {
+            const modal = document.getElementById('receiptPromptModal');
+            const yesBtn = document.getElementById('btnPrintReceipt');
+            const noBtn = document.getElementById('btnNoReceipt');
+            const titleEl = modal?.querySelector('h3');
+            const msg = modal?.querySelector('p');
+            if (!modal || !yesBtn || !noBtn) {
+                printReceipt(id);
+                document.getElementById('barcodeInput')?.focus();
+                return;
+            }
+            if (titleEl) {
+                titleEl.textContent = isReturn ? 'Return Processed!' : 'Sale Successful!';
+            }
+            if (msg) {
+                msg.textContent = isReturn
+                    ? 'Would you like to print a receipt for this return?'
+                    : 'Would you like to print a receipt for this transaction?';
+            }
+            modal.classList.add('active');
+
+            const cleanup = () => {
+                modal.classList.remove('active');
+                yesBtn.removeEventListener('click', onYes);
+                noBtn.removeEventListener('click', onNo);
+                document.removeEventListener('keydown', onKey, true);
+                document.getElementById('barcodeInput')?.focus();
+            };
+            const onYes = () => {
+                cleanup();
+                printReceipt(id);
+            };
+            const onNo = () => {
+                cleanup();
+            };
+            const onKey = (e) => {
+                if (!modal.classList.contains('active')) return;
+                if (e.key === 'Enter' || e.key === 'y' || e.key === 'Y') {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    onYes();
+                } else if (e.key === 'Escape' || e.key === 'n' || e.key === 'N') {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    onNo();
+                }
+            };
+            yesBtn.addEventListener('click', onYes);
+            noBtn.addEventListener('click', onNo);
+            document.addEventListener('keydown', onKey, true);
+            setTimeout(() => yesBtn.focus(), 30);
         }
 
         function printReceipt(id) {
