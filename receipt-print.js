@@ -1,13 +1,67 @@
-// Pure browser printing:
-// 1. printReceipt() — triggers window.print() on dedicated receipt.html
-// 2. printHtml(htmlString) — hidden 0x0 iframe print without leaving the current page
+// Pure browser printing with automatic Electron silent-print support:
+// 1. Inside Electron Desktop POS: prints silently via webContents.print({ silent: true }) with no dialog.
+// 2. Inside a regular browser: uses window.print() / hidden 0x0 iframe print.
+
+function getElectronBridge() {
+    try {
+        if (window.electronPOS && typeof window.electronPOS.printHtml === 'function') return window.electronPOS;
+        if (window.top && window.top.electronPOS && typeof window.top.electronPOS.printHtml === 'function') return window.top.electronPOS;
+    } catch (_) {
+        // Cross-origin access ignored
+    }
+    return null;
+}
+
+function buildCurrentReceiptHtml() {
+    const container = document.querySelector('.receipt-container');
+    if (!container) return null;
+    const styles = [...document.querySelectorAll('style')].map(s => s.textContent).join('\n');
+    return '<!doctype html><html><head><meta charset="utf-8"><base href="' + window.location.origin + '/"><style>' + styles + '</style>' +
+        '<style>' +
+        '@page { size: 80mm auto; margin: 1mm; }' +
+        '* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }' +
+        'html, body { width: 100%; margin: 0; padding: 0; background: #fff; color: #000; display: block; }' +
+        '.receipt-container { box-shadow: none !important; width: 100% !important; max-width: 68mm !important; margin: 0 auto !important; padding: 1mm !important; border: none !important; border-top: none !important; color: #000 !important; }' +
+        '.receipt-container * { color: #000 !important; border-color: #000 !important; }' +
+        '.actions { display: none !important; }' +
+        '</style></head><body>' + container.outerHTML + '</body></html>';
+}
 
 function printReceipt() {
+    const bridge = getElectronBridge();
+    const html = bridge ? buildCurrentReceiptHtml() : null;
+    if (bridge && html) {
+        return bridge.printHtml(html).then((res) => {
+            if (!res || !res.ok) {
+                console.warn('[Electron Print] Fallback to window.print():', res && res.error);
+                window.focus();
+                window.print();
+            } else if (window.parent !== window) {
+                window.parent.postMessage('receipt-printed', window.location.origin);
+            }
+        }).catch(() => {
+            window.focus();
+            window.print();
+        });
+    }
     window.focus();
     window.print();
 }
 
 function printHtml(htmlString) {
+    const bridge = getElectronBridge();
+    if (bridge) {
+        return bridge.printHtml(htmlString).then((res) => {
+            if (!res || !res.ok) {
+                console.warn('[Electron Print] Fallback to iframe print:', res && res.error);
+                fallbackIframePrint(htmlString);
+            }
+        }).catch(() => fallbackIframePrint(htmlString));
+    }
+    fallbackIframePrint(htmlString);
+}
+
+function fallbackIframePrint(htmlString) {
     let iframe = document.getElementById('app-print-frame');
     if (iframe) iframe.remove();
     iframe = document.createElement('iframe');

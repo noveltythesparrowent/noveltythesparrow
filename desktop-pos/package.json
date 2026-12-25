@@ -1,0 +1,25 @@
+{
+  "name": "novelty-desktop-pos",
+  "version": "1.0.0",
+  "description": "Dedicated Electron desktop wrapper for Novelty The Sparrow POS with silent receipt printing",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac"
+  },
+  "build": {
+    "appId": "app.ftprint.novelty.pos",
+    "productName": "Novelty POS",
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": "dmg"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  }
+}
