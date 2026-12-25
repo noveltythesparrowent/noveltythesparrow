@@ -91,17 +91,24 @@
         .detail-row {
             display: flex;
             justify-content: space-between;
-            gap: 8px;
+            gap: 6px;
             margin-bottom: 2px;
             padding: 0;
+        }
+        .detail-row > span:last-child {
+            text-align: right;
+            min-width: 0;
+            overflow-wrap: anywhere;
         }
         .detail-label {
             font-weight: bold;
             color: #333;
+            flex-shrink: 0;
         }
 
         .items-table {
             width: 100% !important;
+            table-layout: fixed !important;
             font-size: 10px !important;
             border-collapse: collapse !important;
             margin-bottom: 4px !important;
@@ -118,6 +125,7 @@
             font-size: 9.5px !important;
             text-transform: uppercase !important;
             letter-spacing: 0.02em !important;
+            white-space: normal !important;
         }
         .items-table tbody tr {
             background: transparent !important;
@@ -138,6 +146,9 @@
         .item-name {
             font-weight: 600;
             color: #222;
+            padding-right: 4px !important;
+            overflow-wrap: anywhere;
+            word-break: break-word;
         }
         .qty-col {
             width: 28px !important;
@@ -145,6 +156,7 @@
             font-weight: bold !important;
         }
         .price-col {
+            width: 68px !important;
             text-align: right !important;
             white-space: nowrap !important;
             font-weight: bold !important;
@@ -161,8 +173,18 @@
         .total-row {
             display: flex;
             justify-content: space-between;
+            gap: 6px;
             margin-bottom: 2px;
             padding: 0;
+        }
+        .total-row > span:first-child {
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+        .total-row > span:last-child {
+            flex-shrink: 0;
+            text-align: right;
+            white-space: nowrap;
         }
         .grand-total {
             font-size: 14px;
@@ -230,7 +252,7 @@
                 width: 100% !important;
                 max-width: 100% !important;
                 margin: 0 !important;
-                padding: 2mm 3mm !important;
+                padding: 2mm 4mm 3mm 2mm !important;
                 border: none !important;
                 border-top: none !important;
             }
@@ -256,7 +278,7 @@
             @page { size: auto; margin: 0; }
             html, body { width: 100%; margin: 0; padding: 0; background: #fff; }
             body { font-size: 11px; line-height: 1.3; }
-            .receipt-container { width: 100% !important; max-width: 100% !important; padding: 2mm 3mm !important; margin: 0 !important; }
+            .receipt-container { width: 100% !important; max-width: 100% !important; padding: 2mm 4mm 3mm 2mm !important; margin: 0 !important; }
             .receipt-container img { max-width: 34mm !important; }
             .receipt-container h1, .receipt-container h2, .receipt-container h3 { font-size: 13px !important; margin: 2px 0 !important; }
             .receipt-container p, .receipt-container div { margin-top: 1px !important; margin-bottom: 1px !important; }
@@ -273,9 +295,7 @@
     <script src="currency.js"></script>
     <script src="telemetry-guard.js"></script>
     <script src="instant-nav.js"></script>
-    <link rel="stylesheet" href="sidebar.css?v=82">
     <link rel="stylesheet" href="fonts.css?v=82">
-    <link rel="stylesheet" href="brand.css?v=82">
     <script src="skeleton.js"></script>
 </head>
 <body class="pg-receipt">
