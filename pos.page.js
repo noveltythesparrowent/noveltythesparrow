@@ -2339,21 +2339,8 @@
                     }
                 });
             }
-
-            // Receipt Prompt Modal Handlers
-            document.getElementById('btnNoReceipt').onclick = () => {
-                document.getElementById('receiptPromptModal').classList.remove('active');
-                clearCart();
-                refreshProducts(); // Refresh stock levels after sale
-            };
-
-            document.getElementById('btnPrintReceipt').onclick = () => {
-                if (lastTransactionId) {
-                    window.location.href = `receipt?id=${lastTransactionId}&print=1`;
-                }
-            };
         });
 
-        // Clean up on page unload
+        // Clean up on page hide/unload
         window.addEventListener('beforeunload', closeCameraScanner);
-        window.addEventListener('unload', () => customerChannel.close());
+        window.addEventListener('pagehide', () => customerChannel.close());
