@@ -581,20 +581,34 @@
                 // Wait for a pause: a scanner types a whole code in a few milliseconds
                 filterTimer = setTimeout(() => showMatches(field), 150);
             });
-            function showMatches(field) {
+            function showMatches(field, showAll = false) {
                 const query = field.value.trim().toLowerCase();
 
-                if (query.length < 2) {
+                if (query.length < 1) {
                     box.style.display = 'none';
                     return;
                 }
 
-                // Filter products
-                const matches = products.filter(p => {
-                    const name = (p.name || '').toLowerCase();
+                // Filter products: for 1 character show everything starting with that letter;
+                // for 2+ characters prioritize starts-with matches, then substring/barcode matches.
+                const startsWithMatches = [];
+                const otherMatches = [];
+                for (let i = 0; i < products.length; i++) {
+                    const p = products[i];
+                    const name = (p.name || '').trimStart().toLowerCase();
                     const barcode = (p.barcode || '').toLowerCase();
-                    return name.includes(query) || barcode.includes(query);
-                }).slice(0, 10); // Limit to 10
+                    if (name.startsWith(query)) {
+                        startsWithMatches.push(p);
+                    } else if (query.length >= 2 && (name.includes(query) || barcode.includes(query))) {
+                        otherMatches.push(p);
+                    } else if (query.length === 1 && /^\d$/.test(query) && barcode.startsWith(query)) {
+                        startsWithMatches.push(p);
+                    }
+                }
+                startsWithMatches.sort((a, b) => (a.name || '').trimStart().localeCompare((b.name || '').trimStart()));
+                const allMatches = startsWithMatches.concat(otherMatches);
+                const INITIAL_LIMIT = 150;
+                const matches = showAll ? allMatches : allMatches.slice(0, INITIAL_LIMIT);
 
                 if (matches.length > 0) {
                     const escAttr = (s) =>
@@ -602,7 +616,7 @@
                             .replace(/&/g, '&amp;')
                             .replace(/"/g, '&quot;')
                             .replace(/</g, '&lt;');
-                    box.innerHTML = matches.map(
+                    const rowsHtml = matches.map(
                         (p, i) => `
                 <div class="suggestion-item ${unsellable(p) ? 'faded' : ''}" data-index="${i}" data-id="${p.id}" onclick="selectSuggestionById(this.dataset.id)">
                     <div>
@@ -613,6 +627,12 @@
                 </div>
             `
                     ).join('');
+                    const moreCount = allMatches.length - matches.length;
+                    const moreHtml = moreCount > 0
+                        ? `<div class="suggestion-more" style="padding:10px 16px;text-align:center;font-size:12.5px;font-weight:700;color:#182888;background:#EEF0FA;cursor:pointer;border-top:1px solid var(--line);" onclick="event.stopPropagation(); window.__showAllSuggestions && window.__showAllSuggestions()">Show all ${allMatches.length.toLocaleString()} matches (+${moreCount.toLocaleString()} more)</div>`
+                        : '';
+                    window.__showAllSuggestions = () => showMatches(field, true);
+                    box.innerHTML = rowsHtml + moreHtml;
                     box.style.display = 'block';
                 } else {
                     box.style.display = 'none';
