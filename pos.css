@@ -37,8 +37,8 @@ header :focus-visible { outline-color: #fff; }
 .cart-section { grid-row: 3; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 30vw, 420px); grid-template-rows: minmax(0, 1fr); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); overflow: hidden; }
 .return-indicator { grid-row: 2; padding: 10px 14px; border-radius: var(--r); background: var(--warn); color: #fff; }
 
-.search-bar { display: flex; gap: 8px; }
-.search-bar .search-field { position: relative; flex: 1; }
+.search-bar { display: flex; gap: 8px; width: 100%; max-width: 660px; }
+.search-bar .search-field { position: relative; flex: 1; max-width: 520px; }
 .search-field > i { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); color: var(--ink-3); }
 #barcodeInput { width: 100%; height: 44px; padding: 0 14px 0 42px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface); font-size: 15px; font-weight: 600; }
 #barcodeInput::placeholder { color: var(--ink-3); font-weight: 500; }
