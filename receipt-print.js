@@ -37,12 +37,14 @@ function receiptPrintHtml() {
         '@page { margin: 0; }' +
         'html, body { width: 100%; margin: 0; padding: 0; background: #fff; }' +
         'body { font-size: 11px; line-height: 1.3; }' +
-        '.receipt-container { width: 100% !important; max-width: 100% !important; margin: 0 !important; padding: 2mm 4mm 3mm 2mm !important; box-shadow: none !important; border: none !important; border-top: none !important; }' +
-        '.receipt-container img { max-width: 34mm !important; }' +
+        '.receipt-container { width: 100% !important; max-width: 100% !important; margin: 0 !important; padding: 2mm 4mm 3mm 2mm !important; box-shadow: none !important; border: none !important; border-top: none !important; overflow: hidden !important; color: #000 !important; }' +
+        '.receipt-container * { color: #000 !important; border-color: #000 !important; }' +
+        '.receipt-container img { max-width: 30mm !important; }' +
         '.receipt-container table { width: 100% !important; table-layout: fixed !important; }' +
-        '.receipt-container table th, .receipt-container table td { padding: 2px 0 !important; font-size: 10px !important; line-height: 1.25 !important; }' +
-        '.receipt-container .qty-col { width: 24px !important; }' +
-        '.receipt-container .price-col { width: 62px !important; }' +
+        '.receipt-container table th, .receipt-container table td { padding: 2px 0 !important; font-size: 9.5px !important; line-height: 1.2 !important; }' +
+        '.receipt-container .item-name { width: 58% !important; overflow-wrap: anywhere !important; word-break: break-word !important; }' +
+        '.receipt-container .qty-col { width: 14% !important; }' +
+        '.receipt-container .price-col { width: 28% !important; overflow-wrap: anywhere !important; }' +
         '#barcode { width: 100% !important; max-width: 100% !important; height: 12mm !important; }' +
         '.actions { display: none !important; }' +
         '</style></head><body>' + container.outerHTML + '</body></html>';
