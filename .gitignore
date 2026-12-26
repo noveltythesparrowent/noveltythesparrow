@@ -33,3 +33,4 @@ novelty-backups/
 
 # Old POS export and import review reports (business data)
 legacy-import/
+desktop-pos/dist/
