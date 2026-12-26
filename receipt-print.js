@@ -33,7 +33,8 @@ function printReceipt() {
     if (bridge && html) {
         return bridge.printHtml(html).then((res) => {
             if (!res || !res.ok) {
-                console.warn('[Electron Print] Fallback to window.print():', res && res.error);
+                console.warn('[Electron Print] Print did not complete:', res && res.error);
+                if (res && res.error === 'Print job canceled') return;
                 window.focus();
                 window.print();
             } else if (window.parent !== window) {
@@ -53,7 +54,8 @@ function printHtml(htmlString) {
     if (bridge) {
         return bridge.printHtml(htmlString).then((res) => {
             if (!res || !res.ok) {
-                console.warn('[Electron Print] Fallback to iframe print:', res && res.error);
+                console.warn('[Electron Print] Print did not complete:', res && res.error);
+                if (res && res.error === 'Print job canceled') return;
                 fallbackIframePrint(htmlString);
             }
         }).catch(() => fallbackIframePrint(htmlString));
