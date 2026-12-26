@@ -7,7 +7,7 @@
   <title>NOVELTY THE SPARROW | Receipt</title>
   <link rel="icon" type="image/png" href="logo.png">
   <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
-  <script src="receipt-print.js?v=103"></script>
+  <script src="receipt-print.js?v=104"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
 
@@ -105,9 +105,9 @@
 
     .items-table {
       width: 100%;
-      font-size: 11px;
+      font-size: 10.5px;
       border-collapse: collapse;
-      table-layout: auto;
+      table-layout: fixed;
       margin-bottom: 4px;
       border: 1px solid #94a3b8;
     }
@@ -115,26 +115,26 @@
       text-align: left;
       background: #f1f5f9;
       border: 1px solid #94a3b8;
-      padding: 3.5px 4px;
+      padding: 3.5px 3px;
       font-weight: 700;
       color: #182888;
-      font-size: 11px;
+      font-size: 10px;
       text-transform: uppercase;
       letter-spacing: 0.2px;
       white-space: nowrap;
     }
     .items-table td {
-      padding: 3.5px 4px;
+      padding: 3.5px 3px;
       vertical-align: top;
       border: 1px solid #94a3b8;
       font-weight: 600;
       line-height: 1.25;
       font-variant-numeric: tabular-nums;
     }
-    .item-name { font-weight: 700; color: #0f172a; overflow-wrap: break-word; }
-    .qty-col { text-align: center !important; font-weight: 700; white-space: nowrap; }
-    .unit-price-col, .price-col { text-align: right !important; white-space: nowrap; color: #0f172a; }
-    .price-col { font-weight: 700; }
+    .items-table th:first-child, .item-name { width: 46%; font-weight: 700; color: #0f172a; overflow-wrap: anywhere; word-break: break-word; }
+    .qty-col { width: 16%; text-align: center !important; font-weight: 700; white-space: nowrap; }
+    .unit-price-col { width: 18%; text-align: right !important; white-space: nowrap; color: #0f172a; }
+    .price-col { width: 20%; text-align: right !important; white-space: nowrap; color: #0f172a; font-weight: 700; }
 
     .grand-total {
       font-size: 16.5px;
@@ -202,7 +202,7 @@
         width: 100% !important;
         max-width: 68mm !important;
         margin: 0 auto !important;
-        padding: 0 1mm 1mm !important;
+        padding: 2mm 1mm 1mm !important;
         border: none !important;
         border-top: none !important;
         border-radius: 0 !important;
@@ -215,9 +215,10 @@
         print-color-adjust: exact;
       }
       .receipt-no-box, .txn-details, .totals-section, .items-table th { background: #fff !important; }
-      .txn-details, .totals-section { padding: 4px 5px; font-size: 11px; }
-      .items-table, .items-table th, .items-table td { border: 1px solid #000 !important; font-size: 11px; }
-      .items-table th, .items-table td { padding: 2px 2px; }
+      .txn-details, .totals-section { padding: 4px 5px; font-size: 10.5px; }
+      .items-table { width: 100% !important; table-layout: fixed !important; }
+      .items-table, .items-table th, .items-table td { border: 1px solid #000 !important; font-size: 9.5px !important; }
+      .items-table th, .items-table td { padding: 2.5px 2px !important; }
       .grand-total { font-size: 14.5px; }
       #rTotal { font-size: 15.5px; }
       .store-info, .footer, .footer p { font-size: 11px; font-weight: 600; }

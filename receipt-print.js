@@ -21,9 +21,11 @@ function buildCurrentReceiptHtml() {
         '@page { size: 80mm auto; margin: 0 1mm 1mm; }' +
         '* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }' +
         'html, body { width: 100%; margin: 0; padding: 0; background: #fff; color: #000; display: block; }' +
-        '.receipt-container { box-shadow: none !important; width: 100% !important; max-width: 68mm !important; margin: 0 auto !important; padding: 0 1mm 1mm !important; border: none !important; border-top: none !important; border-radius: 0 !important; color: #000 !important; }' +
+        '.receipt-container { box-shadow: none !important; width: 100% !important; max-width: 68mm !important; margin: 0 auto !important; padding: 2mm 1mm 1mm !important; border: none !important; border-top: none !important; border-radius: 0 !important; color: #000 !important; }' +
         '.receipt-container * { color: #000 !important; border-color: #000 !important; }' +
         '.receipt-no-box, .txn-details, .totals-section, .items-table th { background: #fff !important; }' +
+        '.items-table { width: 100% !important; table-layout: fixed !important; }' +
+        '.items-table th, .items-table td { font-size: 9.5px !important; padding: 2.5px 2px !important; }' +
         '.actions { display: none !important; }' +
         '</style></head><body>' + container.outerHTML + '</body></html>';
 }
