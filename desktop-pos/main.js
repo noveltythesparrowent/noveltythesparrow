@@ -1,5 +1,7 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
+const fs = require('fs');
+const os = require('os');
 
 const POS_URL = process.env.POS_URL || 'https://novelty.ftprint.app/login';
 const PRINTER_NAME = process.env.POS_PRINTER || ''; // Leave empty to use OS default printer
@@ -45,10 +47,12 @@ ipcMain.handle('pos:print-html', async (_event, htmlString) => {
         }
     });
 
+    const tmpFile = path.join(os.tmpdir(), `novelty-receipt-${Date.now()}-${Math.random().toString(36).slice(2)}.html`);
     try {
-        await printWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(htmlString));
+        fs.writeFileSync(tmpFile, htmlString, 'utf8');
+        await printWin.loadFile(tmpFile);
         // Small settle delay for barcodes/images inside the HTML
-        await new Promise((r) => setTimeout(r, 150));
+        await new Promise((r) => setTimeout(r, 200));
 
         const printOpts = {
             silent: true,
@@ -69,6 +73,7 @@ ipcMain.handle('pos:print-html', async (_event, htmlString) => {
         return { ok: false, error: err && err.message ? err.message : String(err) };
     } finally {
         if (!printWin.isDestroyed()) printWin.close();
+        try { fs.unlinkSync(tmpFile); } catch (_) {}
     }
 });
 
