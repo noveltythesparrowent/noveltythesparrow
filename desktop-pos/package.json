@@ -12,10 +12,16 @@
     "appId": "app.ftprint.novelty.pos",
     "productName": "Novelty POS",
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "icon.ico"
+    },
+    "nsis": {
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico"
     },
     "mac": {
-      "target": "dmg"
+      "target": "dmg",
+      "icon": "icon.png"
     }
   },
   "devDependencies": {

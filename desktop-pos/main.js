@@ -15,6 +15,7 @@ function createMainWindow() {
         minWidth: 1024,
         minHeight: 680,
         title: 'Novelty POS',
+        icon: path.join(__dirname, 'icon.png'),
         autoHideMenuBar: true,
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
